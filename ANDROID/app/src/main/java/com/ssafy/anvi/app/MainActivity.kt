@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -21,7 +22,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             ANVITheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+        ANDROID/app/src/main/java/com/ssafy/anvi/app/MainActivity.kt
+                    Box(modifier = Modifier.padding(innerPadding)) {
+                        com.ssafy.anvi.ui.vlm.VlmTestScreen()
+                    }
                     MonitoringScreen(modifier = Modifier.padding(innerPadding))
+        ANDROID/app/src/main/java/com/ssafy/anvi/app/MainActivity.kt
                 }
             }
         }

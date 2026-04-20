@@ -518,3 +518,6 @@ obj/
 !/gradle/wrapper/gradle-wrapper.jar
 
 # End of https://www.toptal.com/developers/gitignore/api/android,kotlin,java,visualstudiocode,intellij,androidstudio,python,gradle
+
+# Gemma4.md
+/Gemma4.md
