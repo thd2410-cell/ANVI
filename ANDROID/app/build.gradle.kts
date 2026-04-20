@@ -48,6 +48,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
 
     // CameraX
     implementation(libs.androidx.camera.camera2)
@@ -56,6 +57,10 @@ dependencies {
 
     // LiteRT (TensorFlow Lite) - 2.16.1 (안정적인 코어만 순수 적용)
     implementation(libs.tensorflow.lite)
+
+    // LiteRT-LM (VLM / Gemma-4 지원용) 및 Coroutines
+    implementation(libs.litertlm.android)
+    implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

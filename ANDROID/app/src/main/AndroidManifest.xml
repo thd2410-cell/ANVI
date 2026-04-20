@@ -14,6 +14,11 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.ANVI">
+        
+        <!-- VLM: GPU 하드웨어 가속(OpenCL 등)을 위한 네이티브 라이브러리 접근 옵션 -->
+        <uses-native-library android:name="libvndksupport.so" android:required="false"/>
+        <uses-native-library android:name="libOpenCL.so" android:required="false"/>
+        
         <activity
             android:name=".app.MainActivity"
             android:exported="true"
