@@ -12,6 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -24,7 +31,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.core.content.ContextCompat
 import androidx.camera.core.ImageAnalysis
+import androidx.compose.runtime.mutableStateOf
 import com.ssafy.anvi.feature.monitoring.data.ObjectDetector
+import com.ssafy.anvi.feature.monitoring.data.DetectionResult
 
 private const val TAG = "CameraPreview"
 
@@ -34,8 +43,21 @@ fun CameraPreview(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val objectDetector = remember { ObjectDetector(context) }
+    var detections by remember { mutableStateOf(emptyList<DetectionResult>()) }
+    val objectDetector = remember<ObjectDetector> { 
+        ObjectDetector(context).apply {
+            onDetections = { results ->
+                detections = results
+            }
+        }
+    }
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_FRONT) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            objectDetector.close() // 화면이 완전히 꺼질 때 딱 한 번만 메모리 해제
+        }
+    }
 
     val previewView = remember {
         PreviewView(context).apply {
@@ -59,7 +81,8 @@ fun CameraPreview(
                     .also {
                         it.setAnalyzer(ContextCompat.getMainExecutor(context)) { imageProxy ->
                             val bitmap = imageProxy.toBitmap()
-                            objectDetector.detect(bitmap)
+                            val rotationDegrees = imageProxy.imageInfo.rotationDegrees
+                            objectDetector.detect(bitmap, rotationDegrees)
                             imageProxy.close()
                         }
                     }
@@ -88,7 +111,7 @@ fun CameraPreview(
             try {
                 val cameraProvider = ProcessCameraProvider.getInstance(context).get()
                 cameraProvider.unbindAll()
-                objectDetector.close() // 메모리 해제
+                // objectDetector 해제는 여기서 분리됨 (카메라 전환 시 해제되면 AI가 죽기 때문)
                 Log.d(TAG, "카메라 해제 완료")
             } catch (e: Exception) {
                 Log.e(TAG, "카메라 정리 실패", e)
@@ -101,6 +124,44 @@ fun CameraPreview(
             factory = { previewView },
             modifier = Modifier.matchParentSize()
         )
+
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+
+            drawIntoCanvas { canvas ->
+                val paint = android.graphics.Paint().apply {
+                    color = android.graphics.Color.WHITE
+                    textSize = 50f
+                    isAntiAlias = true
+                    setShadowLayer(3f, 0f, 0f, android.graphics.Color.BLACK) // 글자 가독성을 위한 검은 그림자
+                }
+
+                detections.forEach { d ->
+                    // ymin, xmin, ymax, xmax 값이 0.0 ~ 1.0 사이의 정규화된 값이므로 
+                    // 화면의 폭과 높이를 곱해 픽셀 좌표로 변환합니다.
+                    val top = d.ymin * h
+                    val left = d.xmin * w
+                    val bottom = d.ymax * h
+                    val right = d.xmax * w
+
+                    drawRect(
+                        color = Color.Red,
+                        topLeft = Offset(left, top),
+                        size = Size(right - left, bottom - top),
+                        style = Stroke(width = 8f)
+                    )
+
+                    // 박스 위에 클래스 이름과 확률 텍스트 출력
+                    canvas.nativeCanvas.drawText(
+                        "${d.className} (${(d.score * 100).toInt()}%)",
+                        left,
+                        if (top - 10f < 50f) top + 50f else top - 10f, // 상단 밖으로 나가면 안으로 내림
+                        paint
+                    )
+                }
+            }
+        }
 
         Button(
             onClick = {
