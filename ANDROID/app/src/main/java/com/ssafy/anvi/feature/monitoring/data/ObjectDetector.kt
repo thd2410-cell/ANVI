@@ -70,23 +70,23 @@ class ObjectDetector(
     fun detect(bitmap: Bitmap, rotationDegrees: Int) {
         if (interpreter == null) return
 
-        // 0. 카메라 기본 회전값 보정 (세로 모드일 때 이미지가 누워있는 현상 해결)
+        // 기기 센서 방향에 맞춰 프레임 회전 각도 보정 (가로/세로 모드 대응)
         val matrix = android.graphics.Matrix().apply {
             postRotate(rotationDegrees.toFloat())
         }
         val rotatedBitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
 
-        // 1. 순수 안드로이드 리사이징
+        // 모델 입력 크기(640x640)에 맞게 비트맵 사이즈 변환
         val resizedBitmap = Bitmap.createScaledBitmap(rotatedBitmap, 640, 640, true)
         
-        // 2. 640x640x3 크기에 맞는 FLOAT32 바이트 버퍼 생성 (Float는 4바이트)
+        // 입력 텐서 규격(640x640x3)에 맞는 FLOAT32 메모리 버퍼 할당
         val byteBuffer = ByteBuffer.allocateDirect(1 * 640 * 640 * 3 * 4)
         byteBuffer.order(ByteOrder.nativeOrder())
 
         val intValues = IntArray(640 * 640)
         resizedBitmap.getPixels(intValues, 0, 640, 0, 0, 640, 640)
 
-        // 3. 비트맵 픽셀을 FLOAT 정규화(0.0 ~ 1.0)하여 주입
+        // 각 픽셀의 RGB 값을 추출하여 [0.0 ~ 1.0] 범위로 정규화 (Normalization)
         for (pixel in intValues) {
             val r = ((pixel shr 16) and 0xFF) / 255.0f
             val g = ((pixel shr 8) and 0xFF) / 255.0f
@@ -97,13 +97,13 @@ class ObjectDetector(
             byteBuffer.putFloat(b)
         }
 
-        // 4. [1, 300, 6] 크기의 Output 버퍼 정의 후 run 실행
-        // (배치 1, 박스 최대 300개, 데이터 6개 [x, y, w, h, class1_score, class2_score... 또는 x1,y1,x2,y2,conf,class])
+        // 출력 텐서 버퍼 할당 후 엔진 추론(Inference) 실행
+        // [배치 크기 1, 최대 박스 300개, 좌표 및 확률 데이터 6개]
         val outputBuffer = Array(1) { Array(300) { FloatArray(6) } }
         
         interpreter?.run(byteBuffer, outputBuffer)
 
-        // 5. 결과 파싱 및 콜백 전달
+        // NMS(Non-Maximum Suppression) 이후의 최종 결과 파싱 및 콜백 전달
         val detections = outputBuffer[0]
         val results = mutableListOf<DetectionResult>()
         
@@ -123,8 +123,8 @@ class ObjectDetector(
             val boxData = detections[i]
             val score = boxData[4]
             
-            // 신뢰도(Confidence) 커트라인 (예: 40% 이상만 취급)
-            if (score > 0.4f) {
+            // 신뢰도(Confidence) 개선 (모바일 양자화 모델은 0.25 추천)
+            if (score >= 0.25f) {
                 val clsId = boxData[5].toInt()
                 val clsName = if (clsId in cocoClasses.indices) cocoClasses[clsId] else "Unknown"
 

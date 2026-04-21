@@ -22,12 +22,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             ANVITheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-        ANDROID/app/src/main/java/com/ssafy/anvi/app/MainActivity.kt
                     Box(modifier = Modifier.padding(innerPadding)) {
                         com.ssafy.anvi.ui.vlm.VlmTestScreen()
                     }
                     MonitoringScreen(modifier = Modifier.padding(innerPadding))
-        ANDROID/app/src/main/java/com/ssafy/anvi/app/MainActivity.kt
                 }
             }
         }
