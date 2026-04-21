@@ -8,15 +8,21 @@ import androidx.camera.view.PreviewView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import java.util.concurrent.Executors
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.material3.Button
@@ -44,10 +50,33 @@ fun CameraPreview(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var detections by remember { mutableStateOf(emptyList<DetectionResult>()) }
+    var threatStartTime by remember { mutableStateOf<Long?>(null) }
+    var isThreatActive by remember { mutableStateOf(false) }
+
     val objectDetector = remember<ObjectDetector> { 
         ObjectDetector(context).apply {
             onDetections = { results ->
                 detections = results
+                
+                // 부정행위 타겟 클래스 확인 (현재 멘토님 모델 기준)
+                val hasThreat = results.any { it.className == "cell phone" || it.className == "book" || it.className == "laptop" }
+                
+                if (hasThreat) {
+                    if (threatStartTime == null) {
+                        // 최초 발견 시점 기록
+                        threatStartTime = System.currentTimeMillis()
+                    } else if (System.currentTimeMillis() - threatStartTime!! >= 500L) {
+                        // 0.5초 이상 연속 감지 시 적발 상태로 전환
+                        isThreatActive = true
+                        
+                        // [TODO 1] VLM(Gemma) 확장: 현재 캡처된 프레임 사진을 VLM에 전달하여 정밀 상황 분석 (vlm_result, vlm_scenario 도출)
+                        // [TODO 2] 네트워크 통신: YOLO 추론 결과(raw_inference) 및 VLM 결과를 하나로 묶어 백엔드 API 서버로 전송 (Detection_log 테이블 적재용)
+                    }
+                } else {
+                    // 감지 실패 시 타이머 리셋 및 경고 해제
+                    threatStartTime = null
+                    isThreatActive = false
+                }
             }
         }
     }
@@ -75,11 +104,13 @@ fun CameraPreview(
                     it.setSurfaceProvider(previewView.surfaceProvider)
                 }
 
+                val cameraExecutor = Executors.newSingleThreadExecutor()
+
                 val imageAnalysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
                     .also {
-                        it.setAnalyzer(ContextCompat.getMainExecutor(context)) { imageProxy ->
+                        it.setAnalyzer(cameraExecutor) { imageProxy ->
                             val bitmap = imageProxy.toBitmap()
                             val rotationDegrees = imageProxy.imageInfo.rotationDegrees
                             objectDetector.detect(bitmap, rotationDegrees)
@@ -129,35 +160,94 @@ fun CameraPreview(
             val w = size.width
             val h = size.height
 
-            drawIntoCanvas { canvas ->
-                val paint = android.graphics.Paint().apply {
-                    color = android.graphics.Color.WHITE
-                    textSize = 50f
-                    isAntiAlias = true
-                    setShadowLayer(3f, 0f, 0f, android.graphics.Color.BLACK) // 글자 가독성을 위한 검은 그림자
-                }
+            // 감시 중임을 나타내는 화면 외곽선 테두리 렌더링
+            drawRect(
+                color = Color.Red,
+                style = Stroke(
+                    width = 15f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(40f, 20f), 0f)
+                )
+            )
 
+            drawIntoCanvas { canvas ->
+                // 우측 상단 시스템 동작 상태(Status) 인디케이터 렌더링
+                val indicatorPaint = android.graphics.Paint().apply {
+                    color = android.graphics.Color.GREEN
+                    textSize = 60f
+                    isAntiAlias = true
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                }
+                val indicatorText = "AI 판독 중"
+                val textWidth = indicatorPaint.measureText(indicatorText)
+                val paddingTop = 120f
+                val paddingRt = 50f
+                val circleRadius = 20f
+
+                // 초록색 원
+                canvas.nativeCanvas.drawCircle(
+                    w - paddingRt - textWidth - circleRadius * 2 - 20f,
+                    paddingTop - 20f,
+                    circleRadius,
+                    android.graphics.Paint().apply { color = android.graphics.Color.GREEN }
+                )
+                // 텍스트
+                canvas.nativeCanvas.drawText(
+                    indicatorText,
+                    w - paddingRt - textWidth,
+                    paddingTop,
+                    indicatorPaint
+                )
+
+                // AI가 탐지한 객체들의 바운딩 박스와 Confidence 텍스트 레이블 오버레이
                 detections.forEach { d ->
-                    // ymin, xmin, ymax, xmax 값이 0.0 ~ 1.0 사이의 정규화된 값이므로 
-                    // 화면의 폭과 높이를 곱해 픽셀 좌표로 변환합니다.
                     val top = d.ymin * h
                     val left = d.xmin * w
                     val bottom = d.ymax * h
                     val right = d.xmax * w
 
+                    val boxColor = Color(0xFFFF1493) // 핑크색 (DeepPink)
+
                     drawRect(
-                        color = Color.Red,
+                        color = boxColor,
                         topLeft = Offset(left, top),
                         size = Size(right - left, bottom - top),
-                        style = Stroke(width = 8f)
+                        style = Stroke(width = 10f)
                     )
 
-                    // 박스 위에 클래스 이름과 확률 텍스트 출력
+                    // 텍스트와 배경 사각형 렌더링
+                    val textStr = "${d.className.replaceFirstChar { it.uppercase() }} ${(d.score * 100).toInt()} %"
+                    
+                    val textPaint = android.graphics.Paint().apply {
+                        color = android.graphics.Color.BLACK
+                        textSize = 60f
+                        isAntiAlias = true
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    }
+                    val bgPaint = android.graphics.Paint().apply {
+                        color = android.graphics.Color.parseColor("#FF1493") // 핑크 바탕
+                    }
+
+                    val boxTextWidth = textPaint.measureText(textStr)
+                    val textHeight = textPaint.descent() - textPaint.ascent()
+                    
+                    val textY = if (top - textHeight - 20f < 0f) top + textHeight + 20f else top - 10f
+                    val textX = left
+                    
+                    // 핑크 배경 칠하기
+                    canvas.nativeCanvas.drawRect(
+                        textX, 
+                        textY + textPaint.ascent() - 15f, 
+                        textX + boxTextWidth + 30f, 
+                        textY + textPaint.descent() + 15f, 
+                        bgPaint
+                    )
+
+                    // 검은 텍스트 쓰기
                     canvas.nativeCanvas.drawText(
-                        "${d.className} (${(d.score * 100).toInt()}%)",
-                        left,
-                        if (top - 10f < 50f) top + 50f else top - 10f, // 상단 밖으로 나가면 안으로 내림
-                        paint
+                        textStr,
+                        textX + 15f,
+                        textY,
+                        textPaint
                     )
                 }
             }
@@ -176,6 +266,25 @@ fun CameraPreview(
                 .padding(24.dp)
         ) {
             Text("카메라 전환")
+        }
+
+        // 경고 배너 UI (적발 상태일 때만 렌더링)
+        if (isThreatActive) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xCCFF0000)) // 반투명 붉은색
+                    .padding(vertical = 32.dp, horizontal = 16.dp)
+                    .align(Alignment.TopCenter),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "⚠️ 부정행위 금지 물품 감지됨 ⚠️",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp
+                )
+            }
         }
     }
 }
