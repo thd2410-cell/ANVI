@@ -9,9 +9,9 @@ services:
     ports:
       - "127.0.0.1:5432:5432"
     environment:
-      POSTGRES_DB: anvi
-      POSTGRES_USER: anvi_user
-      POSTGRES_PASSWORD: a1d2m3i4n5  # [보안] 실서버 배포 시 반드시 변경!
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       TZ: Asia/Seoul                     # DB 내부 시간 KST 적용
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -30,6 +30,43 @@ services:
     networks:
       - anvi-net
     command: redis-server --appendonly yes # 디스크에 데이터 백업 (안전성 강화)
+  
+  anvi-app:
+    image: ${APP_IMAGE}
+    container_name: anvi-app
+    restart: always
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
+      DB_URL: ${DB_URL}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: ${REDIS_HOST}
+      REDIS_PORT: ${REDIS_PORT}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - anvi-net
+  
+  anvi-web:
+    image: ${WEB_IMAGE}
+    container_name: anvi-web
+    restart: always
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
+      DB_URL: ${DB_URL}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: ${REDIS_HOST}
+      REDIS_PORT: ${REDIS_PORT}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - anvi-net
 
   # 3. Nginx (리버스 프록시 및 SSL 설정)
   nginx:
@@ -43,6 +80,9 @@ services:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf
       - ./nginx/conf.d:/etc/nginx/conf.d
       - /etc/letsencrypt:/etc/letsencrypt
+    depends_on:
+      - anvi-app
+      - anvi-web
     networks:
       - anvi-net
 
