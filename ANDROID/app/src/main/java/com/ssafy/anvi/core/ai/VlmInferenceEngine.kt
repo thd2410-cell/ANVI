@@ -63,19 +63,21 @@ class VlmInferenceEngine(private val context: Context) {
         return withContext(Dispatchers.IO) {
             val vlm = engine ?: throw IllegalStateException("엔진 초기화 안됨. initialize()를 먼저 호출하세요.")
             
-            Log.d(TAG, "생성 요청: \$prompt")
+            Log.d(TAG, "생성 요청: $prompt")
             try {
-                // Session을 생성하여 추론을 수행합니다.
+                // Session을 생성하여 추론을 수행합니다. (중복 세션 생성 방지)
                 val session = vlm.createSession()
-                val inputData = listOf(InputData.Text(prompt))
-                val result = session.generateContent(inputData)
-                session.close()
-                
-                Log.d(TAG, "생성 완료: \$result")
-                result
+                try {
+                    val inputData = listOf(InputData.Text(prompt))
+                    val result = session.generateContent(inputData)
+                    Log.d(TAG, "생성 완료: $result")
+                    result
+                } finally {
+                    session.close()
+                }
             } catch (e: Exception) {
-                Log.e(TAG, "추론 중 에러: \${e.message}")
-                "Error generating response: \${e.message}"
+                Log.e(TAG, "추론 중 에러: ${e.message}")
+                "Error generating response: ${e.javaClass.simpleName} - ${e.message}"
             }
         }
     }

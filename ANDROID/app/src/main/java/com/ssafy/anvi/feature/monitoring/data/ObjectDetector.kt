@@ -75,16 +75,29 @@ class ObjectDetector(
             postRotate(rotationDegrees.toFloat())
         }
         val rotatedBitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        
+        // 비율을 유지하는 정사각형 Letterbox 패딩 생성 (비율 찌그러짐 방지)
+        val targetSize = 640
+        val scale = minOf(targetSize.toFloat() / rotatedBitmap.width, targetSize.toFloat() / rotatedBitmap.height)
+        val scaledWidth = (rotatedBitmap.width * scale).toInt()
+        val scaledHeight = (rotatedBitmap.height * scale).toInt()
 
-        // 모델 입력 크기(640x640)에 맞게 비트맵 사이즈 변환
-        val resizedBitmap = Bitmap.createScaledBitmap(rotatedBitmap, 640, 640, true)
+        val scaledBitmap = Bitmap.createScaledBitmap(rotatedBitmap, scaledWidth, scaledHeight, true)
+        val paddedBitmap = Bitmap.createBitmap(targetSize, targetSize, Bitmap.Config.ARGB_8888)
+
+        val canvas = android.graphics.Canvas(paddedBitmap)
+        canvas.drawColor(android.graphics.Color.BLACK) // 빈 공간 검은색 패딩
+        
+        val leftPadding = (targetSize - scaledWidth) / 2f
+        val topPadding = (targetSize - scaledHeight) / 2f
+        canvas.drawBitmap(scaledBitmap, leftPadding, topPadding, null)
         
         // 입력 텐서 규격(640x640x3)에 맞는 FLOAT32 메모리 버퍼 할당
         val byteBuffer = ByteBuffer.allocateDirect(1 * 640 * 640 * 3 * 4)
         byteBuffer.order(ByteOrder.nativeOrder())
 
         val intValues = IntArray(640 * 640)
-        resizedBitmap.getPixels(intValues, 0, 640, 0, 0, 640, 640)
+        paddedBitmap.getPixels(intValues, 0, 640, 0, 0, 640, 640)
 
         // 각 픽셀의 RGB 값을 추출하여 [0.0 ~ 1.0] 범위로 정규화 (Normalization)
         for (pixel in intValues) {
@@ -123,17 +136,28 @@ class ObjectDetector(
             val boxData = detections[i]
             val score = boxData[4]
             
-            // 신뢰도(Confidence) 개선 (모바일 양자화 모델은 0.25 추천)
+            // 신뢰도(Confidence) 커트라인 완화 (모바일 양자화 모델은 0.25 추천)
             if (score >= 0.25f) {
                 val clsId = boxData[5].toInt()
                 val clsName = if (clsId in cocoClasses.indices) cocoClasses[clsId] else "Unknown"
 
+                // 결과 좌표 [0.0 ~ 1.0]는 패딩된(640x640) 기준이므로 원본 비율에 맞게 좌표 복원(Unpad)
+                val paddedXMin = boxData[0] * targetSize
+                val paddedYMin = boxData[1] * targetSize
+                val paddedXMax = boxData[2] * targetSize
+                val paddedYMax = boxData[3] * targetSize
+
+                val originalXMin = ((paddedXMin - leftPadding) / scale) / rotatedBitmap.width
+                val originalYMin = ((paddedYMin - topPadding) / scale) / rotatedBitmap.height
+                val originalXMax = ((paddedXMax - leftPadding) / scale) / rotatedBitmap.width
+                val originalYMax = ((paddedYMax - topPadding) / scale) / rotatedBitmap.height
+
                 results.add(
                     DetectionResult(
-                        xmin = boxData[0], // YOLOv8: xmin
-                        ymin = boxData[1], // YOLOv8: ymin
-                        xmax = boxData[2], // YOLOv8: xmax
-                        ymax = boxData[3], // YOLOv8: ymax
+                        xmin = originalXMin.coerceIn(0f, 1f),
+                        ymin = originalYMin.coerceIn(0f, 1f),
+                        xmax = originalXMax.coerceIn(0f, 1f),
+                        ymax = originalYMax.coerceIn(0f, 1f),
                         score = score,
                         classId = clsId,
                         className = clsName
