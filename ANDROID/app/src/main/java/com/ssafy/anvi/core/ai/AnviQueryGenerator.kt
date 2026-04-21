@@ -15,6 +15,18 @@ class AnviQueryGenerator {
     }
 
     /**
+     * YOLO 객체명(영어)을 직관적인 한국어 금지 물품명으로 번역합니다.
+     */
+    private fun translateObj(obj: String): String {
+        return when (obj) {
+            "cell phone" -> "스마트폰"
+            "book" -> "책(수험서/노트)"
+            "laptop" -> "노트북(전자기기)"
+            else -> obj
+        }
+    }
+
+    /**
      * 최종 쿼리 생성 (Dynamic Query Generation)
      * @param objectName 감지된 물체 이름 (예: 스마트폰)
      * @param x 객체의 중심 x 좌표 (0.0~1.0)
@@ -30,13 +42,15 @@ class AnviQueryGenerator {
         duration: Int
     ): String {
         val position = getPositionName(x, y)
+        val translatedName = translateObj(objectName)
         
-        return """
-            다음은 AI 카메라가 감지한 현재 시험장 상황 메타데이터야.
-            - 물체 감지: [${objectName}]이(가) 화면의 [${position}] 영역에서 감지됨.
-            - 시선 추적: 응시자의 시선이 [${gazeDir}] 방향으로 [${duration}]초 동안 지속됨.
+        // Gemma-IT(Instruction Tuned) 모델 전용 프롬프트 템플릿 적용
+        return "<start_of_turn>user\n" + """
+            다음은 '무감독(오픈북 절대 아님)' 시험의 보안 카메라 상황이야. (모든 전자기기와 책, 종이는 엄격히 금지됨)
+            - 적발된 물체: [${translatedName}]이(가) 화면의 [${position}] 영역에서 적발됨.
+            - 시선 상황: 응시자의 시선이 [${gazeDir}] 방향으로 고정됨.
             
-            위 정보를 바탕으로, 현재 응시자가 해당 물체를 이용하여 부정행위를 저지르고 있을 확률이 높은지 상황을 정밀하게 분석해줘.
-        """.trimIndent()
+            이건 100% 규정 위반이야. 위 정보를 바탕으로 "어떤 물건을 사용해서 부정행위가 적발되었는지" 딱 한 줄(15자 이내)로 짧고 강하게 판독 결과만 선언해. (예: 스마트폰 사용 부정행위 적발)
+        """.trimIndent() + "\n<end_of_turn>\n<start_of_turn>model\n"
     }
 }

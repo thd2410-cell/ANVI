@@ -45,13 +45,15 @@ private const val TAG = "CameraPreview"
 
 @Composable
 fun CameraPreview(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCheatingDetected: ((DetectionResult) -> Boolean)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var detections by remember { mutableStateOf(emptyList<DetectionResult>()) }
     var threatStartTime by remember { mutableStateOf<Long?>(null) }
     var isThreatActive by remember { mutableStateOf(false) }
+    var triggeredThreats by remember { mutableStateOf(setOf<String>()) }
 
     val objectDetector = remember<ObjectDetector> { 
         ObjectDetector(context).apply {
@@ -59,7 +61,8 @@ fun CameraPreview(
                 detections = results
                 
                 // 부정행위 타겟 클래스 확인 (현재 멘토님 모델 기준)
-                val hasThreat = results.any { it.className == "cell phone" || it.className == "book" || it.className == "laptop" }
+                val currentThreats = results.filter { it.className == "cell phone" || it.className == "book" || it.className == "laptop" }
+                val hasThreat = currentThreats.isNotEmpty()
                 
                 if (hasThreat) {
                     if (threatStartTime == null) {
@@ -69,13 +72,27 @@ fun CameraPreview(
                         // 0.5초 이상 연속 감지 시 적발 상태로 전환
                         isThreatActive = true
                         
-                        // [TODO 1] VLM(Gemma) 확장: 현재 캡처된 프레임 사진을 VLM에 전달하여 정밀 상황 분석 (vlm_result, vlm_scenario 도출)
-                        // [TODO 2] 네트워크 통신: YOLO 추론 결과(raw_inference) 및 VLM 결과를 하나로 묶어 백엔드 API 서버로 전송 (Detection_log 테이블 적재용)
+                        // 현재 화면에 있는 위협 중 아직 VLM을 안 태운(신규) 위협들만 추출
+                        val currentThreatClasses = currentThreats.map { it.className }.toSet()
+                        val newThreatClasses = currentThreatClasses - triggeredThreats
+                        
+                        if (newThreatClasses.isNotEmpty()) {
+                            // 새 위협 중 첫 번째 항목 선택
+                            val targetClass = newThreatClasses.first()
+                            val targetResult = currentThreats.first { it.className == targetClass }
+                            
+                            // VLM 엔진에 요청을 던져보고 수락되었는지(true) 확인
+                            val isAccepted = onCheatingDetected?.invoke(targetResult) ?: false
+                            if (isAccepted) {
+                                triggeredThreats = triggeredThreats + targetClass
+                            }
+                        }
                     }
                 } else {
-                    // 감지 실패 시 타이머 리셋 및 경고 해제
+                    // 감지된 위협이 화면에서 모두 사라지면 타이머 리셋 및 트리거 내역 영구 삭제
                     threatStartTime = null
                     isThreatActive = false
+                    triggeredThreats = emptySet()
                 }
             }
         }
