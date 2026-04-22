@@ -14,7 +14,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       TZ: Asia/Seoul                     # DB 내부 시간 KST 적용
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     networks:
       - anvi-net
 
@@ -83,6 +83,28 @@ services:
     depends_on:
       - anvi-app
       - anvi-web
+    networks:
+      - anvi-net
+
+  # apk 용 러너
+  gitlab-runner-android:
+    image: gitlab/gitlab-runner:latest
+    container_name: gitlab-runner-android
+    restart: always
+    volumes:
+      - /srv/gitlab-runner/android-config:/etc/gitlab-runner
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - anvi-net
+  
+  # 서버용 러너
+  gitlab-runner-infra:
+    image: gitlab/gitlab-runner:latest
+    container_name: gitlab-runner-infra
+    restart: always
+    volumes:
+      - /srv/gitlab-runner/infra-config:/etc/gitlab-runner
+      - /var/run/docker.sock:/var/run/docker.sock
     networks:
       - anvi-net
 

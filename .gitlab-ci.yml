@@ -37,6 +37,8 @@ stages:
 # ── 1단계: APK 빌드 ───────────────────────────────────────────────────────────
 build_apk:
   stage: build
+  tags:
+    - android
   before_script:
     - chmod +x ./gradlew
   script:
@@ -53,6 +55,8 @@ build_apk:
 # ── 2단계: Firebase App Distribution 으로 APK 배포 ───────────────────────────
 deploy_to_firebase:
   stage: deploy
+  tags:
+    - android
   dependencies:
     - build_apk   # 위에서 빌드된 APK(artifact)를 그대로 가져옴
   before_script:
