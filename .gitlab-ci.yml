@@ -59,6 +59,14 @@ build_and_deploy_apk:
         --app $FIREBASE_APP_ID \
         --token $FIREBASE_TOKEN \
         --groups "qa-team" \
-        --release-notes "[$CI_COMMIT_SHORT_SHA] $CI_COMMIT_MESSAGE"
+        --release-notes "🚀 Anvi - 새로운 테스트 빌드가 도착했습니다!
+        
+        📌 빌드 정보
+        - 버전: 1.0.$CI_PIPELINE_IID ($CI_PIPELINE_IID)
+        - 브랜치: $CI_COMMIT_REF_NAME
+        - 빌드 시각: $(TZ='Asia/Seoul' date +'%Y-%m-%d %H:%M:%S')
+        
+        📝 수정 내용:
+        [$CI_COMMIT_SHORT_SHA] $CI_COMMIT_MESSAGE"
   only:
     - develop
