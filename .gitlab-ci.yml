@@ -40,14 +40,14 @@ build_apk:
   tags:
     - android
   before_script:
-    - chmod +x ./gradlew
+    - chmod +x ANDROID/gradlew
   script:
     # 디버그 APK 빌드 (나중에 릴리즈로 전환 시 assembleRelease 로 교체)
-    - ./gradlew assembleDebug
+    - cd ANDROID && ./gradlew assembleDebug
   artifacts:
     name: "anvi-debug-$CI_COMMIT_SHORT_SHA"   # 커밋 해시로 APK 이름 자동 구분
     paths:
-      - app/build/outputs/apk/debug/app-debug.apk
+      - ANDROID/app/build/outputs/apk/debug/app-debug.apk
     expire_in: 7 days
   only:
     - develop
@@ -69,7 +69,7 @@ deploy_to_firebase:
     # 빌드된 APK를 Firebase qa-team 테스터 그룹에 배포
     # 릴리즈 노트에 GitLab 커밋 메시지를 자동으로 포함
     - |
-      firebase appdistribution:distribute app/build/outputs/apk/debug/app-debug.apk \
+      firebase appdistribution:distribute ANDROID/app/build/outputs/apk/debug/app-debug.apk \
         --app $FIREBASE_APP_ID \
         --token $FIREBASE_TOKEN \
         --groups "qa-team" \
