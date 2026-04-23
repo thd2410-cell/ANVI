@@ -34,40 +34,24 @@ stages:
   - build
   - deploy
 
-# ── 1단계: APK 빌드 ───────────────────────────────────────────────────────────
-build_apk:
+# ── 1단계 & 2단계 통합: APK 빌드 및 Firebase App Distribution 배포 ────────────────
+build_and_deploy_apk:
   stage: build
   tags:
     - android
   before_script:
-    - chmod +x ANDROID/gradlew
-  script:
-    # 디버그 APK 빌드 (나중에 릴리즈로 전환 시 assembleRelease 로 교체)
-    - cd ANDROID && ./gradlew assembleDebug
-  artifacts:
-    name: "anvi-debug-$CI_COMMIT_SHORT_SHA"   # 커밋 해시로 APK 이름 자동 구분
-    paths:
-      - ANDROID/app/build/outputs/apk/debug/app-debug.apk
-    expire_in: 7 days
-  only:
-    - develop
-
-# ── 2단계: Firebase App Distribution 으로 APK 배포 ───────────────────────────
-deploy_to_firebase:
-  stage: deploy
-  tags:
-    - android
-  dependencies:
-    - build_apk   # 위에서 빌드된 APK(artifact)를 그대로 가져옴
-  before_script:
-    # Firebase CLI 설치 (Node.js 포함)
+    # Firebase CLI 및 환경 사전 세팅
     - apt-get update -qq && apt-get install -y -qq curl dirmngr apt-transport-https lsb-release ca-certificates
     - curl -sL https://deb.nodesource.com/setup_18.x | bash -
     - apt-get install -y -qq nodejs
     - npm install -g firebase-tools --quiet
+    - chmod +x ANDROID/gradlew
   script:
-    # 빌드된 APK를 Firebase qa-team 테스터 그룹에 배포
-    # 릴리즈 노트에 GitLab 커밋 메시지를 자동으로 포함
+    # 1. APK 빌드
+    - cd ANDROID && ./gradlew assembleDebug
+    - cd ..
+    
+    # 2. 빌드된 APK를 Firebase qa-team 테스터 그룹에 직행 배포
     - |
       firebase appdistribution:distribute ANDROID/app/build/outputs/apk/debug/app-debug.apk \
         --app $FIREBASE_APP_ID \
