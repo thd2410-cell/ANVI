@@ -31,10 +31,6 @@ variables:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-stages:
-  - build
-  - deploy
-
 # ── 1단계 & 2단계 통합: APK 빌드 및 Firebase App Distribution 배포 ────────────────
 build_and_deploy_apk:
   stage: build
