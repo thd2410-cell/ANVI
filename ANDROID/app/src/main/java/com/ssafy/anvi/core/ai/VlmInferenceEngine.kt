@@ -31,16 +31,9 @@ class VlmInferenceEngine(private val context: Context) {
                 val modelName = "gemma-4-E2B-it.litertlm"
                 val modelFile = File(context.filesDir, modelName)
                 
-                // assets에서 기기 내부 저장소로 VLM 파일(2.5GB) 복사
-                // (Git LFS 포인터인 135바이트 가짜 파일이 잘못 복사된 경우를 대비해 용량 체크 추가)
+                // 앱 최초 실행 시 ModelDownloader를 통해 받아온 파일을 확인
                 if (!modelFile.exists() || modelFile.length() < 1000L) {
-                    Log.d(TAG, "assets에서 모델을 기기로 복사합니다. (약 10~30초 소요)")
-                    context.assets.open(modelName).use { input ->
-                        modelFile.outputStream().use { output ->
-                            input.copyTo(output)
-                        }
-                    }
-                    Log.d(TAG, "복사 완료!")
+                    throw IllegalStateException("모델 파일이 내부 저장소에 없습니다. 다운로드를 먼저 진행하세요.")
                 }
 
                 val modelPath = modelFile.absolutePath
