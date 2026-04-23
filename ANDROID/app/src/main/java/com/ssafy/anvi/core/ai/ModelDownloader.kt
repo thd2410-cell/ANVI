@@ -46,17 +46,25 @@ object ModelDownloader {
                     if (contentType != null && contentType.contains("text/html")) {
                         // HTML 내용을 읽으면서 스트림이 닫히므로, 무조건 새로운 연결이 필요함
                         val htmlContent = connection.inputStream.bufferedReader().use { it.readText() }
-                        val confirmToken = "confirm=([^&\" ]+)".toRegex().find(htmlContent)?.groupValues?.get(1)
+                        // 정규식을 더 넓게 잡음 (href="...confirm=xxx..." 또는 form input 등)
+                        var confirmToken = "confirm=([^&\"' ]+)".toRegex().find(htmlContent)?.groupValues?.get(1)
                         
+                        // 토큰을 못 찾았을 경우, 대용량 파일의 기본값인 't' 시도
+                        if (confirmToken == null && htmlContent.contains("confirm=")) {
+                            confirmToken = "t"
+                        }
+
                         if (confirmToken != null) {
-                            Log.d(TAG, "Confirm 토큰 발견: $confirmToken")
+                            Log.d(TAG, "Confirm 토큰 적용: $confirmToken")
                             url = URL("$DOWNLOAD_URL&confirm=$confirmToken")
                             connection = url.openConnection() as HttpURLConnection
                             connection.instanceFollowRedirects = true
                             connection.connect()
                         } else {
-                            // 토큰이 없는데 HTML이면 다운로드 권한 문제 등 다른 에러일 확률이 높음
-                            throw IllegalStateException("구글 드라이브 다운로드 토큰을 찾을 수 없습니다. 링크 권한을 확인하세요.")
+                            // 로그에 HTML 일부를 남겨서 원인 분석 보조
+                            val snippet = if (htmlContent.length > 200) htmlContent.substring(0, 200) else htmlContent
+                            Log.e(TAG, "HTML 분석 실패 ($snippet)")
+                            throw IllegalStateException("다운로드 토큰 추출 실패. 공유 권한이나 링크를 다시 확인하세요.")
                         }
                     }
                 }
