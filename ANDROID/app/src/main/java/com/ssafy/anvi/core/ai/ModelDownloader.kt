@@ -43,19 +43,24 @@ object ModelDownloader {
                 var responseCode = connection.responseCode
                 if (responseCode == HttpURLConnection.HTTP_OK) {
                     val contentType = connection.contentType
-                    // 만약 HTML 내용이 오면 (바이러스 검사 경고 페이지)
                     if (contentType != null && contentType.contains("text/html")) {
+                        // HTML 내용을 읽으면서 스트림이 닫히므로, 무조건 새로운 연결이 필요함
                         val htmlContent = connection.inputStream.bufferedReader().use { it.readText() }
                         val confirmToken = "confirm=([^&\" ]+)".toRegex().find(htmlContent)?.groupValues?.get(1)
+                        
                         if (confirmToken != null) {
                             Log.d(TAG, "Confirm 토큰 발견: $confirmToken")
                             url = URL("$DOWNLOAD_URL&confirm=$confirmToken")
                             connection = url.openConnection() as HttpURLConnection
+                            connection.instanceFollowRedirects = true
+                            connection.connect()
+                        } else {
+                            // 토큰이 없는데 HTML이면 다운로드 권한 문제 등 다른 에러일 확률이 높음
+                            throw IllegalStateException("구글 드라이브 다운로드 토큰을 찾을 수 없습니다. 링크 권한을 확인하세요.")
                         }
                     }
                 }
 
-                connection.connect()
                 val totalSize = connection.contentLengthLong
                 Log.d(TAG, "총 크기: $totalSize bytes")
 
