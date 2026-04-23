@@ -46,6 +46,8 @@ build_and_deploy_apk:
     - apt-get install -y -qq nodejs
     - npm install -g firebase-tools --quiet
     - chmod +x ANDROID/gradlew
+    # google-services.json 파일 생성 (GitLab 기밀 변수 사용)
+    - cp $GOOGLE_SERVICES_JSON ANDROID/app/google-services.json
   script:
     # 1. APK 빌드
     - cd ANDROID && ./gradlew assembleDebug
