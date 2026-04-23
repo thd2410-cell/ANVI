@@ -1,0 +1,144 @@
+package com.ssafy.anvi.feature.identity.face.presentation
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.ssafy.anvi.core.designsystem.theme.AppColors
+import com.ssafy.anvi.core.designsystem.theme.AppRadius
+import com.ssafy.anvi.core.designsystem.theme.AppSpacing
+import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
+import com.ssafy.anvi.feature.identity.presentation.component.IdentityFlowTopBar
+
+@Composable
+fun FaceVerificationSuccessScreen(
+    name: String,
+    birthDate: String,
+    onBackClick: () -> Unit,
+    onHomeClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(AppColors.surface),
+    ) {
+        IdentityFlowTopBar(
+            onBackClick = onBackClick,
+            onHomeClick = onHomeClick,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 26.dp),
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    start = AppSpacing.lg,
+                    end = AppSpacing.lg,
+                    top = 102.dp,
+                    bottom = AppSpacing.lg,
+                ),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.lg),
+        ) {
+            Text(
+                text = "인증 결과",
+                style = AppTypographyTokens.sectionTitle,
+                color = AppColors.textPrimary,
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        color = AppColors.successContainer,
+                        shape = RoundedCornerShape(AppRadius.identityStatus),
+                    )
+                    .padding(vertical = AppSpacing.xxxl, horizontal = AppSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+            ) {
+                Text(
+                    text = "신원 확인 완료",
+                    style = AppTypographyTokens.bodyStrong,
+                    color = AppColors.successText,
+                )
+                Text(
+                    text = "얼굴과 신분증 정보가 일치합니다",
+                    style = AppTypographyTokens.bodySmall,
+                    color = AppColors.successText,
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        color = AppColors.surface,
+                        shape = RoundedCornerShape(AppRadius.xl),
+                    )
+                    .padding(vertical = AppSpacing.md, horizontal = AppSpacing.lg),
+            ) {
+                ResultRow(label = "이름", value = name)
+                HorizontalDivider(color = AppColors.cardBorder)
+                ResultRow(label = "생년월일", value = birthDate)
+                HorizontalDivider(color = AppColors.cardBorder)
+                ResultRow(label = "얼굴 인식 결과", value = "일치")
+                HorizontalDivider(color = AppColors.cardBorder)
+                ResultRow(label = "신원 상태", value = "확인 완료")
+            }
+
+            Button(
+                onClick = onHomeClick,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AppColors.primaryDark,
+                    contentColor = AppColors.textInverse,
+                ),
+            ) {
+                Text(
+                    text = "홈으로",
+                    style = AppTypographyTokens.bodyStrong,
+                    modifier = Modifier.padding(vertical = AppSpacing.smPlus),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultRow(
+    label: String,
+    value: String,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = AppSpacing.lg),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = label,
+            style = AppTypographyTokens.bodySmall,
+            color = AppColors.textSecondary,
+        )
+        Text(
+            text = value,
+            style = AppTypographyTokens.bodyMedium,
+            color = AppColors.textPrimary,
+        )
+    }
+}
