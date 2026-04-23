@@ -13,12 +13,14 @@ android {
         }
     }
 
+    val gitlabVersionCode = System.getenv("CI_PIPELINE_IID")?.toInt() ?: 1
+
     defaultConfig {
         applicationId = "com.ssafy.anvi"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = gitlabVersionCode
+        versionName = "1.0.$gitlabVersionCode"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
