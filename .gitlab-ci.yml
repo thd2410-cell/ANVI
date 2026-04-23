@@ -5,7 +5,7 @@
 #   - FIREBASE_APP_ID  : Firebase 콘솔에서 확인한 Android App ID
 # ====================================================
 
-image: reactnativecommunity/android-build-environment:latest
+image: reactnativecommunity/react-native-android:latest
 
 # ── 서버 이미지 네이밍/태깅 규칙  ──────────────────────────────────────────────
 variables:
