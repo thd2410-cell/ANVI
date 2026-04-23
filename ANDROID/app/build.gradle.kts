@@ -1,6 +1,7 @@
-plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.google.services)
+    alias(libs.plugins.firebase.crashlytics)
 }
 
 android {
@@ -64,6 +65,11 @@ dependencies {
     // LiteRT-LM (VLM / Gemma-4 지원용) 및 Coroutines
     implementation(libs.litertlm.android)
     implementation(libs.kotlinx.coroutines.android)
+
+    // Firebase (Crashlytics & Analytics)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.crashlytics)
+    implementation(libs.firebase.analytics)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
