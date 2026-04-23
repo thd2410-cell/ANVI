@@ -17,9 +17,10 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics
 object ModelDownloader {
     private const val TAG = "ModelDownloader"
     
-    // 유저가 제공한 구글 드라이브 링크의 파일 ID
+    // 구글 드라이브 파일 ID
     private const val FILE_ID = "144T1APV4PldJVd66ffQGRDtT0W7kD4KH"
-    private const val DOWNLOAD_URL = "https://drive.google.com/uc?export=download&id=$FILE_ID"
+    // confirm=t 를 처음부터 포함하여 바이러스 검사 경고 페이지를 우회
+    private const val DOWNLOAD_URL = "https://drive.usercontent.google.com/download?id=$FILE_ID&export=download&confirm=t"
 
     suspend fun downloadModel(context: Context, onProgress: (Int) -> Unit): Boolean {
         return withContext(Dispatchers.IO) {
@@ -35,38 +36,16 @@ object ModelDownloader {
 
                 Log.d(TAG, "모델 다운로드 시작: $DOWNLOAD_URL")
                 
-                var url = URL(DOWNLOAD_URL)
-                var connection = url.openConnection() as HttpURLConnection
+                val url = URL(DOWNLOAD_URL)
+                val connection = url.openConnection() as HttpURLConnection
                 connection.instanceFollowRedirects = true
-                
-                // 구글 드라이브 대용량 파일 경고 페이지 대응 (confirm 토큰 처리)
-                var responseCode = connection.responseCode
-                if (responseCode == HttpURLConnection.HTTP_OK) {
-                    val contentType = connection.contentType
-                    if (contentType != null && contentType.contains("text/html")) {
-                        // HTML 내용을 읽으면서 스트림이 닫히므로, 무조건 새로운 연결이 필요함
-                        val htmlContent = connection.inputStream.bufferedReader().use { it.readText() }
-                        // 정규식을 더 넓게 잡음 (href="...confirm=xxx..." 또는 form input 등)
-                        var confirmToken = "confirm=([^&\"' ]+)".toRegex().find(htmlContent)?.groupValues?.get(1)
-                        
-                        // 토큰을 못 찾았을 경우, 대용량 파일의 기본값인 't' 시도
-                        if (confirmToken == null && htmlContent.contains("confirm=")) {
-                            confirmToken = "t"
-                        }
+                connection.connectTimeout = 30_000   // 30초 연결 타임아웃
+                connection.readTimeout = 60_000      // 60초 읽기 타임아웃
+                connection.connect()
 
-                        if (confirmToken != null) {
-                            Log.d(TAG, "Confirm 토큰 적용: $confirmToken")
-                            url = URL("$DOWNLOAD_URL&confirm=$confirmToken")
-                            connection = url.openConnection() as HttpURLConnection
-                            connection.instanceFollowRedirects = true
-                            connection.connect()
-                        } else {
-                            // 로그에 HTML 일부를 남겨서 원인 분석 보조
-                            val snippet = if (htmlContent.length > 200) htmlContent.substring(0, 200) else htmlContent
-                            Log.e(TAG, "HTML 분석 실패 ($snippet)")
-                            throw IllegalStateException("다운로드 토큰 추출 실패. 공유 권한이나 링크를 다시 확인하세요.")
-                        }
-                    }
+                val responseCode = connection.responseCode
+                if (responseCode != HttpURLConnection.HTTP_OK) {
+                    throw IllegalStateException("서버 응답 에러: $responseCode")
                 }
 
                 val totalSize = connection.contentLengthLong
