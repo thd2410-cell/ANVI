@@ -8,6 +8,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 
 /**
  * 구글 드라이브나 외부 서버에서 젬마 2.5GB 모델을 다운로드하는 유틸리티.
@@ -79,6 +80,7 @@ object ModelDownloader {
                 true
             } catch (e: Exception) {
                 Log.e(TAG, "다운로드 에러: ${e.message}")
+                FirebaseCrashlytics.getInstance().recordException(e)
                 false
             }
         }
