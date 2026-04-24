@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.ssafy.anvi.core.ai.ModelDownloader
 import com.ssafy.anvi.core.designsystem.theme.ANVITheme
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
+import com.ssafy.anvi.feature.environment.presentation.EnvironmentCaptureRoute
 import com.ssafy.anvi.feature.devicecheck.presentation.DeviceCheckScreen
 import com.ssafy.anvi.feature.home.presentation.HomeScreen
 import com.ssafy.anvi.feature.identity.face.presentation.FaceVerificationRoute
@@ -82,6 +83,7 @@ private enum class TestDestination {
     OcrResult,
     FaceVerification,
     FaceVerificationSuccess,
+    EnvironmentCapture,
     Monitoring,
     VlmTest,
 }
@@ -147,7 +149,9 @@ private fun MainEntryPoint() {
                         onIdentityCardClick = {
                             resetIdentityFlow()
                             destination = TestDestination.IdentityCapture
-                        }
+                        },
+                        // 홈의 주변 환경 촬영 카드 클릭 시 환경 점검 화면으로 이동한다.
+                        onEnvironmentClick = { destination = TestDestination.EnvironmentCapture }
                     )
                 }
 
@@ -217,6 +221,13 @@ private fun MainEntryPoint() {
                             destination = TestDestination.Home
                         },
                         modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+                TestDestination.EnvironmentCapture -> {
+                    EnvironmentCaptureRoute(
+                        // 환경 점검 화면의 홈 버튼으로 메인 홈 화면에 복귀한다.
+                        onHomeClick = { destination = TestDestination.Home }
                     )
                 }
 
