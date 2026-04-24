@@ -12,8 +12,8 @@ import java.util.concurrent.Executors
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -40,67 +40,64 @@ import androidx.camera.core.ImageAnalysis
 import androidx.compose.runtime.mutableStateOf
 import com.ssafy.anvi.feature.monitoring.data.ObjectDetector
 import com.ssafy.anvi.feature.monitoring.data.DetectionResult
-import com.ssafy.anvi.core.ai.GazeDetector
+import com.ssafy.anvi.core.ai.*
 
 private const val TAG = "CameraPreview"
 
 @Composable
 fun CameraPreview(
     modifier: Modifier = Modifier,
-    onCheatingDetected: ((DetectionResult, String) -> Boolean)? = null
+    onCheatingDetected: ((DetectionResult, String) -> Boolean)? = null,
+    onIdentityMismatch: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var detections by remember { mutableStateOf(emptyList<DetectionResult>()) }
+    
     var currentGaze by remember { mutableStateOf("분석 중...") }
+    var isIdentityValid by remember { mutableStateOf(true) }
+    
     var threatStartTime by remember { mutableStateOf<Long?>(null) }
     var isThreatActive by remember { mutableStateOf(false) }
     var triggeredThreats by remember { mutableStateOf(setOf<String>()) }
 
-    val objectDetector = remember<ObjectDetector> { 
+    // 1. 객체 탐지 엔진 (YOLO)
+    val objectDetector = remember {
         ObjectDetector(context).apply {
             onDetections = { results ->
                 detections = results
-                
-                // 부정행위 타겟 클래스 확인 (현재 멘토님 모델 기준)
                 val currentThreats = results.filter { it.className == "cell phone" || it.className == "book" || it.className == "laptop" }
-                val hasThreat = currentThreats.isNotEmpty()
-                
-                if (hasThreat) {
-                    if (threatStartTime == null) {
-                        // 최초 발견 시점 기록
-                        threatStartTime = System.currentTimeMillis()
-                    } else if (System.currentTimeMillis() - threatStartTime!! >= 500L) {
-                        // 0.5초 이상 연속 감지 시 적발 상태로 전환
+                if (currentThreats.isNotEmpty()) {
+                    if (threatStartTime == null) threatStartTime = System.currentTimeMillis()
+                    else if (System.currentTimeMillis() - threatStartTime!! >= 500L) {
                         isThreatActive = true
-                        
-                        // 현재 화면에 있는 위협 중 아직 VLM을 안 태운(신규) 위협들만 추출
-                        val currentThreatClasses = currentThreats.map { it.className }.toSet()
-                        val newThreatClasses = currentThreatClasses - triggeredThreats
-                        
-                        if (newThreatClasses.isNotEmpty()) {
-                            // 새 위협 중 첫 번째 항목 선택
-                            val targetClass = newThreatClasses.first()
-                            val targetResult = currentThreats.first { it.className == targetClass }
-                            
-                            // VLM 엔진에 요청을 던져보고 수락되었는지(true) 확인 (현재 시선 정보 포함)
-                            val isAccepted = onCheatingDetected?.invoke(targetResult, currentGaze) ?: false
-                            if (isAccepted) {
-                                triggeredThreats = triggeredThreats + targetClass
+                        val newThreats = currentThreats.map { it.className }.toSet() - triggeredThreats
+                        if (newThreats.isNotEmpty()) {
+                            val target = currentThreats.first { it.className == newThreats.first() }
+                            if (onCheatingDetected?.invoke(target, currentGaze) == true) {
+                                triggeredThreats = triggeredThreats + target.className
                             }
                         }
                     }
                 } else {
-                    // 감지된 위협이 화면에서 모두 사라지면 타이머 리셋 및 트리거 내역 영구 삭제
                     threatStartTime = null
                     isThreatActive = false
                     triggeredThreats = emptySet()
                 }
             }
-    val gazeDetector = remember {
-        GazeDetector(context).apply {
-            onGazeDetected = { direction ->
-                currentGaze = direction
+        }
+    }
+
+    // 2. 통합 안면 분석 모듈
+    val gazeDetector = remember { GazeDetector() }
+    val identityAnalyzer = remember { FaceIdentityAnalyzer() }
+    val faceEngine = remember {
+        FaceAnalysisEngine(context).apply {
+            onResult = { result ->
+                currentGaze = gazeDetector.getGazeDirection(result)
+                val isValid = identityAnalyzer.checkIdentity(result)
+                if (isIdentityValid && !isValid) onIdentityMismatch?.invoke()
+                isIdentityValid = isValid
             }
         }
     }
@@ -109,223 +106,103 @@ fun CameraPreview(
 
     DisposableEffect(Unit) {
         onDispose {
-            objectDetector.close() // 화면이 완전히 꺼질 때 딱 한 번만 메모리 해제
-            gazeDetector.close()
+            objectDetector.close()
+            faceEngine.close()
         }
     }
 
-    val previewView = remember {
-        PreviewView(context).apply {
-            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-        }
-    }
+    val previewView = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
 
     DisposableEffect(lifecycleOwner, lensFacing) {
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
-
         cameraProviderFuture.addListener({
             try {
                 val cameraProvider = cameraProviderFuture.get()
-                val preview = Preview.Builder().build().also {
-                    it.setSurfaceProvider(previewView.surfaceProvider)
-                }
-
+                val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                 val cameraExecutor = Executors.newSingleThreadExecutor()
-
                 val imageAnalysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
                     .also {
                         it.setAnalyzer(cameraExecutor) { imageProxy ->
                             val bitmap = imageProxy.toBitmap()
-                            val rotationDegrees = imageProxy.imageInfo.rotationDegrees
-                            val timestamp = imageProxy.imageInfo.timestamp
-                            
-                            objectDetector.detect(bitmap, rotationDegrees)
-                            gazeDetector.detect(bitmap, timestamp)
-                            
+                            objectDetector.detect(bitmap, imageProxy.imageInfo.rotationDegrees)
+                            faceEngine.analyze(bitmap, imageProxy.imageInfo.timestamp)
                             imageProxy.close()
                         }
                     }
-
-                // 사용자가 선택한 카메라(전면 또는 후면)를 설정
-                val cameraSelector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
-
                 cameraProvider.unbindAll()
-                try {
-                    cameraProvider.bindToLifecycle(
-                        lifecycleOwner,
-                        cameraSelector,
-                        preview,
-                        imageAnalysis
-                    )
-                    Log.d(TAG, "카메라 바인딩 성공! 방향: $lensFacing")
-                } catch(e: Exception) {
-                    Log.e(TAG, "선택한 카메라를 열 수 없습니다.", e)
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "카메라 바인딩 실패", e)
-            }
+                cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.Builder().requireLensFacing(lensFacing).build(), preview, imageAnalysis)
+            } catch (e: Exception) { Log.e(TAG, "Camera Binding Error", e) }
         }, ContextCompat.getMainExecutor(context))
-
-        onDispose {
-            try {
-                val cameraProvider = ProcessCameraProvider.getInstance(context).get()
-                cameraProvider.unbindAll()
-                // objectDetector 해제는 여기서 분리됨 (카메라 전환 시 해제되면 AI가 죽기 때문)
-                Log.d(TAG, "카메라 해제 완료")
-            } catch (e: Exception) {
-                Log.e(TAG, "카메라 정리 실패", e)
-            }
-        }
+        onDispose { try { ProcessCameraProvider.getInstance(context).get().unbindAll() } catch (e: Exception) {} }
     }
 
     Box(modifier = modifier) {
-        AndroidView(
-            factory = { previewView },
-            modifier = Modifier.matchParentSize()
-        )
+        AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
 
-        Canvas(modifier = Modifier.matchParentSize()) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-
-            // 감시 중임을 나타내는 화면 외곽선 테두리 렌더링
-            drawRect(
-                color = Color.Red,
-                style = Stroke(
-                    width = 15f,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(40f, 20f), 0f)
-                )
-            )
+            // 상태 표시 테두리 (위험 상태일 때 빨간색)
+            drawRect(color = if (isThreatActive || !isIdentityValid) Color.Red else Color.Green,
+                style = Stroke(width = 15f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(40f, 20f), 0f)))
 
             drawIntoCanvas { canvas ->
-                // 우측 상단 시스템 동작 상태(Status) 인디케이터 렌더링
+                // AI 상태 텍스트
                 val indicatorPaint = android.graphics.Paint().apply {
                     color = android.graphics.Color.GREEN
-                    textSize = 60f
+                    textSize = 50f
                     isAntiAlias = true
                     typeface = android.graphics.Typeface.DEFAULT_BOLD
                 }
-                val indicatorText = "AI 판독 중"
-                val textWidth = indicatorPaint.measureText(indicatorText)
-                val paddingTop = 120f
-                val paddingRt = 50f
-                val circleRadius = 20f
+                canvas.nativeCanvas.drawText("AI Monitoring Active", 50f, h - 100f, indicatorPaint)
 
-                // 초록색 원
-                canvas.nativeCanvas.drawCircle(
-                    w - paddingRt - textWidth - circleRadius * 2 - 20f,
-                    paddingTop - 20f,
-                    circleRadius,
-                    android.graphics.Paint().apply { color = android.graphics.Color.GREEN }
-                )
-                // 텍스트
-                canvas.nativeCanvas.drawText(
-                    indicatorText,
-                    w - paddingRt - textWidth,
-                    paddingTop,
-                    indicatorPaint
-                )
-
-                // AI가 탐지한 객체들의 바운딩 박스와 Confidence 텍스트 레이블 오버레이
+                // 객체 바운딩 박스 및 라벨
                 detections.forEach { d ->
-                    val top = d.ymin * h
-                    val left = d.xmin * w
-                    val bottom = d.ymax * h
-                    val right = d.xmax * w
-
-                    val boxColor = Color(0xFFFF1493) // 핑크색 (DeepPink)
-
-                    drawRect(
-                        color = boxColor,
-                        topLeft = Offset(left, top),
-                        size = Size(right - left, bottom - top),
-                        style = Stroke(width = 10f)
-                    )
-
-                    // 텍스트와 배경 사각형 렌더링
-                    val textStr = "${d.className.replaceFirstChar { it.uppercase() }} ${(d.score * 100).toInt()} %"
+                    val (top, left, bottom, right) = listOf(d.ymin * h, d.xmin * w, d.ymax * h, d.xmax * w)
+                    val boxColor = Color(0xFFFF1493)
+                    drawRect(color = boxColor, topLeft = Offset(left, top), size = Size(right - left, bottom - top), style = Stroke(width = 8f))
                     
+                    // 라벨 렌더링
+                    val textStr = "${d.className} ${(d.score * 100).toInt()}%"
                     val textPaint = android.graphics.Paint().apply {
-                        color = android.graphics.Color.BLACK
-                        textSize = 60f
+                        color = android.graphics.Color.WHITE
+                        textSize = 45f
                         isAntiAlias = true
-                        typeface = android.graphics.Typeface.DEFAULT_BOLD
                     }
-                    val bgPaint = android.graphics.Paint().apply {
-                        color = android.graphics.Color.parseColor("#FF1493") // 핑크 바탕
-                    }
-
-                    val boxTextWidth = textPaint.measureText(textStr)
+                    val bgPaint = android.graphics.Paint().apply { color = android.graphics.Color.parseColor("#FF1493") }
+                    val textWidth = textPaint.measureText(textStr)
                     val textHeight = textPaint.descent() - textPaint.ascent()
                     
-                    val textY = if (top - textHeight - 20f < 0f) top + textHeight + 20f else top - 10f
-                    val textX = left
-                    
-                    // 핑크 배경 칠하기
-                    canvas.nativeCanvas.drawRect(
-                        textX, 
-                        textY + textPaint.ascent() - 15f, 
-                        textX + boxTextWidth + 30f, 
-                        textY + textPaint.descent() + 15f, 
-                        bgPaint
-                    )
-
-                    // 검은 텍스트 쓰기
-                    canvas.nativeCanvas.drawText(
-                        textStr,
-                        textX + 15f,
-                        textY,
-                        textPaint
-                    )
+                    canvas.nativeCanvas.drawRect(left, top - textHeight - 10f, left + textWidth + 20f, top, bgPaint)
+                    canvas.nativeCanvas.drawText(textStr, left + 10f, top - 10f, textPaint)
                 }
             }
         }
 
-        Button(
-            onClick = {
-                lensFacing = if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
-                    CameraSelector.LENS_FACING_BACK
-                } else {
-                    CameraSelector.LENS_FACING_FRONT
-                }
-            },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(24.dp)
-        ) {
-            Text("카메라 전환")
+        // 상단 경고 배너 (우선순위: 객체 감지 > 신원 확인)
+        val bannerText = when {
+            isThreatActive -> "⚠️ 부정행위 금지 물품 감지됨 ⚠️"
+            !isIdentityValid -> "⚠️ 본인 확인 실패 (대리 시험 의심) ⚠️"
+            else -> null
         }
-
-        // 경고 배너 UI (적발 상태일 때만 렌더링)
-        if (isThreatActive) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xCCFF0000)) // 반투명 붉은색
-                    .padding(vertical = 32.dp, horizontal = 16.dp)
-                    .align(Alignment.TopCenter),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "⚠️ 부정행위 금지 물품 감지됨 ⚠️",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp
-                )
+        
+        if (bannerText != null) {
+            Box(modifier = Modifier.fillMaxWidth().background(Color.Red.copy(0.8f)).padding(16.dp).align(Alignment.TopCenter)) {
+                Text(text = bannerText, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.align(Alignment.Center))
             }
         }
 
-        // 시선 정보 실시간 인디케이터 (좌측 상단)
-        Text(
-            text = "👀 $currentGaze",
-            color = Color.White,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = 40.dp, start = 16.dp),
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold
-        )
+        // 시선 정보 표시 (좌측 하단)
+        Box(modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 100.dp).background(Color.Black.copy(0.5f)).padding(8.dp)) {
+            Text(text = "👀 $currentGaze", color = Color.White, fontSize = 16.sp)
+        }
+
+        Button(onClick = { lensFacing = if (lensFacing == CameraSelector.LENS_FACING_FRONT) CameraSelector.LENS_FACING_BACK else CameraSelector.LENS_FACING_FRONT },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp)) { Text("카메라 전환") }
+            
+        Button(onClick = { identityAnalyzer.reset() },
+            modifier = Modifier.align(Alignment.TopEnd).padding(24.dp).padding(top = 100.dp)) { Text("신원 초기화") }
     }
 }
