@@ -17,3 +17,12 @@ spring:
 jwt:
   secret: ${JWT_SECRET_KEY}
   access-token-expiration: 1800000 # 30분
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui
+    config-url: /api/v1/web/v3/api-docs/swagger-config
+    url: /api/v1/web/v3/api-docs
+    oauth2-redirect-url: /api/v1/web/swagger-ui/oauth2-redirect.html
