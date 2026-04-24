@@ -66,6 +66,7 @@ fun HomeScreen(
     onExamStartClick: () -> Unit = {},
     onDeviceCheckClick: () -> Unit = {},
     onIdentityCardClick: () -> Unit = {},
+    onEnvironmentClick: () -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
     var currentBannerIndex by remember { mutableIntStateOf(0) }
@@ -165,6 +166,8 @@ fun HomeScreen(
                                     onClick = when (item.tag) {
                                         "SYS" -> onDeviceCheckClick
                                         "ID" -> onIdentityCardClick
+                                        // 홈의 주변 환경 촬영 카드를 누르면 환경 점검 화면으로 이동한다.
+                                        "ENV" -> onEnvironmentClick
                                         else -> null
                                     }
                                 )
