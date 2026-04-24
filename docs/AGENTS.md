@@ -13,9 +13,9 @@
 
 - **`/ANDROID`** : 안드로이드 클라이언트 (Main Focus)
   - 코어 아키텍처: Kotlin, Jetpack Compose, CameraX, 코루틴(Coroutines).
-- **`/BACKEND`** (또는 Server Root) : 서버 애플리케이션
+- **`/BE`** (또는 Server Root) : 서버 애플리케이션
   - 코어 아키텍처: Spring Boot, PostgreSQL, Redis, SSE(Server-Sent Events).
-- **`/FRONTEND`** : 감독관용 웹 대시보드 관리자 페이지 (React).
+- **`/FE`** : 감독관용 웹 대시보드 관리자 페이지 (React).
 - **`/docs`** : 개발 산출물 및 기획 문서 모음.
 
 ---

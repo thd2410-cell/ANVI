@@ -13,10 +13,45 @@ spring:
       host: ${REDIS_HOST}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
 
 jwt:
   secret: ${JWT_SECRET_KEY}
-  access-token-expiration: 1800000 # 30분
+  access-token-expiration: 1800000      # 30분
+  refresh-token-expiration: 1209600000  # 14일
+
+anvi:
+  mail:
+    from: ${MAIL_FROM}
+    from-name: ${MAIL_FROM_NAME:ANVI}
+  verification:
+    code-ttl-seconds: 300
+    cooldown-seconds: 60
+    code-length: 6
+  rate-limit:
+    login:          { max-attempts: 10, window-seconds: 60 }
+    password-send:  { max-attempts: 3,  window-seconds: 60 }
+    password-reset: { max-attempts: 5,  window-seconds: 60 }
+  cookie:
+    refresh:
+      name: ANVI_REFRESH
+      path: /api/v1/web/auth
+      same-site: Strict
+      secure: true           # prod HTTPS only
 
 springdoc:
   api-docs:
