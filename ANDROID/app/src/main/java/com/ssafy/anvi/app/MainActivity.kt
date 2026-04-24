@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.ssafy.anvi.core.ai.ModelDownloader
 import com.ssafy.anvi.core.designsystem.theme.ANVITheme
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
+import com.ssafy.anvi.feature.camerasetting.presentation.CameraSettingRoute
 import com.ssafy.anvi.feature.environment.presentation.EnvironmentCaptureRoute
 import com.ssafy.anvi.feature.devicecheck.presentation.DeviceCheckScreen
 import com.ssafy.anvi.feature.home.presentation.HomeScreen
@@ -84,6 +86,7 @@ private enum class TestDestination {
     FaceVerification,
     FaceVerificationSuccess,
     EnvironmentCapture,
+    CameraSetting,
     Monitoring,
     VlmTest,
 }
@@ -97,6 +100,9 @@ private fun MainEntryPoint() {
     var verifiedBirthDate by rememberSaveable { mutableStateOf("990101") }
     var hasRequestedStartupCameraPermission by rememberSaveable { mutableStateOf(false) }
     var isDeviceCheckCompleted by rememberSaveable { mutableStateOf(false) }
+    var isIdentityCheckCompleted by rememberSaveable { mutableStateOf(false) }
+    var isEnvironmentCheckCompleted by rememberSaveable { mutableStateOf(false) }
+    var isCameraSettingCompleted by rememberSaveable { mutableStateOf(false) }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -122,6 +128,31 @@ private fun MainEntryPoint() {
         verifiedBirthDate = "990101"
     }
 
+    BackHandler(enabled = destination != TestDestination.Launcher) {
+        when (destination) {
+            TestDestination.Home -> destination = TestDestination.Launcher
+            TestDestination.DeviceCheck -> destination = TestDestination.Home
+            TestDestination.IdentityCapture -> {
+                resetIdentityFlow()
+                destination = TestDestination.Home
+            }
+            TestDestination.OcrResult -> destination = TestDestination.IdentityCapture
+            TestDestination.FaceVerification -> destination = TestDestination.OcrResult
+            TestDestination.FaceVerificationSuccess -> destination = TestDestination.FaceVerification
+            TestDestination.EnvironmentCapture -> destination = TestDestination.Home
+            TestDestination.CameraSetting -> destination = TestDestination.Home
+            TestDestination.ExamQr -> destination = TestDestination.Home
+            TestDestination.ExamUrlInput -> destination = TestDestination.ExamQr
+            TestDestination.ExamPinInput -> destination = TestDestination.ExamUrlInput
+            TestDestination.ExamMain -> destination = TestDestination.ExamPinInput
+            TestDestination.ExamEnd -> destination = TestDestination.Home
+            TestDestination.MonitoringGate -> destination = TestDestination.Launcher
+            TestDestination.Monitoring -> destination = TestDestination.Launcher
+            TestDestination.VlmTest -> destination = TestDestination.Launcher
+            TestDestination.Launcher -> Unit
+        }
+    }
+
     Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
         Box(
             modifier = Modifier
@@ -144,6 +175,9 @@ private fun MainEntryPoint() {
                     HomeScreen(
                         modifier = Modifier.fillMaxSize(),
                         isDeviceCheckCompleted = isDeviceCheckCompleted,
+                        isIdentityCheckCompleted = isIdentityCheckCompleted,
+                        isEnvironmentCheckCompleted = isEnvironmentCheckCompleted,
+                        isCameraSettingCompleted = isCameraSettingCompleted,
                         onExamStartClick = { destination = TestDestination.ExamQr },
                         onDeviceCheckClick = { destination = TestDestination.DeviceCheck },
                         onIdentityCardClick = {
@@ -151,7 +185,8 @@ private fun MainEntryPoint() {
                             destination = TestDestination.IdentityCapture
                         },
                         // 홈의 주변 환경 촬영 카드 클릭 시 환경 점검 화면으로 이동한다.
-                        onEnvironmentClick = { destination = TestDestination.EnvironmentCapture }
+                        onEnvironmentClick = { destination = TestDestination.EnvironmentCapture },
+                        onCameraSettingClick = { destination = TestDestination.CameraSetting }
                     )
                 }
 
@@ -217,6 +252,8 @@ private fun MainEntryPoint() {
                         birthDate = verifiedBirthDate,
                         onBackClick = { destination = TestDestination.FaceVerification },
                         onHomeClick = {
+                            // 얼굴 인증 성공 화면에서 홈으로 복귀하면 신원 확인 단계를 완료 처리한다.
+                            isIdentityCheckCompleted = true
                             resetIdentityFlow()
                             destination = TestDestination.Home
                         },
@@ -227,7 +264,21 @@ private fun MainEntryPoint() {
                 TestDestination.EnvironmentCapture -> {
                     EnvironmentCaptureRoute(
                         // 환경 점검 화면의 홈 버튼으로 메인 홈 화면에 복귀한다.
-                        onHomeClick = { destination = TestDestination.Home }
+                        onHomeClick = { destination = TestDestination.Home },
+                        onCompletedHomeClick = {
+                            isEnvironmentCheckCompleted = true
+                            destination = TestDestination.Home
+                        }
+                    )
+                }
+
+                TestDestination.CameraSetting -> {
+                    CameraSettingRoute(
+                        onHomeClick = { destination = TestDestination.Home },
+                        onCompletedHomeClick = {
+                            isCameraSettingCompleted = true
+                            destination = TestDestination.Home
+                        }
                     )
                 }
 
