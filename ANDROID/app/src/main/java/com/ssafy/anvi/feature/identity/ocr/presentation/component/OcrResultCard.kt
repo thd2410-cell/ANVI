@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun OcrResultCard(
-    title: String = "OCR 추출 정보",
+    title: String = "신분증 추출 정보",
     name: String,
     residentIdMasked: String,
     modifier: Modifier = Modifier,

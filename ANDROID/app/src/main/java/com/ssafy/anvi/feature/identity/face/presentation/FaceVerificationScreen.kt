@@ -1,5 +1,6 @@
 package com.ssafy.anvi.feature.identity.face.presentation
 
+import androidx.camera.core.CameraSelector
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +14,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,6 +33,7 @@ import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
 import com.ssafy.anvi.feature.identity.face.model.FaceVerificationStatus
 import com.ssafy.anvi.feature.identity.face.model.FaceVerificationUiState
 import com.ssafy.anvi.feature.identity.face.presentation.component.FaceStatusCard
+import com.ssafy.anvi.feature.identity.presentation.component.CameraSwitchButton
 import com.ssafy.anvi.feature.identity.presentation.component.IdentityCameraPreview
 import com.ssafy.anvi.feature.identity.presentation.component.IdentityFlowTopBar
 
@@ -39,12 +45,17 @@ fun FaceVerificationScreen(
     onCaptureClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_FRONT) }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(AppColors.surface),
     ) {
-        IdentityCameraPreview(modifier = Modifier.fillMaxSize())
+        IdentityCameraPreview(
+            modifier = Modifier.fillMaxSize(),
+            lensFacing = lensFacing,
+        )
 
         IdentityFlowTopBar(
             onBackClick = onBackClick,
@@ -109,5 +120,18 @@ fun FaceVerificationScreen(
                     .background(AppColors.surface, CircleShape),
             )
         }
+
+        CameraSwitchButton(
+            onClick = {
+                lensFacing = if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
+                    CameraSelector.LENS_FACING_BACK
+                } else {
+                    CameraSelector.LENS_FACING_FRONT
+                }
+            },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = AppSpacing.xxl, bottom = AppSpacing.section),
+        )
     }
 }

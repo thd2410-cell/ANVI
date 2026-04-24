@@ -47,6 +47,7 @@ private const val STATE_SUCCESS = 2
 @Composable
 fun EnvironmentCaptureScreen(
     onHomeClick: () -> Unit,
+    onCompletedHomeClick: () -> Unit,
 ) {
     var statusState by remember { mutableIntStateOf(STATE_IDLE) }
 
@@ -59,7 +60,7 @@ fun EnvironmentCaptureScreen(
 
         IdentityFlowTopBar(
             onBackClick = null,
-            onHomeClick = onHomeClick,
+            onHomeClick = if (statusState == STATE_SUCCESS) onCompletedHomeClick else onHomeClick,
             rotateButtons = true,
             modifier = Modifier
                 .align(Alignment.TopCenter)

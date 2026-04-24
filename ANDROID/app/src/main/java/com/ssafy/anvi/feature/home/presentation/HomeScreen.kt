@@ -63,10 +63,14 @@ private val preCheckItems = listOf(
 fun HomeScreen(
     modifier: Modifier = Modifier,
     isDeviceCheckCompleted: Boolean = false,
+    isIdentityCheckCompleted: Boolean = false,
+    isEnvironmentCheckCompleted: Boolean = false,
+    isCameraSettingCompleted: Boolean = false,
     onExamStartClick: () -> Unit = {},
     onDeviceCheckClick: () -> Unit = {},
     onIdentityCardClick: () -> Unit = {},
     onEnvironmentClick: () -> Unit = {},
+    onCameraSettingClick: () -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
     var currentBannerIndex by remember { mutableIntStateOf(0) }
@@ -81,7 +85,7 @@ fun HomeScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(AppColors.background)
+            .background(AppColors.surface)
             .verticalScroll(scrollState)
             .navigationBarsPadding()
     ) {
@@ -162,12 +166,21 @@ fun HomeScreen(
                                 PreCheckCard(
                                     item = item,
                                     modifier = Modifier.fillMaxWidth(0.48f),
-                                    isCompleted = item.tag == "SYS" && isDeviceCheckCompleted,
+                                    // 홈의 사전 점검 카드는 태그별 완료 상태를 각각 반영한다.
+                                    isCompleted = when (item.tag) {
+                                        "SYS" -> isDeviceCheckCompleted
+                                        "ID" -> isIdentityCheckCompleted
+                                        "ENV" -> isEnvironmentCheckCompleted
+                                        "CAM" -> isCameraSettingCompleted
+                                        else -> false
+                                    },
                                     onClick = when (item.tag) {
                                         "SYS" -> onDeviceCheckClick
                                         "ID" -> onIdentityCardClick
                                         // 홈의 주변 환경 촬영 카드를 누르면 환경 점검 화면으로 이동한다.
                                         "ENV" -> onEnvironmentClick
+                                        // CAM 카드를 누르면 카메라 세팅 화면으로 이동한다.
+                                        "CAM" -> onCameraSettingClick
                                         else -> null
                                     }
                                 )
