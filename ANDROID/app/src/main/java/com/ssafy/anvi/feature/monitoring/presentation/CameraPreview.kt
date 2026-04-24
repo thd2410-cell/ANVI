@@ -40,17 +40,19 @@ import androidx.camera.core.ImageAnalysis
 import androidx.compose.runtime.mutableStateOf
 import com.ssafy.anvi.feature.monitoring.data.ObjectDetector
 import com.ssafy.anvi.feature.monitoring.data.DetectionResult
+import com.ssafy.anvi.core.ai.GazeDetector
 
 private const val TAG = "CameraPreview"
 
 @Composable
 fun CameraPreview(
     modifier: Modifier = Modifier,
-    onCheatingDetected: ((DetectionResult) -> Boolean)? = null
+    onCheatingDetected: ((DetectionResult, String) -> Boolean)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var detections by remember { mutableStateOf(emptyList<DetectionResult>()) }
+    var currentGaze by remember { mutableStateOf("분석 중...") }
     var threatStartTime by remember { mutableStateOf<Long?>(null) }
     var isThreatActive by remember { mutableStateOf(false) }
     var triggeredThreats by remember { mutableStateOf(setOf<String>()) }
@@ -81,8 +83,8 @@ fun CameraPreview(
                             val targetClass = newThreatClasses.first()
                             val targetResult = currentThreats.first { it.className == targetClass }
                             
-                            // VLM 엔진에 요청을 던져보고 수락되었는지(true) 확인
-                            val isAccepted = onCheatingDetected?.invoke(targetResult) ?: false
+                            // VLM 엔진에 요청을 던져보고 수락되었는지(true) 확인 (현재 시선 정보 포함)
+                            val isAccepted = onCheatingDetected?.invoke(targetResult, currentGaze) ?: false
                             if (isAccepted) {
                                 triggeredThreats = triggeredThreats + targetClass
                             }
@@ -95,13 +97,20 @@ fun CameraPreview(
                     triggeredThreats = emptySet()
                 }
             }
+    val gazeDetector = remember {
+        GazeDetector(context).apply {
+            onGazeDetected = { direction ->
+                currentGaze = direction
+            }
         }
     }
+
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_FRONT) }
 
     DisposableEffect(Unit) {
         onDispose {
             objectDetector.close() // 화면이 완전히 꺼질 때 딱 한 번만 메모리 해제
+            gazeDetector.close()
         }
     }
 
@@ -130,7 +139,11 @@ fun CameraPreview(
                         it.setAnalyzer(cameraExecutor) { imageProxy ->
                             val bitmap = imageProxy.toBitmap()
                             val rotationDegrees = imageProxy.imageInfo.rotationDegrees
+                            val timestamp = imageProxy.imageInfo.timestamp
+                            
                             objectDetector.detect(bitmap, rotationDegrees)
+                            gazeDetector.detect(bitmap, timestamp)
+                            
                             imageProxy.close()
                         }
                     }
@@ -303,5 +316,16 @@ fun CameraPreview(
                 )
             }
         }
+
+        // 시선 정보 실시간 인디케이터 (좌측 상단)
+        Text(
+            text = "👀 $currentGaze",
+            color = Color.White,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(top = 40.dp, start = 16.dp),
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }

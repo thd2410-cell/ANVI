@@ -61,7 +61,7 @@ fun MonitoringScreen(
         if (hasCameraPermission) {
             CameraPreview(
                 modifier = Modifier.fillMaxSize(),
-                onCheatingDetected = { detection ->
+                onCheatingDetected = { detection, gaze ->
                     // VLM이 이미 이전 사진을 보고 생각 중(진행 중)이라면 무시하여 엔진 중복 에러(Session Exists) 방지
                     if (vlmViewModel.isThinking) {
                         return@CameraPreview false // VLM이 바쁘므로 요청 거절 (다음 프레임 재시도 유도)
@@ -71,12 +71,12 @@ fun MonitoringScreen(
                     val centerX = (detection.xmin + detection.xmax) / 2f
                     val centerY = (detection.ymin + detection.ymax) / 2f
                     
-                    // 2. AnviQueryGenerator로 동적 질문 생성
+                    // 2. AnviQueryGenerator로 동적 질문 생성 (실시간 시선 정보 연동)
                     val prompt = queryGenerator.generate(
                         objectName = detection.className,
                         x = centerX,
                         y = centerY,
-                        gazeDir = "불명", // 추후 시선 추적 AI 도입 시 연동
+                        gazeDir = gaze, 
                         duration = 1 
                     )
                     
