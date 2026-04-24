@@ -15,6 +15,23 @@ public enum ErrorCode {
     // Auth
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "AUTH-001", "인증이 필요합니다."),
     FORBIDDEN(HttpStatus.FORBIDDEN, "AUTH-002", "접근 권한이 없습니다."),
+    INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "AUTH-003", "이메일 또는 비밀번호가 올바르지 않습니다."),
+    TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "AUTH-004", "토큰이 만료되었습니다."),
+    INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH-005", "유효하지 않은 Refresh Token입니다."),
+    VERIFICATION_COOLDOWN(HttpStatus.TOO_MANY_REQUESTS, "AUTH-006", "인증 코드 재발송은 잠시 후 가능합니다."),
+    VERIFICATION_CODE_INVALID(HttpStatus.BAD_REQUEST, "AUTH-007", "인증 코드가 올바르지 않거나 만료되었습니다."),
+    PASSWORD_CONFIRM_MISMATCH(HttpStatus.BAD_REQUEST, "AUTH-008", "새 비밀번호 확인이 일치하지 않습니다."),
+    MAIL_SEND_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "AUTH-009", "이메일 전송에 실패했습니다."),
+    TOKEN_REVOKED(HttpStatus.UNAUTHORIZED, "AUTH-010", "토큰이 무효화되었습니다. 다시 로그인해 주세요."),
+    INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH-011", "유효하지 않은 토큰입니다."),
+    INVALID_TOKEN_TYPE(HttpStatus.UNAUTHORIZED, "AUTH-012", "토큰 타입이 올바르지 않습니다."),
+    REFRESH_REUSE_DETECTED(HttpStatus.UNAUTHORIZED, "AUTH-013", "재사용된 Refresh Token이 감지되어 모든 세션이 종료되었습니다."),
+    RATE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "AUTH-014", "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."),
+
+    // Proctor
+    PROCTOR_NOT_FOUND(HttpStatus.NOT_FOUND, "PROCTOR-001", "해당 감독관을 찾을 수 없습니다."),
+    DUPLICATE_EMAIL(HttpStatus.CONFLICT, "PROCTOR-002", "이미 사용 중인 이메일입니다."),
+    PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "PROCTOR-003", "현재 비밀번호가 일치하지 않습니다."),
 
     // Example Domain
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON-004", "요청한 리소스를 찾을 수 없습니다.");

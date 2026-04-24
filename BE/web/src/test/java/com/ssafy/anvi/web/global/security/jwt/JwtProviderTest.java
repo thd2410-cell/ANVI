@@ -9,8 +9,15 @@ import org.springframework.security.core.Authentication;
 
 class JwtProviderTest {
 
-    private final JwtProperties jwtProperties =
-            new JwtProperties("your-very-long-secret-key-your-very-long-secret-key", 3600000L);
+    private static final long ACCESS_TTL = 3_600_000L;
+    private static final long REFRESH_TTL = 1_209_600_000L;
+    private static final long DEFAULT_VERSION = 0L;
+
+    private final JwtProperties jwtProperties = new JwtProperties(
+            "your-very-long-secret-key-your-very-long-secret-key",
+            ACCESS_TTL,
+            REFRESH_TTL
+    );
 
     private final JwtProvider jwtProvider = new JwtProvider(jwtProperties);
 
@@ -22,36 +29,40 @@ class JwtProviderTest {
         String role = "ROLE_USER";
 
         // When
-        String accessToken = jwtProvider.createAccessToken(userId, role);
+        String accessToken = jwtProvider.createAccessToken(userId, role, DEFAULT_VERSION);
 
         // Then
         assertThat(accessToken).isNotBlank();
+        assertThat(jwtProvider.getTokenType(accessToken)).isEqualTo(JwtProvider.TYPE_ACCESS);
+        assertThat(jwtProvider.getVersionFromToken(accessToken)).isEqualTo(DEFAULT_VERSION);
     }
 
     @Test
-    @DisplayName("정상적으로 생성된 토큰은 validateToken 호출 시 true를 반환한다.")
-    void validateToken_Success() {
+    @DisplayName("정상적으로 생성된 토큰은 parse 호출 시 VALID를 반환한다.")
+    void parse_ValidToken() {
         // Given
-        String accessToken = jwtProvider.createAccessToken(1, "ROLE_USER");
+        String accessToken = jwtProvider.createAccessToken(1, "ROLE_USER", DEFAULT_VERSION);
 
         // When
-        boolean result = jwtProvider.validateToken(accessToken);
+        TokenStatus status = jwtProvider.parse(accessToken);
 
         // Then
-        assertThat(result).isTrue();
+        assertThat(status).isEqualTo(TokenStatus.VALID);
+        assertThat(jwtProvider.validateToken(accessToken)).isTrue();
     }
 
     @Test
-    @DisplayName("변조된 토큰은 validateToken 호출 시 false를 반환한다.")
-    void validateToken_InvalidToken_ReturnsFalse() {
+    @DisplayName("변조된 토큰은 parse 호출 시 INVALID를 반환한다.")
+    void parse_InvalidToken() {
         // Given
         String invalidToken = "invalid.token.value";
 
         // When
-        boolean result = jwtProvider.validateToken(invalidToken);
+        TokenStatus status = jwtProvider.parse(invalidToken);
 
         // Then
-        assertThat(result).isFalse();
+        assertThat(status).isEqualTo(TokenStatus.INVALID);
+        assertThat(jwtProvider.validateToken(invalidToken)).isFalse();
     }
 
     @Test
@@ -60,16 +71,14 @@ class JwtProviderTest {
         // Given
         Integer userId = 1;
         String role = "ROLE_USER";
-        String accessToken = jwtProvider.createAccessToken(userId, role);
+        String accessToken = jwtProvider.createAccessToken(userId, role, DEFAULT_VERSION);
 
         // When
         Authentication authentication = jwtProvider.getAuthentication(accessToken);
 
         // Then
         assertThat(authentication).isNotNull();
-        assertThat(authentication.getPrincipal()).isInstanceOf(
-                CustomUserPrincipal.class
-        );
+        assertThat(authentication.getPrincipal()).isInstanceOf(CustomUserPrincipal.class);
 
         CustomUserPrincipal principal = (CustomUserPrincipal) authentication.getPrincipal();
 
@@ -78,5 +87,15 @@ class JwtProviderTest {
         assertThat(authentication.getAuthorities())
                 .extracting("authority")
                 .contains(role);
+    }
+
+    @Test
+    @DisplayName("Refresh 토큰은 type=refresh claim을 갖는다.")
+    void createRefreshToken_HasRefreshType() {
+        // Given
+        String refreshToken = jwtProvider.createRefreshToken(1);
+
+        // When / Then
+        assertThat(jwtProvider.getTokenType(refreshToken)).isEqualTo(JwtProvider.TYPE_REFRESH);
     }
 }
