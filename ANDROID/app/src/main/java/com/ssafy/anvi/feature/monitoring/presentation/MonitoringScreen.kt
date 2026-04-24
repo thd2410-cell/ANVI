@@ -84,6 +84,12 @@ fun MonitoringScreen(
                     vlmViewModel.checkProctoring(prompt)
                     
                     true // 요청 성공적 수락
+                },
+                onIdentityMismatch = {
+                    // 신원 불일치 감지 시 VLM에게 특별 확인 요청
+                    if (!vlmViewModel.isThinking) {
+                        vlmViewModel.checkProctoring("경고: 응시자의 안면 골격 구조가 기존 등록 데이터와 일치하지 않습니다. 대리 시험이나 타인의 개입이 의심됩니다. 현재 상황을 정밀 판독해주세요.")
+                    }
                 }
             )
             

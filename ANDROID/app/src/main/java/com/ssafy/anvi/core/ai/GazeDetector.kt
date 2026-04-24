@@ -1,97 +1,41 @@
 package com.ssafy.anvi.core.ai
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.util.Log
-import com.google.mediapipe.framework.image.BitmapImageBuilder
-import com.google.mediapipe.tasks.core.BaseOptions
-import com.google.mediapipe.tasks.vision.core.RunningMode
-import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
+import com.google.mediapipe.tasks.components.containers.Category
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult
+import java.util.Optional
 
 /**
- * MediaPipe Face Landmarker를 이용하여 사용자의 시선 방향을 추정하는 클래스.
- * 정면, 좌측 이탈, 우측 이탈 등을 감지하여 VLM 프롬프트의 기초 데이터를 제공합니다.
+ * FaceAnalysisEngine으로부터 전달받은 랜드마크 데이터를 기반으로
+ * 사용자의 시선 방향(Gaze)을 판별하는 분석 유틸리티 클래스.
  */
-class GazeDetector(
-    private val context: Context,
-    private val modelPath: String = "face_landmarker.task"
-) {
-    private var faceLandmarker: FaceLandmarker? = null
-    private val TAG = "GazeDetector"
-
-    var onGazeDetected: ((String) -> Unit)? = null
-
-    init {
-        setupFaceLandmarker()
-    }
-
-    private fun setupFaceLandmarker() {
-        try {
-            val baseOptions = BaseOptions.builder()
-                .setModelAssetPath(modelPath)
-                .build()
-
-            val options = FaceLandmarker.FaceLandmarkerOptions.builder()
-                .setBaseOptions(baseOptions)
-                .setRunningMode(RunningMode.LIVE_STREAM)
-                .setResultListener { result, _ ->
-                    processResult(result)
-                }
-                .setErrorListener { error ->
-                    Log.e(TAG, "FaceLandmarker Error: ${error.message}")
-                }
-                .setOutputFaceBlendshapes(true) // 시선 추정(Blendshapes) 활성화
-                .setNumFaces(1)
-                .build()
-
-            faceLandmarker = FaceLandmarker.createFromOptions(context, options)
-            Log.d(TAG, "FaceLandmarker setup successful")
-        } catch (e: Exception) {
-            Log.e(TAG, "FaceLandmarker setup failed: ${e.message}")
-        }
-    }
-
+class GazeDetector {
+    
     /**
-     * 비트맵 이미지를 분석하여 시선을 추정합니다.
-     * (CameraX Analyzer에서 호출됨)
+     * 분석 결과로부터 시선 방향 스트링을 산출합니다.
      */
-    fun detect(bitmap: Bitmap, timestamp: Long) {
-        val mpImage = BitmapImageBuilder(bitmap).build()
-        faceLandmarker?.detectAsync(mpImage, timestamp)
-    }
-
-    private fun processResult(result: FaceLandmarkerResult) {
-        if (result.faceBlendshapes().isEmpty()) {
-            onGazeDetected?.invoke("인식 불가")
-            return
+    fun getGazeDirection(result: FaceLandmarkerResult): String {
+        val blendshapesOptional: Optional<List<List<Category>>> = result.faceBlendshapes()
+        
+        if (!blendshapesOptional.isPresent() || blendshapesOptional.get().isEmpty()) {
+            return "인식 불가"
         }
 
-        // Blendshapes에서 시선 관련 데이터 추출 (0.0 ~ 1.0)
-        val blendshapes = result.faceBlendshapes()[0]
+        // 첫 번째 얼굴 데이터 추출
+        val faceBlendshapes: List<Category> = blendshapesOptional.get()[0]
         
-        // 주요 시선 관련 인덱스 (MediaPipe Face Blendshapes 기준)
-        // 13: eyeLookInLeft, 14: eyeLookOutLeft, 15: eyeLookInRight, 16: eyeLookOutRight
-        // 17: eyeLookUpLeft, 18: eyeLookUpRight, 19: eyeLookDownLeft, 20: eyeLookDownRight
+        // 시선 관련 지표 추출 (eyeLookIn/Out)
+        val eyeInLeft = faceBlendshapes.find { it.categoryName() == "eyeLookInLeft" }?.score() ?: 0f
+        val eyeOutLeft = faceBlendshapes.find { it.categoryName() == "eyeLookOutLeft" }?.score() ?: 0f
+        val eyeInRight = faceBlendshapes.find { it.categoryName() == "eyeLookInRight" }?.score() ?: 0f
+        val eyeOutRight = faceBlendshapes.find { it.categoryName() == "eyeLookOutRight" }?.score() ?: 0f
         
-        val eyeInLeft = blendshapes.find { it.categoryName() == "eyeLookInLeft" }?.score() ?: 0f
-        val eyeOutLeft = blendshapes.find { it.categoryName() == "eyeLookOutLeft" }?.score() ?: 0f
-        val eyeInRight = blendshapes.find { it.categoryName() == "eyeLookInRight" }?.score() ?: 0f
-        val eyeOutRight = blendshapes.find { it.categoryName() == "eyeLookOutRight" }?.score() ?: 0f
-        
+        // 수평 시선 점수 계산
         val horizontalScore = (eyeOutLeft + eyeInRight) - (eyeInLeft + eyeOutRight)
 
-        val gazeDirection = when {
+        return when {
             horizontalScore > 0.4f -> "우측 주시"
             horizontalScore < -0.4f -> "좌측 주시"
             else -> "정면 주시"
         }
-
-        onGazeDetected?.invoke(gazeDirection)
-    }
-
-    fun close() {
-        faceLandmarker?.close()
-        faceLandmarker = null
     }
 }
