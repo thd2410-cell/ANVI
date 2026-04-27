@@ -1,0 +1,39 @@
+.stat-card {
+  min-height: 126px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.stat-card span {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.stat-card strong {
+  display: block;
+  margin-top: 20px;
+  color: var(--ink);
+  font-size: 42px;
+  line-height: 1;
+}
+
+.stat-card--green {
+  background: linear-gradient(135deg, #f8fff4, #e1f4d5);
+}
+
+.stat-card--blue {
+  background: linear-gradient(135deg, #f5fbff, #d9ebf6);
+}
+
+.stat-card--orange {
+  background: linear-gradient(135deg, #fffaf0, #f6dfb9);
+}
+
+.stat-card--red {
+  background: linear-gradient(135deg, #fff5f2, #f3cec5);
+}
