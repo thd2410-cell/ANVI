@@ -43,6 +43,12 @@ services:
     networks:
       - anvi-net
 
+  anvi-fe:
+    image: ${FE_IMAGE}
+    container_name: anvi-fe
+    networks:
+      - anvi-net
+
   anvi-app:
     image: ${APP_IMAGE}
     container_name: anvi-app
