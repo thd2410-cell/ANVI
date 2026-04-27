@@ -12,7 +12,9 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
 
+import java.sql.Types;
 import java.time.LocalDateTime;
 
 @Entity
@@ -33,12 +35,14 @@ public class Proctor extends BaseEntity {
     private String email;
 
     @Column(nullable = false, columnDefinition = "CHAR(60)")
+    @JdbcTypeCode(Types.CHAR)
     private String password;
 
     @Column(nullable = false, length = 10)
     private String name;
 
     @Column(columnDefinition="CHAR(11)")
+    @JdbcTypeCode(Types.CHAR)
     private String phone;
 
     @Column(length = 20)
