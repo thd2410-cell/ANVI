@@ -28,6 +28,8 @@ variables:
   APP_TAG_LATEST: "app-$CI_COMMIT_REF_SLUG-latest"
   WEB_TAG_SHA: "web-$CI_COMMIT_SHORT_SHA"
   WEB_TAG_LATEST: "web-$CI_COMMIT_REF_SLUG-latest"
+  FE_TAG_SHA: "fe-$CI_COMMIT_SHORT_SHA"
+  FE_TAG_LATEST: "fe-$CI_COMMIT_REF_SLUG-latest"
 # ─────────────────────────────────────────────────────────────────────────────
 
 
@@ -89,6 +91,32 @@ build_and_deploy_apk:
     - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
 
 # -------------------------------
+# FE 이미지 빌드 (MR + develop)
+# -------------------------------
+build_fe_image:
+  stage: server_build
+  extends: .server_base
+  script:
+    - docker build -f FE/Dockerfile -t "$IMAGE_REPO:$FE_TAG_SHA" -t "$IMAGE_REPO:$FE_TAG_LATEST" .
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "test" ] || [ "$CI_COMMIT_BRANCH" = "develop" ]; then
+        docker push "$IMAGE_REPO:$FE_TAG_SHA"
+        docker push "$IMAGE_REPO:$FE_TAG_LATEST"
+      else
+        echo "MR pipeline: build only, push skipped"
+      fi
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && ($CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "test" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "develop")'
+      changes:
+        - FE/**/*
+        - INFRA/nginx/fe/**/*
+    - if: '$CI_COMMIT_BRANCH =~ /^(test|develop)$/'
+      changes:
+        - FE/**/*
+        - INFRA/nginx/fe/**/*
+    - when: never
+
+# -------------------------------
 # APP 이미지 빌드 (MR + develop)
 # -------------------------------
 build_app_image:
@@ -137,6 +165,24 @@ build_web_image:
         - BE/web/**/*
     - when: never
 
+# -------------------------------
+# FE 배포 (develop 전용)
+# -------------------------------
+deploy_fe:
+  stage: server_deploy
+  extends: .server_base
+  environment:
+    name: develop
+  needs: ["build_fe_image"]
+  script:
+    - APP_IMAGE="$IMAGE_REPO:$APP_TAG_LATEST" WEB_IMAGE="$IMAGE_REPO:$WEB_TAG_LATEST" FE_IMAGE="$IMAGE_REPO:$FE_TAG_SHA" docker compose --env-file "$INFRA_ENV_FILE" -f INFRA/docker-compose.yml pull anvi-fe
+    - APP_IMAGE="$IMAGE_REPO:$APP_TAG_LATEST" WEB_IMAGE="$IMAGE_REPO:$WEB_TAG_LATEST" FE_IMAGE="$IMAGE_REPO:$FE_TAG_SHA" docker compose --env-file "$INFRA_ENV_FILE" -f INFRA/docker-compose.yml up -d --no-deps anvi-fe
+  rules:
+    - if: '$CI_COMMIT_BRANCH =~ /^(test|develop)$/'
+      changes:
+        - FE/**/*
+        - INFRA/nginx/fe/**/*
+    - when: never
 
 # -------------------------------
 # APP 배포 (develop 전용)
@@ -149,8 +195,8 @@ deploy_app:
   needs: ["build_app_image"]   # app build 성공 후에만 deploy 가능
   script:
     # APP만 새 SHA로 배포, WEB은 latest 유지
-    - APP_IMAGE="$IMAGE_REPO:$APP_TAG_SHA" WEB_IMAGE="$IMAGE_REPO:$WEB_TAG_LATEST" docker compose --env-file "$INFRA_ENV_FILE" -f INFRA/docker-compose.yml pull anvi-app
-    - APP_IMAGE="$IMAGE_REPO:$APP_TAG_SHA" WEB_IMAGE="$IMAGE_REPO:$WEB_TAG_LATEST" docker compose --env-file "$INFRA_ENV_FILE" -f INFRA/docker-compose.yml up -d anvi-app
+    - APP_IMAGE="$IMAGE_REPO:$APP_TAG_SHA" WEB_IMAGE="$IMAGE_REPO:$WEB_TAG_LATEST" FE_IMAGE="$IMAGE_REPO:$FE_TAG_LATEST" docker compose --env-file "$INFRA_ENV_FILE" -f INFRA/docker-compose.yml pull anvi-app
+    - APP_IMAGE="$IMAGE_REPO:$APP_TAG_SHA" WEB_IMAGE="$IMAGE_REPO:$WEB_TAG_LATEST" FE_IMAGE="$IMAGE_REPO:$FE_TAG_LATEST" docker compose --env-file "$INFRA_ENV_FILE" -f INFRA/docker-compose.yml up -d --no-deps anvi-app
   rules:
     - if: '$CI_COMMIT_BRANCH =~ /^(test|develop)$/'
       changes:
@@ -169,14 +215,33 @@ deploy_web:
     name: develop
   script:
     # WEB만 새 SHA로 배포, APP은 latest 유지
-    - APP_IMAGE="$IMAGE_REPO:$APP_TAG_LATEST" WEB_IMAGE="$IMAGE_REPO:$WEB_TAG_SHA" docker compose --env-file "$INFRA_ENV_FILE" -f INFRA/docker-compose.yml pull anvi-web
-    - APP_IMAGE="$IMAGE_REPO:$APP_TAG_LATEST" WEB_IMAGE="$IMAGE_REPO:$WEB_TAG_SHA" docker compose --env-file "$INFRA_ENV_FILE" -f INFRA/docker-compose.yml up -d anvi-web
+    - APP_IMAGE="$IMAGE_REPO:$APP_TAG_LATEST" WEB_IMAGE="$IMAGE_REPO:$WEB_TAG_SHA" FE_IMAGE="$IMAGE_REPO:$FE_TAG_LATEST" docker compose --env-file "$INFRA_ENV_FILE" -f INFRA/docker-compose.yml pull anvi-web
+    - APP_IMAGE="$IMAGE_REPO:$APP_TAG_LATEST" WEB_IMAGE="$IMAGE_REPO:$WEB_TAG_SHA" FE_IMAGE="$IMAGE_REPO:$FE_TAG_LATEST" docker compose --env-file "$INFRA_ENV_FILE" -f INFRA/docker-compose.yml up -d --no-deps anvi-web
   rules:
     - if: '$CI_COMMIT_BRANCH =~ /^(test|develop)$/'
       changes:
         - BE/web/**/*
     - when: never
 
+
+# -------------------------------
+# FE 배포 검증 (develop 전용)
+# -------------------------------
+verify_fe_deploy:
+  stage: server_verify
+  extends: .server_base
+  needs: ["deploy_fe"]
+  environment:
+    name: develop
+  script:
+    - docker ps --filter "name=anvi-fe" --filter "status=running" --format '{{.Names}}'
+    - APP_IMAGE="$IMAGE_REPO:$APP_TAG_LATEST" WEB_IMAGE="$IMAGE_REPO:$WEB_TAG_LATEST" FE_IMAGE="$IMAGE_REPO:$FE_TAG_SHA" docker compose --env-file "$INFRA_ENV_FILE" -f INFRA/docker-compose.yml ps
+  rules:
+    - if: '$CI_COMMIT_BRANCH =~ /^(test|develop)$/'
+      changes:
+        - FE/**/*
+        - INFRA/nginx/fe/**/*
+    - when: never
 
 # -------------------------------
 # APP 배포 검증 (develop 전용)
@@ -189,7 +254,7 @@ verify_app_deploy:
     name: develop
   script:
     - docker ps --filter "name=anvi-app" --filter "status=running" --format '{{.Names}}'
-    - docker compose --env-file "$INFRA_ENV_FILE" -f INFRA/docker-compose.yml ps
+    - APP_IMAGE="$IMAGE_REPO:$APP_TAG_SHA" WEB_IMAGE="$IMAGE_REPO:$WEB_TAG_LATEST" FE_IMAGE="$IMAGE_REPO:$FE_TAG_LATEST" docker compose --env-file "$INFRA_ENV_FILE" -f INFRA/docker-compose.yml ps
     # - curl -fsS "http://anvi.info/health" >/dev/null
   rules:
     - if: '$CI_COMMIT_BRANCH =~ /^(test|develop)$/'
@@ -209,7 +274,7 @@ verify_web_deploy:
     name: develop
   script:
     - docker ps --filter "name=anvi-web" --filter "status=running" --format '{{.Names}}'
-    - docker compose --env-file "$INFRA_ENV_FILE" -f INFRA/docker-compose.yml ps
+    - APP_IMAGE="$IMAGE_REPO:$APP_TAG_LATEST" WEB_IMAGE="$IMAGE_REPO:$WEB_TAG_SHA" FE_IMAGE="$IMAGE_REPO:$FE_TAG_LATEST" docker compose --env-file "$INFRA_ENV_FILE" -f INFRA/docker-compose.yml ps
     # - curl -fsS "http://anvi.info/health" >/dev/null
   rules:
     - if: '$CI_COMMIT_BRANCH =~ /^(test|develop)$/'
