@@ -7,6 +7,7 @@ import lombok.Getter;
 
 public class AuthResponseDto {
 
+    @Schema(name = "AuthSignUpResponse")
     @Getter
     @Builder
     public static class SignUp {
@@ -29,6 +30,7 @@ public class AuthResponseDto {
         }
     }
 
+    @Schema(name = "AuthLoginResponse")
     @Getter
     @Builder
     public static class Login {
@@ -55,6 +57,7 @@ public class AuthResponseDto {
         }
     }
 
+    @Schema(name = "AuthTokenResponse")
     @Getter
     @Builder
     public static class Token {
@@ -69,6 +72,7 @@ public class AuthResponseDto {
         }
     }
 
+    @Schema(name = "AuthMessageResponse")
     @Getter
     @Builder
     public static class Message {

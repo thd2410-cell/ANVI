@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 
 public class ProctorRequestDto {
 
+    @Schema(name = "ProctorUpdateRequest")
     @Getter
     @NoArgsConstructor
     public static class Update {
@@ -26,6 +27,7 @@ public class ProctorRequestDto {
         private String organization;
     }
 
+    @Schema(name = "ProctorChangePasswordRequest")
     @Getter
     @NoArgsConstructor
     public static class ChangePassword {
@@ -43,6 +45,7 @@ public class ProctorRequestDto {
         private String newPassword;
     }
 
+    @Schema(name = "ProctorWithdrawRequest")
     @Getter
     @NoArgsConstructor
     public static class Withdraw {

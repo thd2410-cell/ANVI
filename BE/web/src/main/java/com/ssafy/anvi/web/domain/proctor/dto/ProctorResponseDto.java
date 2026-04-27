@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 
 public class ProctorResponseDto {
 
+    @Schema(name = "ProctorProfileResponse")
     @Getter
     @Builder
     public static class Profile {
@@ -47,6 +48,7 @@ public class ProctorResponseDto {
         }
     }
 
+    @Schema(name = "ProctorUpdatedResponse")
     @Getter
     @Builder
     public static class Updated {
@@ -65,6 +67,7 @@ public class ProctorResponseDto {
         }
     }
 
+    @Schema(name = "ProctorMessageResponse")
     @Getter
     @Builder
     public static class Message {

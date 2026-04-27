@@ -32,13 +32,13 @@ public class Proctor extends BaseEntity {
     @Column(nullable = false, length = 30)
     private String email;
 
-    @Column(nullable = false, length = 60)
+    @Column(nullable = false, columnDefinition = "CHAR(60)")
     private String password;
 
     @Column(nullable = false, length = 10)
     private String name;
 
-    @Column(length = 11)
+    @Column(columnDefinition="CHAR(11)")
     private String phone;
 
     @Column(length = 20)

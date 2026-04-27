@@ -283,7 +283,7 @@ public class ExamStatus {
 
 ```java
 @RestController
-@RequestMapping("/api/v1/web/exams")      // API 버저닝: /api/v1/{web|app}/{도메인}
+@RequestMapping("/api/v1/web/exam")      // API 버저닝: /api/v1/{web|app}/{도메인}
 @RequiredArgsConstructor                  // 생성자 주입
 public class ExamController implements ExamControllerDocs {  // Swagger 문서 인터페이스
 
@@ -695,7 +695,7 @@ App Server 측은 아직 구현 전입니다. 계획:
 | **상태 코드** | `{GROUP}_{STATE}` (VARCHAR) | `EXM_SCH`, `TKR_CON`, `DEV_DIS`, `DET_CFM` |
 | **ErrorCode enum명** | `SCREAMING_SNAKE_CASE` | `EXAM_NOT_FOUND`, `INVALID_PIN` |
 | **ErrorCode.code** | `{GROUP}-{NNN}` | `COMMON-001`, `AUTH-001`, `EXAM-001` |
-| **API 경로** | `kebab-case` (경로), `camelCase` (파라미터) | `/api/v1/web/detection-logs/{logId}/status/history` |
+| **API 경로** | `kebab-case` (경로), `camelCase` (파라미터) | `/api/v1/web/exam/{examId}/status/history` |
 
 ---
 

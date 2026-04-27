@@ -1,0 +1,538 @@
+package com.ssafy.anvi.web.domain.exam.service;
+
+import com.ssafy.anvi.web.domain.exam.dto.ExamRequestDto;
+import com.ssafy.anvi.web.domain.exam.dto.ExamResponseDto;
+import com.ssafy.anvi.web.domain.exam.entity.Exam;
+import com.ssafy.anvi.web.domain.exam.entity.ExamStatus;
+import com.ssafy.anvi.web.domain.exam.type.ExamStatusCode;
+import com.ssafy.anvi.web.domain.exam.repository.ExamRepository;
+import com.ssafy.anvi.web.domain.exam.repository.ExamStatusRepository;
+import com.ssafy.anvi.web.domain.proctor.entity.Proctor;
+import com.ssafy.anvi.web.domain.proctor.repository.ProctorRepository;
+import com.ssafy.anvi.web.global.exception.BusinessException;
+import com.ssafy.anvi.web.global.exception.ErrorCode;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.lang.reflect.Field;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
+@ExtendWith(MockitoExtension.class)
+class ExamServiceTest {
+
+    @Mock private ExamRepository examRepository;
+    @Mock private ExamStatusRepository examStatusRepository;
+    @Mock private ProctorRepository proctorRepository;
+
+    @InjectMocks
+    private ExamService examService;
+
+    private static final Integer PROCTOR_ID = 1;
+    private static final Integer OTHER_PROCTOR_ID = 99;
+    private static final Integer EXAM_ID = 10;
+    private static final String BASE_URL = "http://localhost:9090";
+
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(examService, "baseUrl", BASE_URL);
+    }
+
+    // ============================================================ createExam
+    @Test
+    @DisplayName("시험 생성 성공 시 초기 EXM_SCH 이력이 함께 저장되고 accessUrl이 baseUrl 기반으로 조립된다.")
+    void createExam_ValidRequest_SavesExamAndInitialStatus() {
+        // Given
+        Proctor proctor = proctorWithId(PROCTOR_ID);
+        given(proctorRepository.findByIdAndDeletedFalse(PROCTOR_ID)).willReturn(Optional.of(proctor));
+
+        ExamRequestDto.Create request = createRequest(
+                "중간고사",
+                LocalDateTime.of(2026, 5, 1, 9, 0),
+                LocalDateTime.of(2026, 5, 1, 11, 0)
+        );
+
+        Exam saved = examWithId(EXAM_ID, proctor);
+        given(examRepository.save(any(Exam.class))).willReturn(saved);
+
+        // When
+        ExamResponseDto.Created result = examService.createExam(PROCTOR_ID, request);
+
+        // Then
+        assertThat(result.getExamId()).isEqualTo(EXAM_ID);
+        assertThat(result.getAccessUrl()).startsWith(BASE_URL + "/exam/");
+
+        ArgumentCaptor<ExamStatus> statusCaptor = ArgumentCaptor.forClass(ExamStatus.class);
+        verify(examStatusRepository, times(1)).save(statusCaptor.capture());
+        assertThat(statusCaptor.getValue().getCode()).isEqualTo(ExamStatusCode.SCHEDULED.dbCode());
+    }
+
+    @Test
+    @DisplayName("시험 생성 시 감독관이 존재하지 않으면 PROCTOR_NOT_FOUND 예외가 발생한다.")
+    void createExam_ProctorNotFound_ThrowsBusinessException() {
+        // Given
+        given(proctorRepository.findByIdAndDeletedFalse(PROCTOR_ID)).willReturn(Optional.empty());
+
+        // When & Then
+        assertThatThrownBy(() -> examService.createExam(PROCTOR_ID, createRequest("t",
+                LocalDateTime.now(), LocalDateTime.now().plusHours(1))))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.PROCTOR_NOT_FOUND);
+
+        verify(examRepository, never()).save(any());
+        verify(examStatusRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("시험 생성 시 시작 시각이 종료 시각보다 같거나 늦으면 EXAM_INVALID_SCHEDULE 예외가 발생한다.")
+    void createExam_InvalidSchedule_ThrowsEXAM_INVALID_SCHEDULE() {
+        // Given
+        given(proctorRepository.findByIdAndDeletedFalse(PROCTOR_ID))
+                .willReturn(Optional.of(proctorWithId(PROCTOR_ID)));
+
+        LocalDateTime sameTime = LocalDateTime.of(2026, 5, 1, 9, 0);
+        ExamRequestDto.Create request = createRequest("t", sameTime, sameTime);
+
+        // When & Then
+        assertThatThrownBy(() -> examService.createExam(PROCTOR_ID, request))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.EXAM_INVALID_SCHEDULE);
+    }
+
+    // ============================================================ updateExam
+    @Test
+    @DisplayName("SCHEDULED 상태 시험 수정 시 null이 아닌 필드만 반영된다.")
+    void updateExam_ValidRequest_OnlyNonNullFieldsApplied() {
+        // Given
+        Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.of(statusOf(exam, ExamStatusCode.SCHEDULED.dbCode())));
+
+        ExamRequestDto.Update request = updateRequest("새 제목", null, null);
+
+        // When
+        ExamResponseDto.Updated result = examService.updateExam(PROCTOR_ID, EXAM_ID, request);
+
+        // Then
+        assertThat(result.getExamId()).isEqualTo(EXAM_ID);
+        assertThat(exam.getTitle()).isEqualTo("새 제목");
+    }
+
+    @Test
+    @DisplayName("IN_PROGRESS 상태 시험 수정 시 EXAM_NOT_EDITABLE 예외가 발생한다.")
+    void updateExam_NotScheduledStatus_ThrowsEXAM_NOT_EDITABLE() {
+        // Given
+        Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.of(statusOf(exam, ExamStatusCode.IN_PROGRESS.dbCode())));
+
+        // When & Then
+        assertThatThrownBy(() -> examService.updateExam(PROCTOR_ID, EXAM_ID, updateRequest("x", null, null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.EXAM_NOT_EDITABLE);
+    }
+
+    @Test
+    @DisplayName("다른 감독관의 시험을 수정하려 하면 EXAM_ACCESS_DENIED 예외가 발생한다.")
+    void updateExam_OtherProctorOwns_ThrowsEXAM_ACCESS_DENIED() {
+        // Given
+        Exam exam = examWithId(EXAM_ID, proctorWithId(OTHER_PROCTOR_ID));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+
+        // When & Then
+        assertThatThrownBy(() -> examService.updateExam(PROCTOR_ID, EXAM_ID, updateRequest("x", null, null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.EXAM_ACCESS_DENIED);
+    }
+
+    // ============================================================ deleteExam
+    @Test
+    @DisplayName("SCHEDULED 상태 시험 삭제 시 BaseEntity.delete() 가 호출되어 deleted=true 가 된다.")
+    void deleteExam_ScheduledStatus_MarksDeleted() {
+        // Given
+        Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.of(statusOf(exam, ExamStatusCode.SCHEDULED.dbCode())));
+
+        // When
+        ExamResponseDto.Message msg = examService.deleteExam(PROCTOR_ID, EXAM_ID);
+
+        // Then
+        assertThat(exam.getDeleted()).isTrue();
+        assertThat(msg.getMessage()).contains("삭제");
+    }
+
+    // ============================================================ changeStatus
+    @Test
+    @DisplayName("SCHEDULED → IN_PROGRESS 전이가 허용되어 새 이력이 저장된다.")
+    void changeStatus_ScheduledToInProgress_SavesNewStatus() {
+        // Given
+        Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.of(statusOf(exam, ExamStatusCode.SCHEDULED.dbCode())));
+        given(examStatusRepository.save(any(ExamStatus.class)))
+                .willAnswer(inv -> inv.getArgument(0));
+
+        ExamRequestDto.ChangeStatus request = changeStatusRequest(ExamStatusCode.IN_PROGRESS.dbCode());
+
+        // When
+        ExamResponseDto.StatusChanged result = examService.changeStatus(PROCTOR_ID, EXAM_ID, request);
+
+        // Then
+        assertThat(result.getStatusCode()).isEqualTo(ExamStatusCode.IN_PROGRESS.dbCode());
+    }
+
+    @Test
+    @DisplayName("정의되지 않은 상태 코드(EXM_XYZ)로 변경 시 EXAM_INVALID_STATUS_CODE 예외가 발생한다.")
+    void changeStatus_UndefinedCode_ThrowsEXAM_INVALID_STATUS_CODE() {
+        // Given
+        Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+
+        // When & Then
+        assertThatThrownBy(() -> examService.changeStatus(
+                PROCTOR_ID, EXAM_ID, changeStatusRequest("EXM_XYZ")))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.EXAM_INVALID_STATUS_CODE);
+    }
+
+    @Test
+    @DisplayName("COMPLETED 상태에서 IN_PROGRESS 로 되돌리면 EXAM_INVALID_STATUS_TRANSITION 예외가 발생한다.")
+    void changeStatus_CompletedToInProgress_ThrowsEXAM_INVALID_STATUS_TRANSITION() {
+        // Given
+        Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.of(statusOf(exam, ExamStatusCode.COMPLETED.dbCode())));
+
+        // When & Then
+        assertThatThrownBy(() -> examService.changeStatus(
+                PROCTOR_ID, EXAM_ID, changeStatusRequest(ExamStatusCode.IN_PROGRESS.dbCode())))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.EXAM_INVALID_STATUS_TRANSITION);
+    }
+
+    // ============================================================ getExamDetail
+    @Test
+    @DisplayName("존재하지 않는 examId 조회 시 EXAM_NOT_FOUND 예외가 발생한다.")
+    void getExamDetail_NotFound_ThrowsEXAM_NOT_FOUND() {
+        // Given
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.empty());
+
+        // When & Then
+        assertThatThrownBy(() -> examService.getExamDetail(PROCTOR_ID, EXAM_ID))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.EXAM_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("상세 조회 시 currentStatus 가 value 문자열로 매핑되어 반환된다.")
+    void getExamDetail_ScheduledStatus_ReturnsMappedValue() {
+        // Given
+        Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.of(statusOf(exam, ExamStatusCode.SCHEDULED.dbCode())));
+
+        // When
+        ExamResponseDto.Detail detail = examService.getExamDetail(PROCTOR_ID, EXAM_ID);
+
+        // Then
+        assertThat(detail.getCurrentStatus()).isEqualTo("SCHEDULED");
+        assertThat(detail.getAccessUrl()).startsWith(BASE_URL + "/exam/");
+    }
+
+    // ============================================================ getCalendar
+    @Test
+    @DisplayName("같은 날짜에 SCHEDULED 와 IN_PROGRESS 가 섞이면 우선순위로 IN_PROGRESS 가 노출된다.")
+    void getCalendar_GroupsByDateAndPicksHighestPriority() {
+        // Given
+        LocalDateTime t1 = LocalDateTime.of(2026, 5, 1, 9, 0);
+        LocalDateTime t2 = LocalDateTime.of(2026, 5, 1, 14, 0);
+        Exam e1 = examWithId(11, proctorWithId(PROCTOR_ID), t1);
+        Exam e2 = examWithId(12, proctorWithId(PROCTOR_ID), t2);
+
+        given(examRepository.findAllInMonth(eq(PROCTOR_ID), any(), any()))
+                .willReturn(List.of(e1, e2));
+        given(examStatusRepository.findLatestByExamIds(List.of(11, 12)))
+                .willReturn(List.<Object[]>of(
+                        new Object[]{11, ExamStatusCode.SCHEDULED.dbCode(), null},
+                        new Object[]{12, ExamStatusCode.IN_PROGRESS.dbCode(), null}
+                ));
+
+        // When
+        ExamResponseDto.Calendar cal = examService.getCalendar(PROCTOR_ID, "2026-05");
+
+        // Then
+        assertThat(cal.getYearMonth()).isEqualTo("2026-05");
+        assertThat(cal.getItems()).singleElement()
+                .satisfies(item -> {
+                    assertThat(item.getDate()).isEqualTo(LocalDate.of(2026, 5, 1));
+                    assertThat(item.getCurrentStatus()).isEqualTo("IN_PROGRESS");
+                });
+    }
+
+    @Test
+    @DisplayName("해당 월에 시험이 없으면 빈 items 가 반환된다.")
+    void getCalendar_EmptyMonth_ReturnsEmptyItems() {
+        // Given
+        given(examRepository.findAllInMonth(eq(PROCTOR_ID), any(), any())).willReturn(List.of());
+
+        // When
+        ExamResponseDto.Calendar cal = examService.getCalendar(PROCTOR_ID, "2026-05");
+
+        // Then
+        assertThat(cal.getItems()).isEmpty();
+        verify(examStatusRepository, never()).findLatestByExamIds(any());
+    }
+
+    @Test
+    @DisplayName("yearMonth 형식이 잘못되면 EXAM_INVALID_YEAR_MONTH 예외가 발생한다.")
+    void getCalendar_InvalidYearMonth_ThrowsEXAM_INVALID_YEAR_MONTH() {
+        assertThatThrownBy(() -> examService.getCalendar(PROCTOR_ID, "2026/05"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.EXAM_INVALID_YEAR_MONTH);
+    }
+
+    // ============================================================ listByDate
+    @Test
+    @DisplayName("당일 시험 조회 시 페이지 결과에 currentStatus 가 매핑되어 반환된다.")
+    void listByDate_ReturnsPageWithStatusValues() {
+        // Given
+        Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
+        Page<Exam> page = new PageImpl<>(List.of(exam), PageRequest.of(0, 1), 1);
+        given(examRepository.findByProctorIdAndDateRange(eq(PROCTOR_ID), any(), any(), any(Pageable.class)))
+                .willReturn(page);
+        given(examStatusRepository.findLatestByExamIds(List.of(EXAM_ID)))
+                .willReturn(List.<Object[]>of(new Object[]{EXAM_ID, ExamStatusCode.SCHEDULED.dbCode(), null}));
+
+        // When
+        ExamResponseDto.ExamList result = examService.listByDate(PROCTOR_ID, LocalDate.of(2026, 5, 1), 0, 1);
+
+        // Then
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.getExams()).singleElement()
+                .satisfies(info -> {
+                    assertThat(info.getCurrentStatus()).isEqualTo("SCHEDULED");
+                    assertThat(info.getExamineeCount()).isZero();
+                });
+    }
+
+    // ============================================================ listCursor
+    @Test
+    @DisplayName("limit+1 결과가 오면 hasNext=true 와 nextCursor 가 발급된다.")
+    void listCursor_LimitPlusOnePattern_HasNextTrueAndCursorIssued() {
+        // Given — limit=2 호출인데 3건 반환 (= hasNext)
+        Exam e1 = examWithId(101, proctorWithId(PROCTOR_ID), LocalDateTime.of(2026, 5, 1, 9, 0));
+        Exam e2 = examWithId(102, proctorWithId(PROCTOR_ID), LocalDateTime.of(2026, 5, 2, 9, 0));
+        Exam e3 = examWithId(103, proctorWithId(PROCTOR_ID), LocalDateTime.of(2026, 5, 3, 9, 0));
+        given(examRepository.findCursor(eq(PROCTOR_ID), any(), eq(true), any(), any(), eq(false), eq(3)))
+                .willReturn(List.of(e1, e2, e3));
+        given(examStatusRepository.findLatestByExamIds(List.of(101, 102)))
+                .willReturn(List.<Object[]>of(
+                        new Object[]{101, ExamStatusCode.SCHEDULED.dbCode(), null},
+                        new Object[]{102, ExamStatusCode.IN_PROGRESS.dbCode(), null}
+                ));
+
+        // When
+        ExamResponseDto.ExamCursorList result =
+                examService.listCursor(PROCTOR_ID, List.of(), null, 2);
+
+        // Then
+        assertThat(result.getItems()).hasSize(2);
+        assertThat(result.isHasNext()).isTrue();
+        assertThat(result.getNextCursor()).isNotBlank();
+    }
+
+    @Test
+    @DisplayName("결과가 limit 이하면 hasNext=false 와 nextCursor=null 이 반환된다.")
+    void listCursor_LastPage_HasNextFalse_NextCursorNull() {
+        // Given — limit=5 인데 1건만 반환
+        Exam e1 = examWithId(101, proctorWithId(PROCTOR_ID), LocalDateTime.of(2026, 5, 1, 9, 0));
+        given(examRepository.findCursor(eq(PROCTOR_ID), any(), eq(true), any(), any(), eq(false), eq(6)))
+                .willReturn(List.of(e1));
+        given(examStatusRepository.findLatestByExamIds(List.of(101)))
+                .willReturn(List.<Object[]>of(new Object[]{101, ExamStatusCode.SCHEDULED.dbCode(), null}));
+
+        // When
+        ExamResponseDto.ExamCursorList result =
+                examService.listCursor(PROCTOR_ID, List.of(), null, 5);
+
+        // Then
+        assertThat(result.isHasNext()).isFalse();
+        assertThat(result.getNextCursor()).isNull();
+    }
+
+    @Test
+    @DisplayName("예정 그룹(SCHEDULED+IN_PROGRESS)은 directionAsc=true 로 repository 가 호출된다.")
+    void listCursor_PendingGroup_DirectionAscTrue() {
+        // Given
+        given(examRepository.findCursor(eq(PROCTOR_ID), any(), eq(false), any(), any(), eq(true), eq(21)))
+                .willReturn(List.of());
+
+        // When
+        examService.listCursor(PROCTOR_ID,
+                List.of("SCHEDULED", "IN_PROGRESS"), null, 20);
+
+        // Then
+        verify(examRepository).findCursor(eq(PROCTOR_ID), any(), eq(false), any(), any(), eq(true), eq(21));
+    }
+
+    @Test
+    @DisplayName("종료 그룹(COMPLETED+CANCELLED)은 directionAsc=false 로 repository 가 호출된다.")
+    void listCursor_ClosedGroup_DirectionAscFalse() {
+        // Given
+        given(examRepository.findCursor(eq(PROCTOR_ID), any(), eq(false), any(), any(), eq(false), eq(21)))
+                .willReturn(List.of());
+
+        // When
+        examService.listCursor(PROCTOR_ID,
+                List.of("COMPLETED", "CANCELLED"), null, 20);
+
+        // Then
+        verify(examRepository).findCursor(eq(PROCTOR_ID), any(), eq(false), any(), any(), eq(false), eq(21));
+    }
+
+    @Test
+    @DisplayName("cursor 변조/형식 오류 시 EXAM_INVALID_CURSOR 예외가 발생한다.")
+    void listCursor_InvalidCursor_ThrowsEXAM_INVALID_CURSOR() {
+        assertThatThrownBy(() -> examService.listCursor(PROCTOR_ID, List.of(), "garbage!!!", 20))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.EXAM_INVALID_CURSOR);
+    }
+
+    @Test
+    @DisplayName("알 수 없는 status 토큰이 들어오면 EXAM_INVALID_STATUS_CODE 예외가 발생한다.")
+    void listCursor_InvalidStatusToken_ThrowsEXAM_INVALID_STATUS_CODE() {
+        assertThatThrownBy(() ->
+                examService.listCursor(PROCTOR_ID, List.of("SCHEDULED", "FOO"), null, 20))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.EXAM_INVALID_STATUS_CODE);
+    }
+
+    @Test
+    @DisplayName("status 가 comma 결합 문자열로 와도 분해되어 처리된다.")
+    void listCursor_CommaSeparatedStatus_ParsedAndDirectionAsc() {
+        // Given
+        given(examRepository.findCursor(eq(PROCTOR_ID), any(), eq(false), any(), any(), eq(true), eq(21)))
+                .willReturn(List.of());
+
+        // When — "SCHEDULED,IN_PROGRESS" 한 토큰으로 와도 두 enum 으로 분해되어 ASC 정렬
+        examService.listCursor(PROCTOR_ID, List.of("SCHEDULED,IN_PROGRESS"), null, 20);
+
+        // Then
+        verify(examRepository).findCursor(eq(PROCTOR_ID), any(), eq(false), any(), any(), eq(true), eq(21));
+    }
+
+    // ============================================================ helpers
+    private static Proctor proctorWithId(Integer id) {
+        Proctor proctor = Proctor.builder()
+                .email("p" + id + "@anvi.io")
+                .password("hash")
+                .name("이름")
+                .phone("01000000000")
+                .organization("SSAFY")
+                .build();
+        setId(proctor, "id", id);
+        return proctor;
+    }
+
+    private static Exam examWithId(Integer id, Proctor proctor) {
+        return examWithId(id, proctor, LocalDateTime.of(2026, 5, 1, 9, 0));
+    }
+
+    /**
+     * scheduledStart 를 명시적으로 지정 가능한 변형 — 달력/cursor 테스트용.
+     */
+    private static Exam examWithId(Integer id, Proctor proctor, LocalDateTime scheduledStart) {
+        Exam exam = Exam.builder()
+                .proctor(proctor)
+                .title("기존 제목")
+                .description("설명")
+                .accessUrl("uuid-token")
+                .scheduledStart(scheduledStart)
+                .scheduledEnd(scheduledStart.plusHours(2))
+                .maxExaminees((short) 100)
+                .build();
+        setId(exam, "id", id);
+        return exam;
+    }
+
+    private static ExamStatus statusOf(Exam exam, String code) {
+        return ExamStatus.of(exam, code);
+    }
+
+    private static ExamRequestDto.Create createRequest(String title, LocalDateTime start, LocalDateTime end) {
+        ExamRequestDto.Create r = new ExamRequestDto.Create();
+        setId(r, "title", title);
+        setId(r, "scheduledStart", start);
+        setId(r, "scheduledEnd", end);
+        setId(r, "maxExaminees", (short) 100);
+        return r;
+    }
+
+    private static ExamRequestDto.Update updateRequest(String title, LocalDateTime start, LocalDateTime end) {
+        ExamRequestDto.Update r = new ExamRequestDto.Update();
+        if (title != null) setId(r, "title", title);
+        if (start != null) setId(r, "scheduledStart", start);
+        if (end != null) setId(r, "scheduledEnd", end);
+        return r;
+    }
+
+    private static ExamRequestDto.ChangeStatus changeStatusRequest(String code) {
+        ExamRequestDto.ChangeStatus r = new ExamRequestDto.ChangeStatus();
+        setId(r, "code", code);
+        return r;
+    }
+
+    /**
+     * 엔티티/DTO의 private 필드를 reflection 으로 세팅. JPA가 채워주는 PK 등을 단위 테스트에서 흉내내기 위함.
+     */
+    private static void setId(Object target, String fieldName, Object value) {
+        try {
+            Field f = findField(target.getClass(), fieldName);
+            f.setAccessible(true);
+            f.set(target, value);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to set " + fieldName, e);
+        }
+    }
+
+    private static Field findField(Class<?> clazz, String name) throws NoSuchFieldException {
+        Class<?> c = clazz;
+        while (c != null && c != Object.class) {
+            try {
+                return c.getDeclaredField(name);
+            } catch (NoSuchFieldException e) {
+                c = c.getSuperclass();
+            }
+        }
+        throw new NoSuchFieldException(name);
+    }
+}
