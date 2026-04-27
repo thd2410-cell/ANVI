@@ -33,6 +33,16 @@ public enum ErrorCode {
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "PROCTOR-002", "이미 사용 중인 이메일입니다."),
     PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "PROCTOR-003", "현재 비밀번호가 일치하지 않습니다."),
 
+    // Exam
+    EXAM_NOT_FOUND(HttpStatus.NOT_FOUND, "EXAM-001", "해당 시험을 찾을 수 없습니다."),
+    EXAM_ACCESS_DENIED(HttpStatus.FORBIDDEN, "EXAM-002", "해당 시험에 대한 권한이 없습니다."),
+    EXAM_INVALID_SCHEDULE(HttpStatus.BAD_REQUEST, "EXAM-003", "시험 시작 시각이 종료 시각보다 이전이어야 합니다."),
+    EXAM_INVALID_STATUS_CODE(HttpStatus.BAD_REQUEST, "EXAM-004", "유효하지 않은 시험 상태 코드입니다."),
+    EXAM_INVALID_STATUS_TRANSITION(HttpStatus.BAD_REQUEST, "EXAM-005", "허용되지 않은 상태 전이입니다."),
+    EXAM_NOT_EDITABLE(HttpStatus.BAD_REQUEST, "EXAM-006", "예정(SCHEDULED) 상태의 시험만 수정/삭제할 수 있습니다."),
+    EXAM_INVALID_YEAR_MONTH(HttpStatus.BAD_REQUEST, "EXAM-007", "yearMonth 형식이 올바르지 않습니다."),
+    EXAM_INVALID_CURSOR(HttpStatus.BAD_REQUEST, "EXAM-008", "cursor 값이 유효하지 않습니다."),
+
     // Example Domain
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON-004", "요청한 리소스를 찾을 수 없습니다.");
 

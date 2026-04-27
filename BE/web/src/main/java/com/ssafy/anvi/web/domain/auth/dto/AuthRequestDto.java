@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 
 public class AuthRequestDto {
 
+    @Schema(name = "AuthSignUpRequest")
     @Getter
     @NoArgsConstructor
     public static class SignUp {
@@ -42,6 +43,7 @@ public class AuthRequestDto {
         private String organization;
     }
 
+    @Schema(name = "AuthLoginRequest")
     @Getter
     @NoArgsConstructor
     public static class Login {
@@ -57,6 +59,7 @@ public class AuthRequestDto {
         private String password;
     }
 
+    @Schema(name = "AuthSendPasswordCodeRequest")
     @Getter
     @NoArgsConstructor
     public static class SendPasswordCode {
@@ -68,6 +71,7 @@ public class AuthRequestDto {
         private String email;
     }
 
+    @Schema(name = "AuthResetPasswordRequest")
     @Getter
     @NoArgsConstructor
     public static class ResetPassword {
