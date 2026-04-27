@@ -1,0 +1,123 @@
+.admin-shell {
+  min-height: 100vh;
+  background: var(--app-bg);
+}
+
+.admin-shell__header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 24px;
+  align-items: center;
+  padding: 18px clamp(20px, 4vw, 48px);
+  background: #17251f;
+  color: #f7f1e7;
+  box-shadow: 0 18px 60px rgba(12, 20, 16, 0.2);
+}
+
+.admin-shell__brand {
+  display: grid;
+  gap: 3px;
+}
+
+.admin-shell__brand span {
+  color: #f0ba65;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+}
+
+.admin-shell__brand strong {
+  font-size: 22px;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+
+.admin-shell__nav {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 4px;
+}
+
+.admin-shell__nav button {
+  flex: 0 0 auto;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(247, 241, 231, 0.72);
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.admin-shell__nav button.active,
+.admin-shell__nav button:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: #fff;
+}
+
+.admin-shell__logout {
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f7f1e7;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.admin-shell__workspace {
+  min-width: 0;
+  padding: 30px clamp(20px, 4vw, 48px) 48px;
+}
+
+.admin-shell__topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.admin-shell__topbar div {
+  display: grid;
+  gap: 4px;
+}
+
+.admin-shell__topbar span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.admin-shell__topbar strong {
+  color: var(--ink);
+  font-size: 22px;
+}
+
+@media (max-width: 900px) {
+  .admin-shell__header {
+    grid-template-columns: 1fr auto;
+  }
+
+  .admin-shell__nav {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-shell__header {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-shell__logout {
+    justify-self: start;
+  }
+}

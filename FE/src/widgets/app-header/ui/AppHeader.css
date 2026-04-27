@@ -1,0 +1,36 @@
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.app-header__brand {
+  color: #17251f;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+}
+
+.app-header__nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-header__nav a {
+  padding: 10px 14px;
+  border: 1px solid rgba(23, 37, 31, 0.12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.34);
+  color: #425048;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+@media (max-width: 560px) {
+  .app-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
