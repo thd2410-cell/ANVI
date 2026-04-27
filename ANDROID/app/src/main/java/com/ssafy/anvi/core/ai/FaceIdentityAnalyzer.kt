@@ -2,6 +2,7 @@ package com.ssafy.anvi.core.ai
 
 import android.util.Log
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
@@ -14,44 +15,66 @@ class FaceIdentityAnalyzer {
     // 기준 얼굴 프로필 (시험 시작 시 캡처됨)
     private var referenceProfile: List<Float>? = null
     
-    // 인증 성공 여부 임계값 (거리가 낮을수록 동일인)
-    private val MATCH_THRESHOLD = 0.15f
+    // 인증 성공 여부 임계값 (거리가 낮을수록 동일인) - 기존 0.15에서 0.25로 완화
+    private val MATCH_THRESHOLD = 0.25f
+    
+    // 신원 불일치 누적 카운트 (일시적 튀는 현상 방지)
+    private var mismatchCount = 0
+    private val MISMATCH_LIMIT = 10 
 
     /**
      * 현재 결과를 기준 프로필과 비교하여 본인 여부를 판단합니다.
      * @return true: 동일인으로 추정됨, false: 타인 또는 부정행위 의심
      */
     fun checkIdentity(result: FaceLandmarkerResult): Boolean {
-        val currentProfile = extractGeometricProfile(result) ?: return true // 얼굴 안 보이면 일단 패스
+        val landmarks = if (result.faceLandmarks().isNotEmpty()) result.faceLandmarks()[0] else return true
+        
+        // 고개를 너무 많이 돌렸을 때는 신원 확인을 잠시 중단 (왜곡 방지)
+        if (!isFaceFrontal(landmarks)) {
+            Log.d(TAG, "Face is not frontal, skipping identity check.")
+            return true 
+        }
+
+        val currentProfile = extractGeometricProfile(result) ?: return true
         
         val reference = referenceProfile ?: run {
-            // 기준 프로필이 없으면 현재 얼굴을 기준으로 등록 (간이 등록 로직)
             referenceProfile = currentProfile
             Log.d(TAG, "Reference profile captured.")
             return true
         }
 
-        // 유클리드 거리를 이용한 프로필 비교
         val distance = calculateDistance(reference, currentProfile)
         Log.d(TAG, "Face Identity Distance: $distance")
         
-        return distance < MATCH_THRESHOLD
+        return if (distance < MATCH_THRESHOLD) {
+            mismatchCount = 0
+            true
+        } else {
+            mismatchCount++
+            // 연속으로 10번 이상 틀려야 최종 불일치로 판정
+            mismatchCount < MISMATCH_LIMIT
+        }
     }
 
     /**
-     * 얼굴의 주요 랜드마크간 거리를 추출하고 정규화합니다.
-     * (눈 간격, 코 높이, 입 넓이 등의 비율을 '지문'처럼 사용)
+     * 고개가 정면을 향하고 있는지 대략적으로 판별합니다.
      */
+    private fun isFaceFrontal(landmarks: List<com.google.mediapipe.tasks.vision.common.NormalizedLandmark>): Boolean {
+        val leftEye = landmarks[33]
+        val rightEye = landmarks[263]
+        val nose = landmarks[1]
+        
+        val leftDist = dist(leftEye.x(), leftEye.y(), nose.x(), nose.y())
+        val rightDist = dist(rightEye.x(), rightEye.y(), nose.x(), nose.y())
+        
+        // 코와 양 눈 사이의 거리 비율이 너무 차이나면 고개를 돌린 것
+        val symmetryRatio = if (rightDist > 0) leftDist / rightDist else 1f
+        return symmetryRatio in 0.6f..1.6f
+    }
+
     private fun extractGeometricProfile(result: FaceLandmarkerResult): List<Float>? {
         if (result.faceLandmarks().isEmpty()) return null
-        
         val landmarks = result.faceLandmarks()[0]
-        
-        // 랜드마크 인덱스 (MediaPipe Face Mesh 기준)
-        // 33, 263: 양쪽 눈 끝
-        // 1: 코 끝
-        // 61, 291: 입가 양 끝
-        // 10, 152: 이마 끝, 턱 끝
         
         val pLeftEye = landmarks[33]
         val pRightEye = landmarks[263]
@@ -61,17 +84,15 @@ class FaceIdentityAnalyzer {
         val pForehead = landmarks[10]
         val pChin = landmarks[152]
 
-        // 1. 얼굴 너비로 정규화 (스케일 불변성 확보)
         val faceWidth = dist(pLeftEye.x(), pLeftEye.y(), pRightEye.x(), pRightEye.y())
         if (faceWidth == 0f) return null
 
-        // 2. 주요 신체 지수 추출
         return listOf(
-            dist(pLeftEye.x(), pLeftEye.y(), pNose.x(), pNose.y()) / faceWidth,    // 눈-코 거리
+            dist(pLeftEye.x(), pLeftEye.y(), pNose.x(), pNose.y()) / faceWidth,
             dist(pRightEye.x(), pRightEye.y(), pNose.x(), pNose.y()) / faceWidth,
-            dist(pMouthL.x(), pMouthL.y(), pMouthR.x(), pMouthR.y()) / faceWidth, // 입 넓이 비율
-            dist(pForehead.x(), pForehead.y(), pChin.x(), pChin.y()) / faceWidth, // 얼굴 상하 비율
-            dist(pNose.x(), pNose.y(), pChin.x(), pChin.y()) / faceWidth          // 코-턱 비율
+            dist(pMouthL.x(), pMouthL.y(), pMouthR.x(), pMouthR.y()) / faceWidth,
+            dist(pForehead.x(), pForehead.y(), pChin.x(), pChin.y()) / faceWidth,
+            dist(pNose.x(), pNose.y(), pChin.x(), pChin.y()) / faceWidth
         )
     }
 
@@ -90,5 +111,6 @@ class FaceIdentityAnalyzer {
 
     fun reset() {
         referenceProfile = null
+        mismatchCount = 0
     }
 }
