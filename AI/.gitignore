@@ -37,17 +37,6 @@ wandb/
 mlruns/
 lightning_logs/
 
-# ============ experiments/ 정책 ============
-# experiments/ 안에는 PNG/CSV/yaml/MD만 박제하고
-# 가중치(.pt)와 학습 디버그용 train_batch*.jpg 는 제외한다.
-experiments/**/*.pt
-experiments/**/weights/
-experiments/**/train_batch*.jpg
-
-# ============ 녹화/스냅샷 (로컬 산출물) ============
-recordings/
-screenshots/
-
 # ============ 로그 ============
 logs/
 *.log

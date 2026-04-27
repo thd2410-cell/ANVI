@@ -77,10 +77,7 @@ python export_tflite.py
 
 ## 실험 기록
 
-실험별 폴더에 `experiment_log.md` + `args.yaml` + `results.csv` + `plots/` + `val_samples/` 박제.
-폴더 규칙·신규 실험 추가 절차는 [experiments/README.md](experiments/README.md) 참고.
-
-- [stage2_v1_2026-04-27](experiments/stage2_v1_2026-04-27/experiment_log.md) — YOLO26n Stage2 full fine-tuning, 50ep, mAP@50 0.930
+[docs/experiment_log.md](AI/experiment_log.md)
 
 ## 클래스 정의
 
