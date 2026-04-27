@@ -27,6 +27,7 @@ import com.ssafy.anvi.feature.identity.presentation.component.IdentityFlowTopBar
 fun FaceVerificationSuccessScreen(
     name: String,
     birthDate: String,
+    isMatched: Boolean,
     onBackClick: () -> Unit,
     onHomeClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -65,21 +66,21 @@ fun FaceVerificationSuccessScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
-                        color = AppColors.successContainer,
+                        color = if (isMatched) AppColors.successContainer else AppColors.errorContainer,
                         shape = RoundedCornerShape(AppRadius.identityStatus),
                     )
                     .padding(vertical = AppSpacing.xxxl, horizontal = AppSpacing.lg),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
             ) {
                 Text(
-                    text = "신원 확인 완료",
+                    text = if (isMatched) "신원 확인 완료" else "신원 확인 실패",
                     style = AppTypographyTokens.bodyStrong,
-                    color = AppColors.successText,
+                    color = if (isMatched) AppColors.successText else AppColors.errorText,
                 )
                 Text(
-                    text = "얼굴과 신분증 정보가 일치합니다",
+                    text = if (isMatched) "얼굴과 신분증 정보가 일치합니다" else "얼굴과 신분증 정보가 일치하지 않습니다",
                     style = AppTypographyTokens.bodySmall,
-                    color = AppColors.successText,
+                    color = if (isMatched) AppColors.successText else AppColors.errorText,
                 )
             }
 
@@ -96,9 +97,9 @@ fun FaceVerificationSuccessScreen(
                 HorizontalDivider(color = AppColors.cardBorder)
                 ResultRow(label = "생년월일", value = birthDate)
                 HorizontalDivider(color = AppColors.cardBorder)
-                ResultRow(label = "얼굴 인식 결과", value = "일치")
+                ResultRow(label = "얼굴 인식 결과", value = if (isMatched) "일치" else "불일치")
                 HorizontalDivider(color = AppColors.cardBorder)
-                ResultRow(label = "신원 상태", value = "확인 완료")
+                ResultRow(label = "신원 상태", value = if (isMatched) "확인 완료" else "확인 불가")
             }
 
             Button(

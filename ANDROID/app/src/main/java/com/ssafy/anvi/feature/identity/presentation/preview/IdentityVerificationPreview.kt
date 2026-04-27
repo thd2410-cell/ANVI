@@ -14,11 +14,10 @@ private fun IdentityVerificationScreenPreview() {
             uiState = IdentityUiState(),
             onBackClick = {},
             onHomeClick = {},
-            onRefresh = {},
             onShutterClick = {},
             onRetakeClick = {},
             onCaptureDone = {},
-            onSetGuideStatus = {},
+            onFrame = { _, _, _ -> }
         )
     }
 }

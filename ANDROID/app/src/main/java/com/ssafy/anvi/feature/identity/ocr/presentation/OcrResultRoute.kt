@@ -6,18 +6,24 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ssafy.anvi.feature.identity.ocr.vm.OcrResultViewModel
 
+import com.ssafy.anvi.feature.identity.ocr.model.OcrResultUiState
+
 @Composable
 fun OcrResultRoute(
+    ocrName: String,
+    ocrBirth: String,
     onBackClick: () -> Unit = {},
     onHomeClick: () -> Unit = {},
     onRetakeClick: () -> Unit = {},
     onNextClick: () -> Unit = {},
     onRefreshClick: () -> Unit = {},
-    viewModel: OcrResultViewModel = viewModel(),
 ) {
-    val uiState by viewModel.uiState.collectAsState()
     OcrResultScreen(
-        uiState = uiState,
+        uiState = OcrResultUiState(
+            name = ocrName,
+            residentIdMasked = ocrBirth,
+            isCaptured = true
+        ),
         onBackClick = onBackClick,
         onHomeClick = onHomeClick,
         onRetakeClick = onRetakeClick,
@@ -25,3 +31,4 @@ fun OcrResultRoute(
         onRefreshClick = onRefreshClick,
     )
 }
+

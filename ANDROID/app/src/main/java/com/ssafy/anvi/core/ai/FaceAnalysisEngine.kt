@@ -8,7 +8,6 @@ import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult
-import java.util.Optional
 
 /**
  * MediaPipe Face Landmarker를 통합 관리하는 엔진 클래스.
@@ -57,7 +56,7 @@ class FaceAnalysisEngine(
     /**
      * 프레임을 분석기에 투입합니다.
      */
-    fun analyze(bitmap: Bitmap, timestamp: Long) {
+    fun analyze(bitmap: Bitmap, rotation: Int, timestamp: Long) {
         val mpImage = BitmapImageBuilder(bitmap).build()
         faceLandmarker?.detectAsync(mpImage, timestamp)
     }

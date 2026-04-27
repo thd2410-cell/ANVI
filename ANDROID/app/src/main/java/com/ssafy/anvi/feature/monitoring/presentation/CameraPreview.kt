@@ -31,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.core.content.ContextCompat
 import androidx.camera.core.ImageAnalysis
@@ -83,15 +85,19 @@ fun CameraPreview(
         }
     }
 
+    // 2. 통합 안면 분석 모듈
+    val bitmapRef = remember { arrayOfNulls<android.graphics.Bitmap>(1) }
     val gazeDetector = remember { GazeDetector() }
-    val identityAnalyzer = remember { FaceIdentityAnalyzer() }
+    val identityAnalyzer = remember { FaceIdentityAnalyzer(context) }
     val faceEngine = remember {
         FaceAnalysisEngine(context).apply {
             onResult = { result ->
-                currentGaze = gazeDetector.getGazeDirection(result, isMirror = true)
-                val isValid = identityAnalyzer.checkIdentity(result)
-                if (isIdentityValid && !isValid) onIdentityMismatch?.invoke()
-                isIdentityValid = isValid
+                currentGaze = gazeDetector.getGazeDirection(result)
+                bitmapRef[0]?.let { bitmap ->
+                    val isValid = identityAnalyzer.checkIdentity(bitmap, result)
+                    if (isIdentityValid && !isValid) onIdentityMismatch?.invoke()
+                    isIdentityValid = isValid
+                }
             }
         }
     }
@@ -120,8 +126,9 @@ fun CameraPreview(
                     .also {
                         it.setAnalyzer(cameraExecutor) { imageProxy ->
                             val bitmap = imageProxy.toBitmap()
+                            bitmapRef[0] = bitmap
                             objectDetector.detect(bitmap, imageProxy.imageInfo.rotationDegrees)
-                            faceEngine.analyze(bitmap, imageProxy.imageInfo.timestamp)
+                            faceEngine.analyze(bitmap, imageProxy.imageInfo.rotationDegrees, imageProxy.imageInfo.timestamp)
                             imageProxy.close()
                         }
                     }
@@ -261,7 +268,7 @@ fun CameraPreview(
                 modifier = Modifier.background(Color.White.copy(0.2f), RoundedCornerShape(24.dp))
             ) {
                 Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Default.Refresh,
+                    imageVector = Icons.Default.Refresh,
                     contentDescription = "카메라 전환",
                     tint = Color.White
                 )

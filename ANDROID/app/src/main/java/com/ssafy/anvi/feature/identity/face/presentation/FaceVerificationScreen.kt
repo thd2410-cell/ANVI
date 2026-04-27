@@ -1,5 +1,6 @@
 package com.ssafy.anvi.feature.identity.face.presentation
 
+import android.graphics.Bitmap
 import androidx.camera.core.CameraSelector
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -43,6 +44,7 @@ fun FaceVerificationScreen(
     onBackClick: () -> Unit,
     onHomeClick: () -> Unit,
     onCaptureClick: () -> Unit,
+    onFrame: (Bitmap, Int, Long) -> Unit, // AI 프레임 분석을 위한 콜백 (타임스탬프 포함)
     modifier: Modifier = Modifier,
 ) {
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_FRONT) }
@@ -55,6 +57,7 @@ fun FaceVerificationScreen(
         IdentityCameraPreview(
             modifier = Modifier.fillMaxSize(),
             lensFacing = lensFacing,
+            onFrame = onFrame, // 분석 콜백 전달
         )
 
         IdentityFlowTopBar(
@@ -66,11 +69,26 @@ fun FaceVerificationScreen(
                 .padding(top = 26.dp),
         )
 
+        // DEBUG: 유사도 수치 모니터링
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 80.dp)
+                .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(AppRadius.sm))
+                .padding(horizontal = AppSpacing.sm, vertical = 4.dp),
+        ) {
+            Text(
+                text = "유사도: ${(uiState.similarityScore * 100).toInt()}%",
+                style = AppTypographyTokens.bodySmall,
+                color = if (uiState.similarityScore >= 0.90f) Color.Green else Color.Red,
+            )
+        }
+
         if (uiState.status == FaceVerificationStatus.READY) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 102.dp)
+                    .padding(top = 120.dp)
                     .background(
                         color = Color.Black.copy(alpha = 0.45f),
                         shape = RoundedCornerShape(AppRadius.md),
@@ -91,7 +109,7 @@ fun FaceVerificationScreen(
                 status = uiState.status,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 102.dp, start = AppSpacing.lg, end = AppSpacing.lg),
+                    .padding(top = 120.dp, start = AppSpacing.lg, end = AppSpacing.lg),
             )
         }
 

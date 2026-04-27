@@ -12,6 +12,7 @@ enum class FaceCaptureResult {
 
 data class FaceVerificationUiState(
     val status: FaceVerificationStatus = FaceVerificationStatus.READY,
-    val name: String = "Hong Gil Dong",
-    val birthDate: String = "990101",
+    val similarityScore: Float = 0f,
+    val name: String = "목업 데이터",
+    val birthDate: String = "000000",
 )
