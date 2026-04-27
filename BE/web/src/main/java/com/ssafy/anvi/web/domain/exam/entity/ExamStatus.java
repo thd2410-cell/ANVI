@@ -12,7 +12,9 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
 
+import java.sql.Types;
 import java.time.LocalDateTime;
 
 /**
@@ -35,6 +37,7 @@ public class ExamStatus {
     private Exam exam;
 
     @Column(nullable = false, columnDefinition = "CHAR(7)")
+    @JdbcTypeCode(Types.CHAR)
     private String code;
 
     @Column(name = "changed_at", nullable = false)
