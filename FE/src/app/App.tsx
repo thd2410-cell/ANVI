@@ -8,10 +8,9 @@ import { LiveCandidateReportRoute } from '@/pages/live-candidate-report/LiveCand
 import { LoginPage } from '@/pages/login/LoginPage';
 import { ManagedExamsPage } from '@/pages/managed-exams/ManagedExamsPage';
 import { MonitoringPage } from '@/pages/monitoring/MonitoringPage';
-import { ReportPage } from '@/pages/report/ReportPage';
 import { initialExams, initialReports } from '@shared/mocks/adminFlow';
-import type { AppExam, ExamReport } from '@shared/types/admin-mock';
 import { useAdminRouter } from '@shared/router/useAdminRouter';
+import type { AppExam, ExamReport } from '@shared/types/admin-mock';
 
 export function App() {
   const { route, navigate } = useAdminRouter();
@@ -43,10 +42,27 @@ export function App() {
     setReports((current) => ({
       ...current,
       [newExam.id]: {
-        summary: '시험이 생성되었습니다. 시험 시작 후 모니터링 이벤트가 표시됩니다.',
-        events: [{ time: payload.time, label: '시험 생성', detail: '관리자가 새 시험 세션을 생성했습니다.' }]
+        summary: 'New exam session has been created.',
+        events: [{ time: payload.time, label: 'Exam created', detail: 'The administrator created a new exam session.' }]
       }
     }));
+    navigate({ name: 'dashboard', selectedDate: payload.date });
+  };
+
+  const handleUpdateExam = (examId: string, payload: CreateExamPayload) => {
+    setExams((current) =>
+      current.map((exam) =>
+        exam.id === examId
+          ? {
+              ...exam,
+              title: payload.title,
+              date: payload.date,
+              time: payload.time,
+              applicants: payload.applicants
+            }
+          : exam
+      )
+    );
     navigate({ name: 'dashboard', selectedDate: payload.date });
   };
 
@@ -64,7 +80,17 @@ export function App() {
         exams={exams}
         selectedDate={route.selectedDate}
         onSelectDate={(selectedDate) => navigate({ name: 'dashboard', selectedDate })}
-        onOpenExam={(examId) => navigate({ name: 'monitoring', examId })}
+        onOpenExam={(examId) => {
+          const exam = exams.find((item) => item.id === examId);
+
+          if (exam?.status === 'scheduled') {
+            navigate({ name: 'edit-exam', examId });
+            return;
+          }
+
+          navigate({ name: 'monitoring', examId });
+        }}
+        onOpenHistoryReport={(examId) => navigate({ name: 'history-report', examId })}
         onGoToCreateExam={() => navigate({ name: 'create-exam' })}
         onOpenManagedExams={() => navigate({ name: 'managed-exams' })}
         onOpenActiveExamManagement={() => navigate({ name: 'active-exam-management', examId: activeExam?.id })}
@@ -74,6 +100,16 @@ export function App() {
 
   if (route.name === 'create-exam') {
     return <CreateExamPage onBack={() => navigate({ name: 'dashboard' })} onSubmit={handleCreateExam} />;
+  }
+
+  if (route.name === 'edit-exam' && selectedExam) {
+    return (
+      <CreateExamPage
+        initialExam={selectedExam}
+        onBack={() => navigate({ name: 'dashboard', selectedDate: selectedExam.date })}
+        onSubmit={(payload) => handleUpdateExam(selectedExam.id, payload)}
+      />
+    );
   }
 
   if (route.name === 'active-exam-management') {
@@ -112,22 +148,15 @@ export function App() {
   }
 
   if (route.name === 'managed-exams') {
-    return (
-      <ManagedExamsPage
-        exams={exams}
-        onBack={() => navigate({ name: 'dashboard' })}
-        onOpenHistoryReport={(examId) => navigate({ name: 'history-report', examId })}
-      />
-    );
+    return <ManagedExamsPage exams={exams} onBack={() => navigate({ name: 'dashboard' })} onOpenHistoryReport={(examId) => navigate({ name: 'history-report', examId })} />;
   }
 
   if (route.name === 'history-report' && selectedExam) {
     return (
-      <ReportPage
-        title="이전 시험 리포트"
+      <ActiveExamManagementRoute
         exam={selectedExam}
-        report={reports[selectedExam.id]}
-        onBack={() => navigate({ name: 'managed-exams' })}
+        onBack={() => navigate({ name: 'dashboard', selectedDate: selectedExam.date })}
+        onOpenCandidateReport={(candidateId) => navigate({ name: 'live-report', examId: selectedExam.id, candidateId })}
       />
     );
   }

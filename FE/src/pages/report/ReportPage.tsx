@@ -13,14 +13,14 @@ export function ReportPage({
   onBack: () => void;
 }) {
   return (
-    <AdminShell title={title} subtitle={exam.title} actions={<SecondaryButton onClick={onBack}>뒤로</SecondaryButton>}>
+    <AdminShell title={title} subtitle={exam.title} actions={<SecondaryButton onClick={onBack}>돌아가기</SecondaryButton>}>
       <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
         <section className="rounded-[2rem] border border-slate-200 bg-white p-6">
           <h2 className="text-lg font-semibold">요약</h2>
           <p className="mt-4 text-sm leading-7 text-slate-600">{report.summary}</p>
         </section>
         <section className="rounded-[2rem] border border-slate-200 bg-white p-6">
-          <h2 className="text-lg font-semibold">이벤트 로그</h2>
+          <h2 className="text-lg font-semibold">이벤트 목록</h2>
           <div className="mt-4 space-y-3">
             {report.events.map((event) => (
               <div key={`${event.time}-${event.label}`} className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">

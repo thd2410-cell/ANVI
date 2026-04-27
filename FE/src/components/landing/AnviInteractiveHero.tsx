@@ -1,6 +1,6 @@
 'use client';
 
-import { Environment, useGLTF, useTexture } from '@react-three/drei';
+import { Environment, useGLTF } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import {
@@ -14,12 +14,13 @@ import {
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   Object3D,
+  PlaneGeometry,
   SRGBColorSpace,
   Vector3,
   type Group
 } from 'three';
 
-function tunePhoneMaterials(root: Object3D, screenTexture: CanvasTexture) {
+function tunePhoneMaterials(root: Object3D) {
   root.traverse((child) => {
     if (!(child instanceof Mesh)) {
       return;
@@ -30,15 +31,6 @@ function tunePhoneMaterials(root: Object3D, screenTexture: CanvasTexture) {
 
     const materialName = Array.isArray(child.material) ? '' : child.material?.name ?? '';
     const name = `${child.name} ${materialName}`.toLowerCase();
-
-    if (name.includes('screen') || name.includes('glass') || name.includes('display')) {
-      child.material = new MeshBasicMaterial({
-        map: screenTexture,
-        toneMapped: false,
-        side: DoubleSide
-      });
-      return;
-    }
 
     if (name.includes('frame') || name.includes('metal') || name.includes('bezel')) {
       child.material = new MeshPhysicalMaterial({
@@ -60,58 +52,71 @@ function tunePhoneMaterials(root: Object3D, screenTexture: CanvasTexture) {
   });
 }
 
+function createPhoneScreenTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 2048;
+
+  const context = canvas.getContext('2d');
+  if (!context) {
+    return null;
+  }
+
+  const radius = 120;
+  context.beginPath();
+  context.moveTo(radius, 0);
+  context.lineTo(canvas.width - radius, 0);
+  context.quadraticCurveTo(canvas.width, 0, canvas.width, radius);
+  context.lineTo(canvas.width, canvas.height - radius);
+  context.quadraticCurveTo(canvas.width, canvas.height, canvas.width - radius, canvas.height);
+  context.lineTo(radius, canvas.height);
+  context.quadraticCurveTo(0, canvas.height, 0, canvas.height - radius);
+  context.lineTo(0, radius);
+  context.quadraticCurveTo(0, 0, radius, 0);
+  context.closePath();
+  context.clip();
+
+  const backgroundGradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+  backgroundGradient.addColorStop(0, '#020817');
+  backgroundGradient.addColorStop(0.48, '#06224A');
+  backgroundGradient.addColorStop(1, '#0A3A72');
+  context.fillStyle = backgroundGradient;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  const glowGradient = context.createRadialGradient(
+    canvas.width / 2,
+    canvas.height / 2,
+    20,
+    canvas.width / 2,
+    canvas.height / 2,
+    420
+  );
+  glowGradient.addColorStop(0, 'rgba(186,230,253,0.18)');
+  glowGradient.addColorStop(0.42, 'rgba(56,189,248,0.08)');
+  glowGradient.addColorStop(1, 'rgba(2,8,23,0)');
+  context.fillStyle = glowGradient;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  context.save();
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.font = '900 220px sans-serif';
+  context.shadowColor = 'rgba(224,242,254,0.46)';
+  context.shadowBlur = 34;
+  context.fillStyle = '#000000';
+  context.fillText('ANVI', canvas.width / 2, canvas.height / 2);
+  context.restore();
+
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.minFilter = LinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function PhoneModel() {
   const { scene } = useGLTF('/model/phone.glb');
-  const logoTexture = useTexture('/images/Group 75.png');
-
-  const screenTexture = useMemo(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1024;
-    canvas.height = 2048;
-
-    const context = canvas.getContext('2d');
-    if (!context) {
-      return null;
-    }
-
-    const backgroundGradient = context.createLinearGradient(0, 0, 0, canvas.height);
-    backgroundGradient.addColorStop(0, '#071428');
-    backgroundGradient.addColorStop(0.52, '#0B2345');
-    backgroundGradient.addColorStop(1, '#0A1730');
-    context.fillStyle = backgroundGradient;
-    context.fillRect(0, 0, canvas.width, canvas.height);
-
-    const glowGradient = context.createRadialGradient(canvas.width / 2, 260, 10, canvas.width / 2, 260, 360);
-    glowGradient.addColorStop(0, 'rgba(96,165,250,0.30)');
-    glowGradient.addColorStop(1, 'rgba(96,165,250,0)');
-    context.fillStyle = glowGradient;
-    context.fillRect(0, 0, canvas.width, canvas.height);
-
-    const logoImage = logoTexture.image as CanvasImageSource | undefined;
-    if (logoImage) {
-      const sourceWidth = Number('width' in logoImage ? logoImage.width : 1);
-      const sourceHeight = Number('height' in logoImage ? logoImage.height : 1);
-      const targetWidth = 560;
-      const targetHeight = (sourceHeight / sourceWidth) * targetWidth;
-      context.drawImage(logoImage, canvas.width / 2 - targetWidth / 2, 640, targetWidth, targetHeight);
-    }
-
-    context.textAlign = 'center';
-    context.fillStyle = 'rgba(224,242,254,0.72)';
-    context.font = '500 44px sans-serif';
-    context.fillText('AI EXAM INTEGRITY PLATFORM', canvas.width / 2, 1180);
-
-    context.fillStyle = 'rgba(255,255,255,0.92)';
-    context.font = '600 64px sans-serif';
-    context.fillText('안봐도 비디오', canvas.width / 2, 1300);
-
-    const texture = new CanvasTexture(canvas);
-    texture.colorSpace = SRGBColorSpace;
-    texture.minFilter = LinearFilter;
-    texture.magFilter = LinearFilter;
-    texture.needsUpdate = true;
-    return texture;
-  }, [logoTexture.image]);
 
   const model = useMemo(() => {
     const cloned = scene.clone(true);
@@ -123,14 +128,35 @@ function PhoneModel() {
     cloned.position.sub(center);
     cloned.scale.setScalar(scale);
 
-    if (screenTexture) {
-      tunePhoneMaterials(cloned, screenTexture);
-    }
+    tunePhoneMaterials(cloned);
 
     return cloned;
-  }, [scene, screenTexture]);
+  }, [scene]);
 
   return <primitive object={model} />;
+}
+
+function PhoneScreenOverlay() {
+  const screenTexture = useMemo(() => createPhoneScreenTexture(), []);
+  const material = useMemo(
+    () =>
+      screenTexture
+        ? new MeshBasicMaterial({
+            map: screenTexture,
+            toneMapped: false,
+            transparent: true,
+            side: DoubleSide
+          })
+        : null,
+    [screenTexture]
+  );
+  const geometry = useMemo(() => new PlaneGeometry(1.38, 3.015), []);
+
+  if (!material) {
+    return null;
+  }
+
+  return <mesh geometry={geometry} material={material} position={[0.101, 1.44, 0]} rotation={[0, Math.PI / 2, 0]} />;
 }
 
 function InteractivePhone({ progressRef }: { progressRef: MutableRefObject<number> }) {
@@ -160,6 +186,7 @@ function InteractivePhone({ progressRef }: { progressRef: MutableRefObject<numbe
   return (
     <group ref={groupRef} position={[0, -0.88, 0]} rotation={[0.01, baseYRotation, -0.01]} scale={0.8}>
       <PhoneModel />
+      <PhoneScreenOverlay />
     </group>
   );
 }
@@ -230,7 +257,7 @@ export function AnviInteractiveHero({ onLoginClick }: { onLoginClick: () => void
           <p className="text-xs font-semibold uppercase tracking-[0.32em] text-sky-300/80">ANVI / AI EXAM INTEGRITY PLATFORM</p>
           <h1 className="text-4xl font-semibold tracking-tight md:text-6xl">안봐도 비디오.</h1>
           <p className="max-w-xl text-sm leading-7 text-slate-300 md:text-base">
-            시험 영상을 처음부터 끝까지 다시 돌려보지 않고도, 이상행동과 핵심 이벤트만 빠르게 파악할 수 있는 AI 감독 경험을 제공합니다.
+            시험 영상을 AI가 분석해 이상행동과 핵심 이벤트만 빠르게 파악할 수 있는 AI 감독 경험을 제공합니다.
           </p>
           <div className="flex flex-wrap gap-3">
             <button
