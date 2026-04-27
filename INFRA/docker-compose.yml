@@ -46,6 +46,8 @@ services:
   anvi-app:
     image: ${APP_IMAGE}
     container_name: anvi-app
+    ports:
+      - "127.0.0.1:9091:9091"
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
       DB_URL: ${DB_URL}
@@ -60,6 +62,8 @@ services:
   anvi-web:
     image: ${WEB_IMAGE}
     container_name: anvi-web
+    ports:
+      - "127.0.0.1:9090:9090"
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
       DB_URL: ${DB_URL}
