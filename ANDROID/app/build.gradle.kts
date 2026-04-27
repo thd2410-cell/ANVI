@@ -58,6 +58,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
 
     // CameraX
@@ -79,6 +80,9 @@ dependencies {
 
     // MediaPipe (Gaze & Face Detection)
     implementation(libs.mediapipe.tasks.vision)
+
+    // ML Kit Text Recognition (Korean)
+    implementation(libs.mlkit.text.recognition)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

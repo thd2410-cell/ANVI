@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,8 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.core.content.ContextCompat
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ssafy.anvi.core.ai.ModelDownloader
 import com.ssafy.anvi.core.designsystem.theme.ANVITheme
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
@@ -49,6 +50,7 @@ import com.ssafy.anvi.feature.identity.face.presentation.FaceVerificationRoute
 import com.ssafy.anvi.feature.identity.face.presentation.FaceVerificationSuccessScreen
 import com.ssafy.anvi.feature.identity.ocr.presentation.OcrResultRoute
 import com.ssafy.anvi.feature.identity.presentation.IdentityVerificationRoute
+import com.ssafy.anvi.feature.identity.vm.IdentityVerificationViewModel
 import com.ssafy.anvi.feature.monitoring.presentation.ExamEndScreen
 import com.ssafy.anvi.feature.monitoring.presentation.ExamMainScreen
 import com.ssafy.anvi.feature.monitoring.presentation.MonitoringScreen
@@ -98,11 +100,13 @@ private fun MainEntryPoint() {
     var identityResetSignal by rememberSaveable { mutableStateOf(0) }
     var verifiedName by rememberSaveable { mutableStateOf("Hong Gil Dong") }
     var verifiedBirthDate by rememberSaveable { mutableStateOf("990101") }
+    var verifiedFaceMatched by rememberSaveable { mutableStateOf(false) }
     var hasRequestedStartupCameraPermission by rememberSaveable { mutableStateOf(false) }
     var isDeviceCheckCompleted by rememberSaveable { mutableStateOf(false) }
     var isIdentityCheckCompleted by rememberSaveable { mutableStateOf(false) }
     var isEnvironmentCheckCompleted by rememberSaveable { mutableStateOf(false) }
     var isCameraSettingCompleted by rememberSaveable { mutableStateOf(false) }
+    var referenceFaceProfile by remember { mutableStateOf<List<Float>?>(null) }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -126,6 +130,7 @@ private fun MainEntryPoint() {
         identityResetSignal += 1
         verifiedName = "Hong Gil Dong"
         verifiedBirthDate = "990101"
+        verifiedFaceMatched = false
     }
 
     BackHandler(enabled = destination != TestDestination.Launcher) {
@@ -202,6 +207,7 @@ private fun MainEntryPoint() {
                 }
 
                 TestDestination.IdentityCapture -> {
+                    val identityViewModel: IdentityVerificationViewModel = viewModel()
                     IdentityVerificationRoute(
                         onBackClick = {
                             resetIdentityFlow()
@@ -211,13 +217,29 @@ private fun MainEntryPoint() {
                             resetIdentityFlow()
                             destination = TestDestination.Home
                         },
-                        onCaptureDone = { destination = TestDestination.OcrResult },
+                        onCaptureDone = { 
+                            // 신분증에서 추출한 얼굴 프로필 저장 및 VLM 데이터 추출
+                            val profile = identityViewModel.captureIdCardProfile()
+                            if (profile != null) {
+                                referenceFaceProfile = profile
+                                val state = identityViewModel.uiState.value
+                                verifiedName = state.ocrName.takeIf { it.isNotBlank() } ?: "목업 데이터"
+                                verifiedBirthDate = state.ocrResidentIdMasked.takeIf { it.isNotBlank() } ?: "000000"
+                                destination = TestDestination.OcrResult
+                            } else {
+                                // 만약의 경우를 대비한 방어 로직
+                                identityResetSignal += 1
+                            }
+                        },
                         resetSignal = identityResetSignal,
+                        viewModel = identityViewModel
                     )
                 }
 
                 TestDestination.OcrResult -> {
                     OcrResultRoute(
+                        ocrName = verifiedName,
+                        ocrBirth = verifiedBirthDate,
                         onBackClick = { destination = TestDestination.IdentityCapture },
                         onHomeClick = {
                             resetIdentityFlow()
@@ -238,11 +260,12 @@ private fun MainEntryPoint() {
                             resetIdentityFlow()
                             destination = TestDestination.Home
                         },
-                        onSuccess = { name, birthDate ->
-                            verifiedName = name
-                            verifiedBirthDate = birthDate
+                        onSuccess = { isMatched ->
+                            // IdentityCapture(OCR) 단계에서 전역으로 저장된 verifiedName, verifiedBirthDate를 사용합니다.
+                            verifiedFaceMatched = isMatched
                             destination = TestDestination.FaceVerificationSuccess
                         },
+                        referenceProfile = referenceFaceProfile // 신분증 프로필 전달
                     )
                 }
 
@@ -250,6 +273,7 @@ private fun MainEntryPoint() {
                     FaceVerificationSuccessScreen(
                         name = verifiedName,
                         birthDate = verifiedBirthDate,
+                        isMatched = verifiedFaceMatched,
                         onBackClick = { destination = TestDestination.FaceVerification },
                         onHomeClick = {
                             // 얼굴 인증 성공 화면에서 홈으로 복귀하면 신원 확인 단계를 완료 처리한다.

@@ -1,5 +1,6 @@
 package com.ssafy.anvi.feature.identity.presentation
 
+import android.graphics.Bitmap
 import androidx.camera.core.CameraSelector
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,7 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,11 +46,10 @@ fun IdentityVerificationScreen(
     uiState: IdentityUiState,
     onBackClick: () -> Unit,
     onHomeClick: () -> Unit,
-    onRefresh: () -> Unit,
     onShutterClick: () -> Unit,
     onRetakeClick: () -> Unit,
     onCaptureDone: () -> Unit,
-    onSetGuideStatus: (GuideStatus) -> Unit,
+    onFrame: (Bitmap, Int, Long) -> Unit, // AI 프레임 분석을 위한 콜백 (타임스탬프 포함)
     modifier: Modifier = Modifier,
 ) {
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
@@ -58,6 +58,7 @@ fun IdentityVerificationScreen(
         IdentityCameraPreview(
             modifier = Modifier.fillMaxSize(),
             lensFacing = lensFacing,
+            onFrame = onFrame, // 분석 콜백 전달
         )
 
         IdentityFlowTopBar(
@@ -95,39 +96,39 @@ fun IdentityVerificationScreen(
             )
         }
 
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = 88.dp, start = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = { onSetGuideStatus(GuideStatus.READY) }) { Text("가이드") }
-                Button(onClick = { onSetGuideStatus(GuideStatus.NOT_FOUND) }) { Text("미감지") }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = { onSetGuideStatus(GuideStatus.TOO_FAR) }) { Text("멀어요") }
-                Button(onClick = { onSetGuideStatus(GuideStatus.TOO_CLOSE) }) { Text("가까워요") }
-                Button(onClick = { onSetGuideStatus(GuideStatus.TILTED) }) { Text("기울어짐") }
-                Button(onClick = { onSetGuideStatus(GuideStatus.DARK) }) { Text("어두움") }
-            }
-        }
 
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = AppSpacing.section)
                 .size(58.dp)
-                .border(AppStroke.regular, AppColors.surface, CircleShape)
+                .border(
+                    AppStroke.regular, 
+                    if (!uiState.isRefreshing) AppColors.surface else Color.Gray.copy(0.5f), 
+                    CircleShape
+                )
                 .background(Color.Transparent, CircleShape)
-                .clickable(onClick = onCaptureDone),
+                .clickable(enabled = !uiState.isRefreshing) {
+                    onShutterClick()
+                },
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(AppColors.surface, CircleShape),
-            )
+            if (uiState.isRefreshing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    color = AppColors.surface,
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(
+                            AppColors.surface, 
+                            CircleShape
+                        ),
+                )
+            }
         }
 
         CameraSwitchButton(
