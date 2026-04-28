@@ -14,7 +14,7 @@ import type { AppExam, ExamReport } from '@shared/types/admin-mock';
 
 export function App() {
   const [exams, setExams] = useState<AppExam[]>(initialExams);
-  const [reports, setReports] = useState<Record<string, ExamReport>>(initialReports);
+  const [, setReports] = useState<Record<string, ExamReport>>(initialReports);
 
   const handleCreateExam = (payload: CreateExamPayload) => {
     const newExam: AppExam = {
