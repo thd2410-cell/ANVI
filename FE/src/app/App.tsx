@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { LandingPage } from '@components/landing/LandingPage';
 import { ActiveExamManagementRoute } from '@/pages/active-exam-management/ActiveExamManagementRoute';
@@ -9,23 +10,11 @@ import { LoginPage } from '@/pages/login/LoginPage';
 import { ManagedExamsPage } from '@/pages/managed-exams/ManagedExamsPage';
 import { MonitoringPage } from '@/pages/monitoring/MonitoringPage';
 import { initialExams, initialReports } from '@shared/mocks/adminFlow';
-import { useAdminRouter } from '@shared/router/useAdminRouter';
 import type { AppExam, ExamReport } from '@shared/types/admin-mock';
 
 export function App() {
-  const { route, navigate } = useAdminRouter();
   const [exams, setExams] = useState<AppExam[]>(initialExams);
   const [reports, setReports] = useState<Record<string, ExamReport>>(initialReports);
-
-  const activeExam = useMemo(() => exams.find((exam) => exam.status === 'in-progress') ?? null, [exams]);
-
-  const selectedExam = useMemo(() => {
-    if (!('examId' in route) || !route.examId) {
-      return null;
-    }
-
-    return exams.find((exam) => exam.id === route.examId) ?? null;
-  }, [route, exams]);
 
   const handleCreateExam = (payload: CreateExamPayload) => {
     const newExam: AppExam = {
@@ -46,7 +35,6 @@ export function App() {
         events: [{ time: payload.time, label: 'Exam created', detail: 'The administrator created a new exam session.' }]
       }
     }));
-    navigate({ name: 'dashboard', selectedDate: payload.date });
   };
 
   const handleUpdateExam = (examId: string, payload: CreateExamPayload) => {
@@ -63,103 +51,179 @@ export function App() {
           : exam
       )
     );
-    navigate({ name: 'dashboard', selectedDate: payload.date });
   };
 
-  if (route.name === 'landing') {
-    return <LandingPage onLoginClick={() => navigate({ name: 'login' })} />;
+  return (
+    <Routes>
+      <Route path="/" element={<LandingRoute />} />
+      <Route path="/login" element={<LoginRoute />} />
+      <Route path="/dashboard" element={<DashboardRoute exams={exams} />} />
+      <Route path="/exams/new" element={<CreateExamRoute onCreateExam={handleCreateExam} />} />
+      <Route path="/exams/:examId/edit" element={<EditExamRoute exams={exams} onUpdateExam={handleUpdateExam} />} />
+      <Route path="/exams" element={<ManagedExamsRoute exams={exams} />} />
+      <Route path="/exams/active-management" element={<ActiveExamManagementPageRoute exams={exams} />} />
+      <Route path="/exams/:examId/active-management" element={<ActiveExamManagementPageRoute exams={exams} />} />
+      <Route path="/exams/:examId/monitoring" element={<MonitoringRoute exams={exams} />} />
+      <Route path="/exams/:examId/live-report" element={<LiveReportRoute exams={exams} />} />
+      <Route path="/exams/:examId/report" element={<HistoryReportRoute exams={exams} />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+function LandingRoute() {
+  const navigate = useNavigate();
+
+  return <LandingPage onLoginClick={() => navigate('/login')} />;
+}
+
+function LoginRoute() {
+  const navigate = useNavigate();
+
+  return <LoginPage onBackToLanding={() => navigate('/')} onLoginSuccess={() => navigate('/dashboard')} />;
+}
+
+function DashboardRoute({ exams }: { exams: AppExam[] }) {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const activeExam = useMemo(() => exams.find((exam) => exam.status === 'in-progress') ?? null, [exams]);
+
+  return (
+    <DashboardPage
+      exams={exams}
+      selectedDate={searchParams.get('date') ?? undefined}
+      onSelectDate={(selectedDate) => navigate(`/dashboard?date=${selectedDate}`)}
+      onOpenExam={(examId) => {
+        const exam = exams.find((item) => item.id === examId);
+
+        if (exam?.status === 'scheduled') {
+          navigate(`/exams/${examId}/edit`);
+          return;
+        }
+
+        navigate(`/exams/${examId}/monitoring`);
+      }}
+      onOpenHistoryReport={(examId) => navigate(`/exams/${examId}/report`)}
+      onGoToCreateExam={() => navigate('/exams/new')}
+      onOpenManagedExams={() => navigate('/exams')}
+      onOpenActiveExamManagement={() => navigate(activeExam ? `/exams/${activeExam.id}/active-management` : '/exams/active-management')}
+    />
+  );
+}
+
+function CreateExamRoute({ onCreateExam }: { onCreateExam: (payload: CreateExamPayload) => void }) {
+  const navigate = useNavigate();
+
+  return (
+    <CreateExamPage
+      onBack={() => navigate('/dashboard')}
+      onSubmit={(payload) => {
+        onCreateExam(payload);
+        navigate(`/dashboard?date=${payload.date}`);
+      }}
+    />
+  );
+}
+
+function EditExamRoute({ exams, onUpdateExam }: { exams: AppExam[]; onUpdateExam: (examId: string, payload: CreateExamPayload) => void }) {
+  const navigate = useNavigate();
+  const selectedExam = useSelectedExam(exams);
+
+  if (!selectedExam) {
+    return <Navigate to="/dashboard" replace />;
   }
 
-  if (route.name === 'login') {
-    return <LoginPage onBackToLanding={() => navigate({ name: 'landing' })} onLoginSuccess={() => navigate({ name: 'dashboard' })} />;
+  return (
+    <CreateExamPage
+      initialExam={selectedExam}
+      onBack={() => navigate(`/dashboard?date=${selectedExam.date}`)}
+      onSubmit={(payload) => {
+        onUpdateExam(selectedExam.id, payload);
+        navigate(`/dashboard?date=${payload.date}`);
+      }}
+    />
+  );
+}
+
+function ActiveExamManagementPageRoute({ exams }: { exams: AppExam[] }) {
+  const navigate = useNavigate();
+  const selectedExam = useSelectedExam(exams);
+  const activeExam = useMemo(() => exams.find((exam) => exam.status === 'in-progress') ?? null, [exams]);
+  const exam = selectedExam ?? activeExam;
+
+  return (
+    <ActiveExamManagementRoute
+      exam={exam}
+      onBack={() => navigate(exam?.date ? `/dashboard?date=${exam.date}` : '/dashboard')}
+      onOpenCandidateReport={(candidateId) => {
+        if (exam) {
+          navigate(candidateId ? `/exams/${exam.id}/live-report?candidateId=${candidateId}` : `/exams/${exam.id}/live-report`);
+        }
+      }}
+    />
+  );
+}
+
+function MonitoringRoute({ exams }: { exams: AppExam[] }) {
+  const navigate = useNavigate();
+  const selectedExam = useSelectedExam(exams);
+
+  if (!selectedExam) {
+    return <Navigate to="/dashboard" replace />;
   }
 
-  if (route.name === 'dashboard') {
-    return (
-      <DashboardPage
-        exams={exams}
-        selectedDate={route.selectedDate}
-        onSelectDate={(selectedDate) => navigate({ name: 'dashboard', selectedDate })}
-        onOpenExam={(examId) => {
-          const exam = exams.find((item) => item.id === examId);
+  return (
+    <MonitoringPage
+      exam={selectedExam}
+      onBack={() => navigate(`/dashboard?date=${selectedExam.date}`)}
+      onDetail={() => navigate(`/exams/${selectedExam.id}/live-report`)}
+    />
+  );
+}
 
-          if (exam?.status === 'scheduled') {
-            navigate({ name: 'edit-exam', examId });
-            return;
-          }
+function LiveReportRoute({ exams }: { exams: AppExam[] }) {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const selectedExam = useSelectedExam(exams);
 
-          navigate({ name: 'monitoring', examId });
-        }}
-        onOpenHistoryReport={(examId) => navigate({ name: 'history-report', examId })}
-        onGoToCreateExam={() => navigate({ name: 'create-exam' })}
-        onOpenManagedExams={() => navigate({ name: 'managed-exams' })}
-        onOpenActiveExamManagement={() => navigate({ name: 'active-exam-management', examId: activeExam?.id })}
-      />
-    );
+  if (!selectedExam) {
+    return <Navigate to="/dashboard" replace />;
   }
 
-  if (route.name === 'create-exam') {
-    return <CreateExamPage onBack={() => navigate({ name: 'dashboard' })} onSubmit={handleCreateExam} />;
+  return (
+    <LiveCandidateReportRoute
+      exam={selectedExam}
+      candidateId={searchParams.get('candidateId') ?? undefined}
+      onBack={() => navigate(`/exams/${selectedExam.id}/active-management`)}
+    />
+  );
+}
+
+function ManagedExamsRoute({ exams }: { exams: AppExam[] }) {
+  const navigate = useNavigate();
+
+  return <ManagedExamsPage exams={exams} onBack={() => navigate('/dashboard')} onOpenHistoryReport={(examId) => navigate(`/exams/${examId}/report`)} />;
+}
+
+function HistoryReportRoute({ exams }: { exams: AppExam[] }) {
+  const navigate = useNavigate();
+  const selectedExam = useSelectedExam(exams);
+
+  if (!selectedExam) {
+    return <Navigate to="/exams" replace />;
   }
 
-  if (route.name === 'edit-exam' && selectedExam) {
-    return (
-      <CreateExamPage
-        initialExam={selectedExam}
-        onBack={() => navigate({ name: 'dashboard', selectedDate: selectedExam.date })}
-        onSubmit={(payload) => handleUpdateExam(selectedExam.id, payload)}
-      />
-    );
-  }
+  return (
+    <ActiveExamManagementRoute
+      exam={selectedExam}
+      onBack={() => navigate(`/dashboard?date=${selectedExam.date}`)}
+      onOpenCandidateReport={(candidateId) => navigate(candidateId ? `/exams/${selectedExam.id}/live-report?candidateId=${candidateId}` : `/exams/${selectedExam.id}/live-report`)}
+    />
+  );
+}
 
-  if (route.name === 'active-exam-management') {
-    const exam = selectedExam ?? activeExam;
-    return (
-      <ActiveExamManagementRoute
-        exam={exam}
-        onBack={() => navigate({ name: 'dashboard', selectedDate: exam?.date })}
-        onOpenCandidateReport={(candidateId) => {
-          if (exam) {
-            navigate({ name: 'live-report', examId: exam.id, candidateId });
-          }
-        }}
-      />
-    );
-  }
+function useSelectedExam(exams: AppExam[]) {
+  const { examId } = useParams();
 
-  if (route.name === 'monitoring' && selectedExam) {
-    return (
-      <MonitoringPage
-        exam={selectedExam}
-        onBack={() => navigate({ name: 'dashboard', selectedDate: selectedExam.date })}
-        onDetail={() => navigate({ name: 'live-report', examId: selectedExam.id })}
-      />
-    );
-  }
-
-  if (route.name === 'live-report' && selectedExam) {
-    return (
-      <LiveCandidateReportRoute
-        exam={selectedExam}
-        candidateId={route.candidateId}
-        onBack={() => navigate({ name: 'active-exam-management', examId: selectedExam.id })}
-      />
-    );
-  }
-
-  if (route.name === 'managed-exams') {
-    return <ManagedExamsPage exams={exams} onBack={() => navigate({ name: 'dashboard' })} onOpenHistoryReport={(examId) => navigate({ name: 'history-report', examId })} />;
-  }
-
-  if (route.name === 'history-report' && selectedExam) {
-    return (
-      <ActiveExamManagementRoute
-        exam={selectedExam}
-        onBack={() => navigate({ name: 'dashboard', selectedDate: selectedExam.date })}
-        onOpenCandidateReport={(candidateId) => navigate({ name: 'live-report', examId: selectedExam.id, candidateId })}
-      />
-    );
-  }
-
-  return <LandingPage onLoginClick={() => navigate({ name: 'login' })} />;
+  return useMemo(() => exams.find((exam) => exam.id === examId) ?? null, [examId, exams]);
 }
