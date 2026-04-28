@@ -3,6 +3,7 @@ export type AdminRoute =
   | { name: 'login' }
   | { name: 'dashboard'; selectedDate?: string }
   | { name: 'create-exam' }
+  | { name: 'edit-exam'; examId: string }
   | { name: 'active-exam-management'; examId?: string }
   | { name: 'monitoring'; examId: string }
   | { name: 'live-report'; examId: string; candidateId?: string }
@@ -31,6 +32,10 @@ export function parseAdminRoute(pathname: string, search: string): AdminRoute {
 
   if (pathname === '/exams/new') {
     return { name: 'create-exam' };
+  }
+
+  if (parts[0] === 'exams' && parts[1] && parts[2] === 'edit') {
+    return { name: 'edit-exam', examId: parts[1] };
   }
 
   if (parts[0] === 'exams' && parts[1] && parts[2] === 'active-management') {
@@ -72,6 +77,8 @@ export function routeToPath(route: AdminRoute): string {
     }
     case 'create-exam':
       return '/exams/new';
+    case 'edit-exam':
+      return `/exams/${route.examId}/edit`;
     case 'active-exam-management':
       return route.examId ? `/exams/${route.examId}/active-management` : '/exams/active-management';
     case 'monitoring':

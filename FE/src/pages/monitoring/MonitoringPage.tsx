@@ -12,22 +12,22 @@ export function MonitoringPage({
 }) {
   return (
     <AdminShell
-      title="실시간 모니터링"
-      subtitle={`${exam.title} 모니터링 화면`}
+      title="시험 모니터링"
+      subtitle={`${exam.title} 시험의 실시간 현황을 확인합니다.`}
       actions={
         <>
-          <SecondaryButton onClick={onBack}>대시보드로</SecondaryButton>
-          <PrimaryButton onClick={onDetail}>실시간 리포트 열기</PrimaryButton>
+          <SecondaryButton onClick={onBack}>시험 관리로 돌아가기</SecondaryButton>
+          <PrimaryButton onClick={onDetail}>리포트 보기</PrimaryButton>
         </>
       }
     >
       <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
         <section className="rounded-[2rem] border border-slate-200 bg-white p-6">
           <div className="grid gap-4 md:grid-cols-2">
-            {['응시자 A', '응시자 B'].map((label) => (
-              <div key={label} className="rounded-2xl bg-slate-900 p-4">
+            {['A', 'B'].map((room) => (
+              <div key={room} className="rounded-2xl bg-slate-900 p-4">
                 <div className="aspect-video rounded-xl bg-slate-800" />
-                <p className="mt-3 text-sm font-semibold text-white">{label}</p>
+                <p className="mt-3 text-sm font-semibold text-white">모니터링 화면 {room}</p>
               </div>
             ))}
           </div>
@@ -35,7 +35,7 @@ export function MonitoringPage({
         <section className="rounded-[2rem] border border-slate-200 bg-white p-6">
           <h2 className="text-lg font-semibold">모니터링 이벤트</h2>
           <div className="mt-4 space-y-3">
-            {['본인 인증 신뢰도 경고', '5초 동안 시험 화면 이탈', '오디오 모델이 배경 음성 감지'].map((item) => (
+            {['응시자 접속 상태 정상', '최근 감지 이벤트 없음', '시험 화면 기록 중'].map((item) => (
               <div key={item} className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
                 {item}
               </div>
