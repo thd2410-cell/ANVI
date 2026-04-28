@@ -63,9 +63,45 @@ python scripts/webcam_test.py --source path/to/video.mp4 --save
 키: `q` 종료 / `s` 스냅샷 / `p` 일시정지 / `r` 녹화 토글
 녹화 파일은 `C:\Users\SSAFY\Downloads\anvi_YYYYMMDD_HHMMSS.mp4` 로 저장됩니다 (`--record-dir`로 변경 가능).
 
-### TFLite 변환 (Android 배포용)
+### LiteRT(.tflite) 변환 — 안드로이드 배포용 (학습 서버 전용)
+
+학습 서버(GPU, 데이터셋 보유)에서 실행. 생성된 .tflite 는 **scp/rsync 로 다운받아 `ANDROID/app/src/main/assets/` 에 수동 배치**.
+
+기본 경로 (`AI/scripts/export_litert.py` 상단 상수):
+- `--weights` 기본: `/home/j-k14s301/anvi/runs/anvi_stage2_v2/weights/best.pt`
+- `--data` 기본: `/home/j-k14s301/datasets/anvi/ANVI_Cheating_Detection-2/data.yaml`
+- `--out` 기본: `<weights_dir>/best_<mode>.tflite`
+
 \`\`\`bash
-python export_tflite.py
+# INT8 양자화 (기본·권장 — 가장 작고 빠름)
+python AI/scripts/export_litert.py --validate
+
+# 다른 모드
+python AI/scripts/export_litert.py --mode fp16
+python AI/scripts/export_litert.py --mode fp32
+python AI/scripts/export_litert.py --mode dynamic   # 데이터셋 없이 INT8
+
+# 다른 가중치/출력 경로 지정
+python AI/scripts/export_litert.py --weights /path/to/best.pt --out /path/to/out.tflite
+\`\`\`
+
+| 모드 | 크기 | 정확도 손실 | 캘리브레이션 데이터 |
+| --- | --- | --- | --- |
+| int8 (기본) | ~1.5MB | 1~2%p | 필요 (data.yaml) |
+| fp16 | ~3MB | 거의 없음 | 불필요 |
+| fp32 | ~6MB | 없음 | 불필요 |
+| dynamic | ~1.8MB | 3~5%p | 불필요 |
+
+첫 실행 시 Ultralytics 가 TF 관련 패키지를 자동 설치 (~500MB). 자동 설치 실패 시:
+\`\`\`bash
+pip install tensorflow onnx2tf sng4onnx onnx_graphsurgeon tflite_support
+\`\`\`
+
+변환 완료 후 로컬로 다운받아 안드로이드 asset 갱신:
+\`\`\`bash
+# 로컬에서 (예시)
+scp j-k14s301@<server>:/home/j-k14s301/anvi/runs/anvi_stage2_v2/weights/best_int8.tflite \
+    ANDROID/app/src/main/assets/yolo26n_int8.tflite
 \`\`\`
 
 ## 모델 가중치 공유
