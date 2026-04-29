@@ -1,65 +1,37 @@
-const navItems = ['시험 관리', '실시간 감독', '감지 이력', '리포트'] as const;
-
-type NavItem = (typeof navItems)[number];
-
 type AdminTopNavProps = {
-  activeItem?: NavItem;
+  activeItem?: string;
   userName?: string;
   onOpenDashboard?: () => void;
   onOpenMonitoring?: () => void;
   onOpenHistory?: () => void;
+  onOpenExamList?: () => void;
 };
 
-export function AdminTopNav({
-  activeItem = '시험 관리',
-  userName = '김감독',
-  onOpenDashboard,
-  onOpenMonitoring,
-  onOpenHistory
-}: AdminTopNavProps) {
-  const handleItemClick = (item: NavItem) => {
-    if (item === '시험 관리') {
-      onOpenDashboard?.();
-      return;
-    }
-
-    if (item === '실시간 감독') {
-      onOpenMonitoring?.();
-      return;
-    }
-
-    if (item === '감지 이력') {
-      onOpenHistory?.();
-    }
-  };
-
+export function AdminTopNav({ userName = '김감독', onOpenDashboard, onOpenExamList }: AdminTopNavProps) {
   return (
-    <nav className="mx-auto flex max-w-7xl items-center justify-between rounded-2xl bg-white px-7 py-4 shadow-[0_16px_45px_rgba(15,23,42,0.06)]">
-      <div className="flex items-center gap-4">
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-sm font-black text-blue-600">AN</div>
-        <strong className="text-2xl font-black tracking-tight text-blue-600">ANVI</strong>
-        <div className="ml-10 hidden items-center gap-8 text-sm font-bold text-slate-500 md:flex">
-          {navItems.map((item) => (
+    <nav className="sticky top-0 z-50 w-full border-b border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.05)]">
+      <div className="flex w-full items-center justify-between px-6 py-4">
+        <div className="flex items-center gap-4">
+          <button type="button" onClick={onOpenDashboard} className="flex items-center gap-0">
+            <img src="/images/anvi_icon.png" alt="ANVI 아이콘" className="h-11 w-auto object-contain" />
+            <img src="/images/anvi_logo.png" alt="ANVI 로고" className="h-8 w-auto object-contain" />
+          </button>
+          <div className="ml-10 hidden items-center md:flex">
             <button
-              key={item}
               type="button"
-              onClick={() => handleItemClick(item)}
-              className={
-                item === activeItem
-                  ? 'rounded-xl bg-blue-600 px-4 py-3 text-white'
-                  : 'rounded-xl px-4 py-3 transition hover:bg-slate-50 hover:text-slate-700'
-              }
+              onClick={onOpenExamList}
+              className="rounded-xl bg-white px-4 py-3 text-sm font-bold text-blue-600 transition hover:bg-blue-600 hover:text-white"
             >
-              {item}
+              시험 목록
             </button>
-          ))}
+          </div>
         </div>
-      </div>
-      <div className="flex items-center gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-50 font-bold text-blue-600">{userName.slice(0, 1)}</div>
-        <div className="hidden sm:block">
-          <p className="text-sm font-extrabold">{userName}</p>
-          <p className="text-xs font-semibold text-slate-500">관리자</p>
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-50 font-bold text-blue-600">{userName.slice(0, 1)}</div>
+          <div className="hidden sm:block">
+            <p className="text-sm font-extrabold">{userName}</p>
+            <p className="text-xs font-semibold text-slate-500">관리자</p>
+          </div>
         </div>
       </div>
     </nav>

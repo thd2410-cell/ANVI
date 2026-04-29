@@ -39,8 +39,7 @@ type CandidateFinalReportPageProps = {
   report: CandidateFinalReport | null;
   onBackToHistory?: () => void;
   onOpenDashboard?: () => void;
-  onOpenMonitoring?: () => void;
-  onOpenHistory?: () => void;
+  onOpenExamList?: () => void;
   onDownloadPdf?: () => void;
 };
 
@@ -88,52 +87,40 @@ export function CandidateFinalReportPage({
   report,
   onBackToHistory,
   onOpenDashboard,
-  onOpenMonitoring,
-  onOpenHistory,
+  onOpenExamList,
   onDownloadPdf
 }: CandidateFinalReportPageProps) {
   if (!report) {
     return (
-      <main className="min-h-screen bg-[#f5f8ff] px-6 py-7 text-slate-950">
-        <AdminTopNav
-          userName="김감독"
-          activeItem="감지 이력"
-          onOpenDashboard={onOpenDashboard}
-          onOpenMonitoring={onOpenMonitoring}
-          onOpenHistory={onOpenHistory}
-        />
-        <div className="mx-auto mt-8 max-w-7xl rounded-[1.8rem] border border-slate-200 bg-white p-8 shadow-[0_16px_44px_rgba(15,23,42,0.05)]">
-          <button
-            type="button"
-            onClick={onBackToHistory}
-            className="text-sm font-semibold text-blue-600 transition hover:text-blue-500"
-          >
-            ← 시험 리포트로
-          </button>
-          <h1 className="mt-5 text-3xl font-black tracking-tight">개별 감독 리포트</h1>
-          <p className="mt-2 text-sm font-semibold text-slate-500">선택한 응시자의 종료 후 리포트를 아직 준비하지 못했습니다.</p>
+      <main className="min-h-screen bg-[#f5f8ff] text-slate-950">
+        <AdminTopNav onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} />
+        <div className="mx-auto mt-8 max-w-7xl px-6">
+          <div className="rounded-[1.8rem] border border-slate-200 bg-white p-8 shadow-[0_16px_44px_rgba(15,23,42,0.05)]">
+            <button
+              type="button"
+              onClick={onBackToHistory}
+              className="text-sm font-semibold text-blue-600 transition hover:text-blue-500"
+            >
+              종료 시험 리포트로
+            </button>
+            <h1 className="mt-5 text-3xl font-black tracking-tight">개별 감독 리포트</h1>
+            <p className="mt-2 text-sm font-semibold text-slate-500">선택한 응시자의 종료 후 리포트를 아직 준비하지 못했습니다.</p>
+          </div>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#f5f8ff] px-6 py-7 text-slate-950">
-      <AdminTopNav
-        userName="김감독"
-        activeItem="감지 이력"
-        onOpenDashboard={onOpenDashboard}
-        onOpenMonitoring={onOpenMonitoring}
-        onOpenHistory={onOpenHistory}
-      />
-
-      <div className="mx-auto mt-8 max-w-7xl">
+    <main className="min-h-screen bg-[#f5f8ff] text-slate-950">
+      <AdminTopNav onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} />
+      <div className="mx-auto mt-8 max-w-7xl px-6">
         <button
           type="button"
           onClick={onBackToHistory}
           className="text-sm font-semibold text-blue-600 transition hover:text-blue-500"
         >
-          ← 시험 리포트 &gt; {report.examLabel}
+          종료 시험 리포트 &gt; {report.examLabel}
         </button>
 
         <section className="mt-5 flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
