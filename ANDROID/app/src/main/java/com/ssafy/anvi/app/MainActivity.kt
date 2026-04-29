@@ -50,6 +50,7 @@ import com.ssafy.anvi.feature.identity.face.presentation.FaceVerificationRoute
 import com.ssafy.anvi.feature.identity.face.presentation.FaceVerificationSuccessScreen
 import com.ssafy.anvi.feature.identity.ocr.presentation.OcrResultRoute
 import com.ssafy.anvi.feature.identity.presentation.IdentityVerificationRoute
+import com.ssafy.anvi.feature.identity.model.IdentityTestMode
 import com.ssafy.anvi.feature.identity.vm.IdentityVerificationViewModel
 import com.ssafy.anvi.feature.monitoring.presentation.ExamEndScreen
 import com.ssafy.anvi.feature.monitoring.presentation.ExamMainScreen
@@ -106,8 +107,6 @@ private fun MainEntryPoint() {
     var isIdentityCheckCompleted by rememberSaveable { mutableStateOf(false) }
     var isEnvironmentCheckCompleted by rememberSaveable { mutableStateOf(false) }
     var isCameraSettingCompleted by rememberSaveable { mutableStateOf(false) }
-    var referenceFaceProfile by remember { mutableStateOf<List<Float>?>(null) }
-
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
         onResult = { hasRequestedStartupCameraPermission = true }
@@ -165,13 +164,21 @@ private fun MainEntryPoint() {
                 .padding(innerPadding),
         ) {
             when (destination) {
-                TestDestination.Launcher -> LauncherScreen(
-                    onHomeClick = { destination = TestDestination.Home },
-                    onPinInputClick = { destination = TestDestination.ExamPinInput },
-                    onDeviceCheckClick = { destination = TestDestination.DeviceCheck },
-                    onMonitoringClick = { destination = TestDestination.MonitoringGate },
-                    onVlmTestClick = { destination = TestDestination.VlmTest },
-                )
+                TestDestination.Launcher -> {
+                    val identityViewModel: IdentityVerificationViewModel = viewModel()
+                    LauncherScreen(
+                        onHomeClick = { destination = TestDestination.Home },
+                        onPinInputClick = { destination = TestDestination.ExamPinInput },
+                        onDeviceCheckClick = { destination = TestDestination.DeviceCheck },
+                        onMonitoringClick = { destination = TestDestination.MonitoringGate },
+                        onVlmTestClick = { destination = TestDestination.VlmTest },
+                        onIdentityTestClick = { mode ->
+                            identityViewModel.setTestMode(mode)
+                            resetIdentityFlow()
+                            destination = TestDestination.IdentityCapture
+                        }
+                    )
+                }
 
                 TestDestination.Home -> ScreenContainer(
                     title = "HomeScreen",
@@ -217,19 +224,11 @@ private fun MainEntryPoint() {
                             resetIdentityFlow()
                             destination = TestDestination.Home
                         },
-                        onCaptureDone = { 
-                            // 신분증에서 추출한 얼굴 프로필 저장 및 VLM 데이터 추출
-                            val profile = identityViewModel.captureIdCardProfile()
-                            if (profile != null) {
-                                referenceFaceProfile = profile
-                                val state = identityViewModel.uiState.value
-                                verifiedName = state.ocrName.takeIf { it.isNotBlank() } ?: "목업 데이터"
-                                verifiedBirthDate = state.ocrResidentIdMasked.takeIf { it.isNotBlank() } ?: "000000"
-                                destination = TestDestination.OcrResult
-                            } else {
-                                // 만약의 경우를 대비한 방어 로직
-                                identityResetSignal += 1
-                            }
+                        onCaptureDone = {
+                            val state = identityViewModel.uiState.value
+                            verifiedName = state.ocrName.takeIf { it.isNotBlank() } ?: "목업 데이터"
+                            verifiedBirthDate = state.ocrResidentIdMasked.takeIf { it.isNotBlank() } ?: "000000"
+                            destination = TestDestination.OcrResult
                         },
                         resetSignal = identityResetSignal,
                         viewModel = identityViewModel
@@ -237,16 +236,16 @@ private fun MainEntryPoint() {
                 }
 
                 TestDestination.OcrResult -> {
+                    val identityViewModel: IdentityVerificationViewModel = viewModel()
+                    val state = identityViewModel.uiState.value
                     OcrResultRoute(
-                        ocrName = verifiedName,
-                        ocrBirth = verifiedBirthDate,
+                        ocrName = state.ocrName.ifBlank { verifiedName },
+                        ocrBirth = state.ocrResidentIdMasked.ifBlank { verifiedBirthDate },
+                        latencyMs = state.latencyMs,
                         onBackClick = { destination = TestDestination.IdentityCapture },
-                        onHomeClick = {
-                            resetIdentityFlow()
-                            destination = TestDestination.Home
-                        },
+                        onHomeClick = { destination = TestDestination.Launcher },
                         onRetakeClick = {
-                            identityResetSignal += 1
+                            identityViewModel.resetOcr()
                             destination = TestDestination.IdentityCapture
                         },
                         onNextClick = { destination = TestDestination.FaceVerification },
@@ -261,11 +260,9 @@ private fun MainEntryPoint() {
                             destination = TestDestination.Home
                         },
                         onSuccess = { isMatched ->
-                            // IdentityCapture(OCR) 단계에서 전역으로 저장된 verifiedName, verifiedBirthDate를 사용합니다.
                             verifiedFaceMatched = isMatched
                             destination = TestDestination.FaceVerificationSuccess
                         },
-                        referenceProfile = referenceFaceProfile // 신분증 프로필 전달
                     )
                 }
 
@@ -444,6 +441,7 @@ private fun LauncherScreen(
     onDeviceCheckClick: () -> Unit,
     onMonitoringClick: () -> Unit,
     onVlmTestClick: () -> Unit,
+    onIdentityTestClick: (IdentityTestMode) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -498,6 +496,29 @@ private fun LauncherScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("VlmTestScreen")
+                }
+                Spacer(modifier = Modifier.height(AppSpacing.md))
+                
+                // --- 신분증 인식 테스트 모드 버튼들 ---
+                Button(
+                    onClick = { onIdentityTestClick(IdentityTestMode.OCR_ONLY) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("OCR Only 테스트 (Regex)")
+                }
+                Spacer(modifier = Modifier.height(AppSpacing.sm))
+                Button(
+                    onClick = { onIdentityTestClick(IdentityTestMode.VLM_ONLY) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("VLM Only 테스트 (Image Direct)")
+                }
+                Spacer(modifier = Modifier.height(AppSpacing.sm))
+                Button(
+                    onClick = { onIdentityTestClick(IdentityTestMode.OCR_VLM_MIX) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("OCR + VLM 테스트 (Mixed)")
                 }
             }
         }

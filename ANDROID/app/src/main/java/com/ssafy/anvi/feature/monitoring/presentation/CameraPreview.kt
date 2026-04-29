@@ -2,77 +2,85 @@ package com.ssafy.anvi.feature.monitoring.presentation
 
 import android.util.Log
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import java.util.concurrent.Executors
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.background
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.core.content.ContextCompat
-import androidx.camera.core.ImageAnalysis
-import androidx.compose.runtime.mutableStateOf
-import com.ssafy.anvi.feature.monitoring.data.ObjectDetector
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.ssafy.anvi.core.ai.FaceAnalysisEngine
+import com.ssafy.anvi.core.ai.GazeDetector
 import com.ssafy.anvi.feature.monitoring.data.DetectionResult
-import com.ssafy.anvi.core.ai.*
+import com.ssafy.anvi.feature.monitoring.data.ObjectDetector
+import java.util.concurrent.Executors
 
 private const val TAG = "CameraPreview"
 
 @Composable
 fun CameraPreview(
     modifier: Modifier = Modifier,
-    onCheatingDetected: ((DetectionResult, String) -> Boolean)? = null,
-    onIdentityMismatch: (() -> Unit)? = null
+    onCheatingDetected: ((DetectionResult, String) -> Boolean)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var detections by remember { mutableStateOf(emptyList<DetectionResult>()) }
     var currentGaze by remember { mutableStateOf("분석 중...") }
-    var isIdentityValid by remember { mutableStateOf(true) }
-    var isThreatActive by remember { mutableStateOf(false) }
     var threatStartTime by remember { mutableStateOf<Long?>(null) }
+    var isThreatActive by remember { mutableStateOf(false) }
     var triggeredThreats by remember { mutableStateOf(setOf<String>()) }
 
-    // 1. AI Engines Initializations
     val objectDetector = remember {
         ObjectDetector(context).apply {
             onDetections = { results ->
                 detections = results
-                val currentThreats = results.filter { it.className in listOf("cell phone", "book", "laptop") }
+
+                val currentThreats = results.filter {
+                    it.className == "cell phone" || it.className == "book" || it.className == "laptop"
+                }
+
                 if (currentThreats.isNotEmpty()) {
-                    if (threatStartTime == null) threatStartTime = System.currentTimeMillis()
-                    else if (System.currentTimeMillis() - threatStartTime!! >= 500L) {
+                    if (threatStartTime == null) {
+                        threatStartTime = System.currentTimeMillis()
+                    } else if (System.currentTimeMillis() - threatStartTime!! >= 500L) {
                         isThreatActive = true
-                        val newThreats = currentThreats.map { it.className }.toSet() - triggeredThreats
-                        if (newThreats.isNotEmpty()) {
-                            val target = currentThreats.first { it.className == newThreats.first() }
-                            if (onCheatingDetected?.invoke(target, currentGaze) == true) {
-                                triggeredThreats = triggeredThreats + target.className
+
+                        val currentThreatClasses = currentThreats.map { it.className }.toSet()
+                        val newThreatClasses = currentThreatClasses - triggeredThreats
+
+                        if (newThreatClasses.isNotEmpty()) {
+                            val targetClass = newThreatClasses.first()
+                            val targetResult = currentThreats.first { it.className == targetClass }
+                            val isAccepted = onCheatingDetected?.invoke(targetResult, currentGaze) ?: false
+                            if (isAccepted) {
+                                triggeredThreats = triggeredThreats + targetClass
                             }
                         }
                     }
@@ -85,19 +93,11 @@ fun CameraPreview(
         }
     }
 
-    // 2. 통합 안면 분석 모듈
-    val bitmapRef = remember { arrayOfNulls<android.graphics.Bitmap>(1) }
     val gazeDetector = remember { GazeDetector() }
-    val identityAnalyzer = remember { FaceIdentityAnalyzer(context) }
     val faceEngine = remember {
         FaceAnalysisEngine(context).apply {
             onResult = { result ->
                 currentGaze = gazeDetector.getGazeDirection(result)
-                bitmapRef[0]?.let { bitmap ->
-                    val isValid = identityAnalyzer.checkIdentity(bitmap, result)
-                    if (isIdentityValid && !isValid) onIdentityMismatch?.invoke()
-                    isIdentityValid = isValid
-                }
             }
         }
     }
@@ -111,14 +111,22 @@ fun CameraPreview(
         }
     }
 
-    val previewView = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
+    val previewView = remember {
+        PreviewView(context).apply {
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+    }
 
     DisposableEffect(lifecycleOwner, lensFacing) {
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
+
         cameraProviderFuture.addListener({
             try {
                 val cameraProvider = cameraProviderFuture.get()
-                val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                val preview = Preview.Builder().build().also {
+                    it.setSurfaceProvider(previewView.surfaceProvider)
+                }
+
                 val cameraExecutor = Executors.newSingleThreadExecutor()
                 val imageAnalysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -126,153 +134,177 @@ fun CameraPreview(
                     .also {
                         it.setAnalyzer(cameraExecutor) { imageProxy ->
                             val bitmap = imageProxy.toBitmap()
-                            bitmapRef[0] = bitmap
-                            objectDetector.detect(bitmap, imageProxy.imageInfo.rotationDegrees)
-                            faceEngine.analyze(bitmap, imageProxy.imageInfo.rotationDegrees, imageProxy.imageInfo.timestamp)
+                            val rotationDegrees = imageProxy.imageInfo.rotationDegrees
+                            val timestamp = imageProxy.imageInfo.timestamp
+
+                            objectDetector.detect(bitmap, rotationDegrees)
+                            faceEngine.analyze(bitmap, rotationDegrees, timestamp)
+
                             imageProxy.close()
                         }
                     }
+
+                val cameraSelector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
+
                 cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.Builder().requireLensFacing(lensFacing).build(), preview, imageAnalysis)
-            } catch (e: Exception) { Log.e(TAG, "Camera Binding Error", e) }
+                cameraProvider.bindToLifecycle(
+                    lifecycleOwner,
+                    cameraSelector,
+                    preview,
+                    imageAnalysis
+                )
+                Log.d(TAG, "카메라 바인딩 성공! 방향: $lensFacing")
+            } catch (e: Exception) {
+                Log.e(TAG, "카메라 바인딩 실패", e)
+            }
         }, ContextCompat.getMainExecutor(context))
-        onDispose { try { ProcessCameraProvider.getInstance(context).get().unbindAll() } catch (e: Exception) {} }
+
+        onDispose {
+            try {
+                ProcessCameraProvider.getInstance(context).get().unbindAll()
+                Log.d(TAG, "카메라 해제 완료")
+            } catch (e: Exception) {
+                Log.e(TAG, "카메라 정리 실패", e)
+            }
+        }
     }
 
     Box(modifier = modifier) {
-        // 카메라 프리뷰
-        AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+        AndroidView(
+            factory = { previewView },
+            modifier = Modifier.matchParentSize()
+        )
 
-        // 2. AI Drawing Layer (Canvas)
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = Modifier.matchParentSize()) {
             val w = size.width
             val h = size.height
-            val isAlert = isThreatActive || !isIdentityValid
 
-            // 화면 외곽 글로우 효과 (경고 시 빨간색)
-            if (isAlert) {
-                drawRect(
-                    color = Color.Red.copy(alpha = 0.2f),
-                    size = size
+            drawRect(
+                color = Color.Red,
+                style = Stroke(
+                    width = 15f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(40f, 20f), 0f)
                 )
-            }
+            )
 
             drawIntoCanvas { canvas ->
-                // 객체 감지 박스 (코너 포인트만 그려서 세련되게 표현)
+                val indicatorPaint = android.graphics.Paint().apply {
+                    color = android.graphics.Color.GREEN
+                    textSize = 60f
+                    isAntiAlias = true
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                }
+                val indicatorText = "AI 판독 중"
+                val textWidth = indicatorPaint.measureText(indicatorText)
+                val paddingTop = 120f
+                val paddingRt = 50f
+                val circleRadius = 20f
+
+                canvas.nativeCanvas.drawCircle(
+                    w - paddingRt - textWidth - circleRadius * 2 - 20f,
+                    paddingTop - 20f,
+                    circleRadius,
+                    android.graphics.Paint().apply { color = android.graphics.Color.GREEN }
+                )
+                canvas.nativeCanvas.drawText(
+                    indicatorText,
+                    w - paddingRt - textWidth,
+                    paddingTop,
+                    indicatorPaint
+                )
+
                 detections.forEach { d ->
-                    val (top, left, bottom, right) = listOf(d.ymin * h, d.xmin * w, d.ymax * h, d.xmax * w)
-                    val boxColor = if (d.className in listOf("cell phone", "book", "laptop")) Color.Red else Color.White.copy(0.6f)
-                    val cornerLen = 30f
-                    val strokeW = 6f
+                    val top = d.ymin * h
+                    val left = d.xmin * w
+                    val bottom = d.ymax * h
+                    val right = d.xmax * w
 
-                    // Corners only
-                    // Top-Left
-                    drawLine(boxColor, Offset(left, top), Offset(left + cornerLen, top), strokeW)
-                    drawLine(boxColor, Offset(left, top), Offset(left, top + cornerLen), strokeW)
-                    // Top-Right
-                    drawLine(boxColor, Offset(right, top), Offset(right - cornerLen, top), strokeW)
-                    drawLine(boxColor, Offset(right, top), Offset(right, top + cornerLen), strokeW)
-                    // Bottom-Left
-                    drawLine(boxColor, Offset(left, bottom), Offset(left + cornerLen, bottom), strokeW)
-                    drawLine(boxColor, Offset(left, bottom), Offset(left, bottom - cornerLen), strokeW)
-                    // Bottom-Right
-                    drawLine(boxColor, Offset(right, bottom), Offset(right - cornerLen, bottom), strokeW)
-                    drawLine(boxColor, Offset(right, bottom), Offset(right, bottom - cornerLen), strokeW)
+                    val boxColor = Color(0xFFFF1493)
 
-                    // Label (Minimalistic)
-                    val labelText = d.className.uppercase()
-                    val paint = android.graphics.Paint().apply {
-                        color = android.graphics.Color.WHITE
-                        textSize = 36f
+                    drawRect(
+                        color = boxColor,
+                        topLeft = Offset(left, top),
+                        size = Size(right - left, bottom - top),
+                        style = Stroke(width = 10f)
+                    )
+
+                    val textStr = "${d.className.replaceFirstChar { it.uppercase() }} ${(d.score * 100).toInt()} %"
+
+                    val textPaint = android.graphics.Paint().apply {
+                        color = android.graphics.Color.BLACK
+                        textSize = 60f
                         isAntiAlias = true
-                        typeface = android.graphics.Typeface.SANS_SERIF
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
                     }
-                    canvas.nativeCanvas.drawText(labelText, left + 10f, top - 15f, paint)
+                    val bgPaint = android.graphics.Paint().apply {
+                        color = android.graphics.Color.parseColor("#FF1493")
+                    }
+
+                    val boxTextWidth = textPaint.measureText(textStr)
+                    val textHeight = textPaint.descent() - textPaint.ascent()
+
+                    val textY = if (top - textHeight - 20f < 0f) top + textHeight + 20f else top - 10f
+                    val textX = left
+
+                    canvas.nativeCanvas.drawRect(
+                        textX,
+                        textY + textPaint.ascent() - 15f,
+                        textX + boxTextWidth + 30f,
+                        textY + textPaint.descent() + 15f,
+                        bgPaint
+                    )
+
+                    canvas.nativeCanvas.drawText(
+                        textStr,
+                        textX + 15f,
+                        textY,
+                        textPaint
+                    )
                 }
             }
         }
 
-        // 3. UI Overlay Components (Glassmorphism & Clean Layout)
-        
-        // 상단 시스템 상태 & 알림 영역
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp).align(Alignment.TopCenter)) {
-            // 경고 배너
-            val bannerText = when {
-                isThreatActive -> "⚠️ 금지 물품 감지됨"
-                !isIdentityValid -> "⚠️ 본인 확인 실패"
-                else -> null
-            }
-            
-            if (bannerText != null) {
-                Surface(
-                    color = Color.Red.copy(0.85f),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                ) {
-                    Text(
-                        text = bannerText,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        modifier = Modifier.padding(12.dp).align(Alignment.CenterHorizontally)
-                    )
+        Button(
+            onClick = {
+                lensFacing = if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
+                    CameraSelector.LENS_FACING_BACK
+                } else {
+                    CameraSelector.LENS_FACING_FRONT
                 }
-            }
-
-            // 실시간 상태 행 (시선, AI 활성화 표시 등)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // 시선 인디케이터 (Glass 스타일)
-                Surface(
-                    color = Color.Black.copy(alpha = 0.5f),
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.wrapContentSize()
-                ) {
-                    Text(
-                        text = "👀 $currentGaze",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-
-                // AI 가동 중 표시 (녹색 깜빡임 효과 등 가능)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.size(8.dp).background(Color.Green, RoundedCornerShape(4.dp)))
-                    Spacer(Modifier.width(6.dp))
-                    Text("AI MONITORING", color = Color.Green, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-
-        // 하단 컨트롤 영역
-        Row(
-            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(24.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
+            },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(24.dp)
         ) {
-            // 버튼들 스타일 개선
-            FilledTonalButton(
-                onClick = { identityAnalyzer.reset() },
-                colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color.White.copy(0.2f), contentColor = Color.White),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text("신원 초기화", fontSize = 12.sp)
-            }
+            Text("카메라 전환")
+        }
 
-            IconButton(
-                onClick = { lensFacing = if (lensFacing == CameraSelector.LENS_FACING_FRONT) CameraSelector.LENS_FACING_BACK else CameraSelector.LENS_FACING_FRONT },
-                modifier = Modifier.background(Color.White.copy(0.2f), RoundedCornerShape(24.dp))
+        if (isThreatActive) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xCCFF0000))
+                    .padding(vertical = 32.dp, horizontal = 16.dp)
+                    .align(Alignment.TopCenter),
+                contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = "카메라 전환",
-                    tint = Color.White
+                Text(
+                    text = "⚠️ 부정행위 금지 물품 감지됨 ⚠️",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp
                 )
             }
         }
+
+        Text(
+            text = "👀 $currentGaze",
+            color = Color.White,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(top = 40.dp, start = 16.dp),
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }

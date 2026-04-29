@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -13,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -103,6 +106,20 @@ fun OcrResultScreen(
                     cardHeightPx = coordinates.size.height.toFloat()
                 },
         )
+
+        // --- 소요 시간 표시 (카드 아래쪽에 90도 회전되어 표시) ---
+        if (uiState.latencyMs > 0) {
+            Text(
+                text = "판독 소요 시간: ${uiState.latencyMs}ms",
+                color = Color.White.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    // 카드의 오른쪽(회전 시 아래쪽)에 배치하기 위해 오프셋 조정
+                    .offset { IntOffset((cardCenterXPx + cardSpanXPx / 2f + 40.dp.toPx()).roundToInt(), cardCenterYPx.roundToInt()) }
+                    .graphicsLayer { rotationZ = 90f }
+            )
+        }
 
         RetakeButton(
             onClick = onRetakeClick,

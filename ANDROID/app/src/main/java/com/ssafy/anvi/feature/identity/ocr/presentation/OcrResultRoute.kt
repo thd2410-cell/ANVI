@@ -12,6 +12,7 @@ import com.ssafy.anvi.feature.identity.ocr.model.OcrResultUiState
 fun OcrResultRoute(
     ocrName: String,
     ocrBirth: String,
+    latencyMs: Long = 0,
     onBackClick: () -> Unit = {},
     onHomeClick: () -> Unit = {},
     onRetakeClick: () -> Unit = {},
@@ -22,7 +23,8 @@ fun OcrResultRoute(
         uiState = OcrResultUiState(
             name = ocrName,
             residentIdMasked = ocrBirth,
-            isCaptured = true
+            isCaptured = true,
+            latencyMs = latencyMs
         ),
         onBackClick = onBackClick,
         onHomeClick = onHomeClick,

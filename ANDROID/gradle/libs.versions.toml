@@ -9,8 +9,7 @@ activityCompose = "1.8.0"
 kotlin = "2.3.20"
 composeBom = "2026.02.01"
 camerax = "1.4.0"
-tflite = "2.16.1"
-tfliteSupport = "0.4.4"
+litert = "1.0.1"
 litertlm = "latest.release"
 coroutines = "1.7.3"
 googleServices = "4.4.1"
@@ -41,8 +40,9 @@ androidx-compose-material-icons-core = { group = "androidx.compose.material", na
 androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
 androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
 androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
-tensorflow-lite = { group = "org.tensorflow", name = "tensorflow-lite", version.ref = "tflite" }
-tensorflow-lite-support = { group = "org.tensorflow", name = "tensorflow-lite-support", version.ref = "tfliteSupport" }
+
+# LiteRT (TFLite). .aar/.so 로 번들되는 로컬 라이브러리. (litert-support 는 namespace 충돌로 미사용)
+litert = { group = "com.google.ai.edge.litert", name = "litert", version.ref = "litert" }
 
 # VLM (LiteRT-LM) 및 코루틴
 litertlm-android = { group = "com.google.ai.edge.litertlm", name = "litertlm-android", version.ref = "litertlm" }

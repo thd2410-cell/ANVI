@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -143,5 +144,46 @@ fun IdentityVerificationScreen(
                 .align(Alignment.BottomEnd)
                 .padding(end = AppSpacing.xxl, bottom = AppSpacing.section),
         )
+
+        // --- 테스트 정보 오버레이 (모드 및 소요 시간) ---
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(top = 100.dp, start = 20.dp)
+                .background(Color(0x99000000), RoundedCornerShape(8.dp))
+                .padding(8.dp)
+        ) {
+            Text(
+                text = "Mode: ${uiState.testMode.name}",
+                color = Color.Green,
+                style = MaterialTheme.typography.labelSmall
+            )
+            if (uiState.latencyMs > 0) {
+                Text(
+                    text = "Latency: ${uiState.latencyMs} ms",
+                    color = Color.Yellow,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        }
+
+        // 판독 중일 때의 추가 오버레이
+        if (uiState.isProcessing) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x44000000)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(color = Color.White)
+                    Text(
+                        text = "${uiState.testMode.name} 판독 중...",
+                        color = Color.White,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+            }
+        }
     }
 }
