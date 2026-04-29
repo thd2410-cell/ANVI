@@ -39,15 +39,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AuthenticationException.class)
     protected ResponseEntity<ApiResponse<Void>> handleAuthenticationException(AuthenticationException e) {
         return ResponseEntity
-                .status(ErrorCode.UNAUTHORIZED.getHttpStatus())
-                .body(ApiResponse.fail(ErrorCode.UNAUTHORIZED.getCode(), ErrorCode.UNAUTHORIZED.getMessage()));
+                .status(ErrorCode.AUTH_REQUIRED.getHttpStatus())
+                .body(ApiResponse.fail(ErrorCode.AUTH_REQUIRED.getCode(), ErrorCode.AUTH_REQUIRED.getMessage()));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     protected ResponseEntity<ApiResponse<Void>> handleAccessDeniedException(AccessDeniedException e) {
         return ResponseEntity
-                .status(ErrorCode.FORBIDDEN.getHttpStatus())
-                .body(ApiResponse.fail(ErrorCode.FORBIDDEN.getCode(), ErrorCode.FORBIDDEN.getMessage()));
+                .status(ErrorCode.AUTH_FORBIDDEN.getHttpStatus())
+                .body(ApiResponse.fail(ErrorCode.AUTH_FORBIDDEN.getCode(), ErrorCode.AUTH_FORBIDDEN.getMessage()));
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)

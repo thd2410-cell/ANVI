@@ -1,5 +1,7 @@
 package com.ssafy.anvi.app.global.config;
 
+import com.ssafy.anvi.app.global.security.jwt.JwtAuthenticationFilter;
+import com.ssafy.anvi.app.global.security.jwt.JwtProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -24,7 +26,7 @@ import java.util.List;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtProvider jwtProvider) throws Exception {
         return http
                 .cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)
@@ -37,10 +39,14 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**",
-                                "/error"
+                                "/error",
+                                "/api/v1/app/auth/*/login",
+                                "/api/v1/codes/**"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
+                // UsernamePasswordAuthenticationFilter 앞에 JWT filter 삽입
+                .addFilterBefore(new JwtAuthenticationFilter(jwtProvider), UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 
