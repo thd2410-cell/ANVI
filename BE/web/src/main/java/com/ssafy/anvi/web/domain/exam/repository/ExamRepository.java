@@ -39,7 +39,6 @@ public interface ExamRepository extends JpaRepository<Exam, Integer> {
 
     /**
      * 당일 시험 — 선택 날짜 범위 + offset paging.
-     * 정렬은 호출부의 {@link Pageable} 의 Sort 가 결정 (대시보드는 scheduledStart ASC).
      */
     @Query(value = """
             SELECT e FROM Exam e
@@ -64,9 +63,9 @@ public interface ExamRepository extends JpaRepository<Exam, Integer> {
      * 전체 무한 스크롤 — status 필터 + cursor 기반 페이징.
      *
      * 동작:
-     *   - {@code statusFilterEmpty=true} 면 status 조건 무시 (Hibernate 의 빈 IN-list 회피).
+     *   - statusFilterEmpty=true 면 status 조건 무시.
      *   - cursor 가 null 이면 첫 페이지.
-     *   - 정렬은 {@code directionAsc} 로 (scheduled_start, exam_id) 튜플 기준 ASC/DESC 한 번에 결정.
+     *   - 정렬은 directionAsc로 (scheduled_start, exam_id) 튜플 기준 ASC/DESC 한 번에 결정.
      *   - 호출부에서 limit+1 을 넘겨 hasNext 여부를 판정한다.
      *
      * 의존:

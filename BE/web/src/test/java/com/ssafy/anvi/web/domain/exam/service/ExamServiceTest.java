@@ -7,6 +7,10 @@ import com.ssafy.anvi.web.domain.exam.entity.ExamStatus;
 import com.ssafy.anvi.web.domain.exam.type.ExamStatusCode;
 import com.ssafy.anvi.web.domain.exam.repository.ExamRepository;
 import com.ssafy.anvi.web.domain.exam.repository.ExamStatusRepository;
+import com.ssafy.anvi.web.domain.examinee.entity.Examinee;
+import com.ssafy.anvi.web.domain.examinee.repository.ExamineeRepository;
+import com.ssafy.anvi.web.domain.examinee.service.ExamineeBulkResult;
+import com.ssafy.anvi.web.domain.examinee.service.ExamineeService;
 import com.ssafy.anvi.web.domain.proctor.entity.Proctor;
 import com.ssafy.anvi.web.domain.proctor.repository.ProctorRepository;
 import com.ssafy.anvi.web.global.exception.BusinessException;
@@ -36,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -46,6 +51,8 @@ class ExamServiceTest {
     @Mock private ExamRepository examRepository;
     @Mock private ExamStatusRepository examStatusRepository;
     @Mock private ProctorRepository proctorRepository;
+    @Mock private ExamineeRepository examineeRepository;
+    @Mock private ExamineeService examineeService;
 
     @InjectMocks
     private ExamService examService;
@@ -58,6 +65,9 @@ class ExamServiceTest {
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(examService, "baseUrl", BASE_URL);
+        // self-proxy 를 자기 자신으로 주입 — 단위 테스트에선 트랜잭션 propagation 자체가 검증 대상이 아니라
+        // self.createExamCore(...) 호출이 실제 메서드 실행으로 위임되면 충분.
+        ReflectionTestUtils.setField(examService, "self", examService);
     }
 
     // ============================================================ createExam
@@ -121,6 +131,111 @@ class ExamServiceTest {
                 .extracting("errorCode").isEqualTo(ErrorCode.EXAM_INVALID_SCHEDULE);
     }
 
+    @Test
+    @DisplayName("Composite: bulkRegister 의 successes / failures 가 응답에 그대로 매핑된다.")
+    void createExam_WithExaminees_MapsBulkResultIntoResponse() {
+        // Given
+        Proctor proctor = proctorWithId(PROCTOR_ID);
+        given(proctorRepository.findByIdAndDeletedFalse(PROCTOR_ID)).willReturn(Optional.of(proctor));
+        Exam saved = examWithId(EXAM_ID, proctor);
+        given(examRepository.save(any(Exam.class))).willReturn(saved);
+
+        // ExamineeService.bulkRegister 가 1명 성공 + 1명 실패를 반환한다고 mock
+        Examinee e1 = mock(Examinee.class);
+        given(e1.getId()).willReturn(101);
+        given(e1.getName()).willReturn("김철수");
+        given(e1.getPinCode()).willReturn("111111");
+        given(e1.getCreatedAt()).willReturn(LocalDateTime.of(2026, 4, 24, 10, 0));
+
+        ExamineeBulkResult bulk = ExamineeBulkResult.builder()
+                .addSuccess(e1)
+                .addFailure(ExamineeBulkResult.FailureItem.of(
+                        1, "이몽룡", "lee@s.com", ErrorCode.EXAMINEE_DUPLICATE_EMAIL))
+                .build();
+        given(examineeService.bulkRegister(eq(saved), any())).willReturn(bulk);
+
+        ExamRequestDto.Create request = createRequest("중간고사",
+                LocalDateTime.of(2026, 5, 1, 9, 0), LocalDateTime.of(2026, 5, 1, 11, 0));
+        ReflectionTestUtils.setField(request, "examinees", List.of(
+                mock(com.ssafy.anvi.web.domain.examinee.dto.ExamineeRequestDto.Register.class),
+                mock(com.ssafy.anvi.web.domain.examinee.dto.ExamineeRequestDto.Register.class)
+        ));
+
+        // When
+        ExamResponseDto.Created result = examService.createExam(PROCTOR_ID, request);
+
+        // Then — 시험은 commit, 성공/실패 양쪽 응답에 모두 포함
+        assertThat(result.getExamId()).isEqualTo(EXAM_ID);
+        assertThat(result.getExaminees()).hasSize(1);
+        assertThat(result.getExaminees().get(0).getExamineeId()).isEqualTo(101);
+        assertThat(result.getExaminees().get(0).getPinCode()).isEqualTo("111111");
+        assertThat(result.getExamineeFailures()).hasSize(1);
+        assertThat(result.getExamineeFailures().get(0).getIndex()).isEqualTo(1);
+        assertThat(result.getExamineeFailures().get(0).getErrorCode()).isEqualTo("EXAMINEE-006");
+        verify(examineeService, times(1)).bulkRegister(eq(saved), any());
+    }
+
+    @Test
+    @DisplayName("Composite: examinees 가 null 이면 bulkRegister 가 호출되어 empty 결과 반환 → 응답 examinees / failures 둘 다 null.")
+    void createExam_NoExaminees_BackwardCompat() {
+        // Given
+        Proctor proctor = proctorWithId(PROCTOR_ID);
+        given(proctorRepository.findByIdAndDeletedFalse(PROCTOR_ID)).willReturn(Optional.of(proctor));
+        Exam saved = examWithId(EXAM_ID, proctor);
+        given(examRepository.save(any(Exam.class))).willReturn(saved);
+        given(examineeService.bulkRegister(eq(saved), any())).willReturn(ExamineeBulkResult.empty());
+
+        ExamRequestDto.Create request = createRequest("중간고사",
+                LocalDateTime.of(2026, 5, 1, 9, 0), LocalDateTime.of(2026, 5, 1, 11, 0));
+
+        // When
+        ExamResponseDto.Created result = examService.createExam(PROCTOR_ID, request);
+
+        // Then — 빈 결과 → 응답 두 필드 모두 null
+        assertThat(result.getExaminees()).isNull();
+        assertThat(result.getExamineeFailures()).isNull();
+        verify(examineeService, times(1)).bulkRegister(eq(saved), any());
+    }
+
+    @Test
+    @DisplayName("Composite: 모든 응시자가 실패해도 시험은 commit 된다 (partial-success 정책).")
+    void createExam_AllExamineesFail_ExamStillCommitted() {
+        // Given
+        Proctor proctor = proctorWithId(PROCTOR_ID);
+        given(proctorRepository.findByIdAndDeletedFalse(PROCTOR_ID)).willReturn(Optional.of(proctor));
+        Exam saved = examWithId(EXAM_ID, proctor);
+        given(examRepository.save(any(Exam.class))).willReturn(saved);
+
+        // 2명 모두 실패 (정원 초과 같은 케이스 — 응시자 수가 maxExaminees 보다 많아 첫 번째부터 실패)
+        ExamineeBulkResult allFail = ExamineeBulkResult.builder()
+                .addFailure(ExamineeBulkResult.FailureItem.of(
+                        0, "김", "kim@s.com", ErrorCode.EXAMINEE_EXAM_FULL))
+                .addFailure(ExamineeBulkResult.FailureItem.of(
+                        1, "이", "lee@s.com", ErrorCode.EXAMINEE_EXAM_FULL))
+                .build();
+        given(examineeService.bulkRegister(eq(saved), any())).willReturn(allFail);
+
+        ExamRequestDto.Create request = createRequest("중간고사",
+                LocalDateTime.of(2026, 5, 1, 9, 0), LocalDateTime.of(2026, 5, 1, 11, 0));
+        ReflectionTestUtils.setField(request, "examinees", List.of(
+                mock(com.ssafy.anvi.web.domain.examinee.dto.ExamineeRequestDto.Register.class),
+                mock(com.ssafy.anvi.web.domain.examinee.dto.ExamineeRequestDto.Register.class)
+        ));
+
+        // When
+        ExamResponseDto.Created result = examService.createExam(PROCTOR_ID, request);
+
+        // Then — 시험은 살아있고, 응시자는 0명 + 실패 정보 2건
+        assertThat(result.getExamId()).isEqualTo(EXAM_ID);
+        assertThat(result.getExaminees()).isNull();
+        assertThat(result.getExamineeFailures()).hasSize(2);
+        assertThat(result.getExamineeFailures()).allSatisfy(f ->
+                assertThat(f.getErrorCode()).isEqualTo("EXAMINEE-003"));
+        // 시험 INSERT 와 초기 상태 INSERT 는 발생함
+        verify(examRepository, times(1)).save(any(Exam.class));
+        verify(examStatusRepository, times(1)).save(any(ExamStatus.class));
+    }
+
     // ============================================================ updateExam
     @Test
     @DisplayName("SCHEDULED 상태 시험 수정 시 null이 아닌 필드만 반영된다.")
@@ -157,16 +272,16 @@ class ExamServiceTest {
     }
 
     @Test
-    @DisplayName("다른 감독관의 시험을 수정하려 하면 EXAM_ACCESS_DENIED 예외가 발생한다.")
-    void updateExam_OtherProctorOwns_ThrowsEXAM_ACCESS_DENIED() {
+    @DisplayName("다른 감독관의 시험을 수정하려 하면 EXAM_NOT_FOUND 예외 (존재 여부 비공개 정책).")
+    void updateExam_OtherProctorOwns_ThrowsEXAM_NOT_FOUND() {
         // Given
         Exam exam = examWithId(EXAM_ID, proctorWithId(OTHER_PROCTOR_ID));
         given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
 
-        // When & Then
+        // When & Then — resource ID enumeration 방지: 타 감독관 시험도 NOT_FOUND 로 통일
         assertThatThrownBy(() -> examService.updateExam(PROCTOR_ID, EXAM_ID, updateRequest("x", null, null)))
                 .isInstanceOf(BusinessException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.EXAM_ACCESS_DENIED);
+                .extracting("errorCode").isEqualTo(ErrorCode.EXAM_NOT_FOUND);
     }
 
     // ============================================================ deleteExam
@@ -322,7 +437,7 @@ class ExamServiceTest {
 
     // ============================================================ listByDate
     @Test
-    @DisplayName("당일 시험 조회 시 페이지 결과에 currentStatus 가 매핑되어 반환된다.")
+    @DisplayName("당일 시험 조회 시 페이지 결과에 currentStatus 와 ExamineeRepository 의 카운트가 매핑된다.")
     void listByDate_ReturnsPageWithStatusValues() {
         // Given
         Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
@@ -331,6 +446,7 @@ class ExamServiceTest {
                 .willReturn(page);
         given(examStatusRepository.findLatestByExamIds(List.of(EXAM_ID)))
                 .willReturn(List.<Object[]>of(new Object[]{EXAM_ID, ExamStatusCode.SCHEDULED.dbCode(), null}));
+        given(examineeRepository.countByExamIdAndDeletedFalse(EXAM_ID)).willReturn(3L);
 
         // When
         ExamResponseDto.ExamList result = examService.listByDate(PROCTOR_ID, LocalDate.of(2026, 5, 1), 0, 1);
@@ -340,7 +456,7 @@ class ExamServiceTest {
         assertThat(result.getExams()).singleElement()
                 .satisfies(info -> {
                     assertThat(info.getCurrentStatus()).isEqualTo("SCHEDULED");
-                    assertThat(info.getExamineeCount()).isZero();
+                    assertThat(info.getExamineeCount()).isEqualTo(3);
                 });
     }
 

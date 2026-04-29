@@ -273,15 +273,16 @@ class ExamControllerTest {
     }
 
     @Test
-    @DisplayName("다른 감독관의 시험 조회 시 403 EXAM-002 를 반환한다.")
-    void detail_OtherProctor_ReturnsEXAM_002() throws Exception {
+    @DisplayName("다른 감독관의 시험 조회 시 404 EXAM-001 을 반환한다 (존재 여부 비공개 정책).")
+    void detail_OtherProctor_ReturnsEXAM_001() throws Exception {
+        // resource ID enumeration 방지: 타 감독관 시험도 NOT_FOUND 로 통일
         when(examService.getExamDetail(PROCTOR_ID, 10))
-                .thenThrow(new BusinessException(ErrorCode.EXAM_ACCESS_DENIED));
+                .thenThrow(new BusinessException(ErrorCode.EXAM_NOT_FOUND));
 
         mockMvc.perform(get("/api/v1/web/exam/10"))
-                .andExpect(status().isForbidden())
+                .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.code").value("EXAM-002"));
+                .andExpect(jsonPath("$.code").value("EXAM-001"));
     }
 
     // ============================================================ PATCH /exam/{id} (3.4)

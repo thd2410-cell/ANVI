@@ -620,12 +620,14 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 | Object | 기기 정보 | **device** |  | examinee\_device 기준 |
 | String | (device) 모델 | **deviceModel** | Galaxy S24 |  |
 | String | (device) OS | **osVersion** | Android 14 |  |
+| String | (device) ANVI 앱 버전 | **appVersion** | 1.2.3 |  |
 | String | (device) AI 자원 | **aiDelegate** | NPU | NPU/GPU/CPU |
 | String | (device) 마지막 하트비트 | **lastHeartbeat** | 2026-04-20T10:30:00Z |  |
 | Object | 사전 점검 | **precheck** |  | precheck\_result 기준 |
 | Boolean | (precheck) 본인확인 | **identityVerified** | true |  |
 | Boolean | (precheck) 환경 촬영 | **environmentVerified** | true |  |
 | Boolean | (precheck) 카메라 위치 | **cameraPositionVerified** | true |  |
+| Boolean | (precheck) 배터리 최적화 해제 | **batteryOptimizationOff** | true |  |
 
 ## **4.6 응시자 삭제**
 

@@ -202,6 +202,7 @@ public class Exam extends BaseEntity {               // 공통 베이스 엔티�
 | **Enum 매핑** | `@Enumerated(EnumType.STRING)` (제한적 사용) | 상태값은 코드 테이블 참조 (후술) |
 | **공통 필드** | `BaseEntity` 상속 (소프트 삭제 포함) | `extends BaseEntity` |
 | **`@Builder` 위치** | 클래스 레벨이 아닌 **생성자**에 부착 | `@Builder public Exam(...) { }` |
+| **`columnDefinition` 동반 어노테이션** | `CHAR(N)`/`TEXT`/`JSONB` 등 비-기본 타입 지정 시 `@JdbcTypeCode` 짝으로 부착 (§3.5) | `@Column(columnDefinition = "CHAR(6)") @JdbcTypeCode(Types.CHAR)` |
 
 ### 3.3 `BaseEntity` (소프트 삭제 포함)
 
@@ -274,6 +275,38 @@ public class ExamStatus {
     private LocalDateTime changedAt;
 }
 ```
+
+### 3.5 `columnDefinition` + `@JdbcTypeCode` 동반 규칙
+
+`CHAR(N)` 처럼 **`length` 만으로 표현되지 않는 고정 길이/특수 SQL 타입**은 `@Column(columnDefinition = "...")` 로 정의합니다.
+이때 **반드시 `@JdbcTypeCode(java.sql.Types.XXX)` 을 함께 부착**해야 합니다.
+
+```java
+import org.hibernate.annotations.JdbcTypeCode;
+import java.sql.Types;
+
+@Column(name = "pin_code", nullable = false, columnDefinition = "CHAR(6)")
+@JdbcTypeCode(Types.CHAR)               // ✅ JDBC 가 CHAR 로 바인딩하도록 명시
+private String pinCode;
+
+@Column(nullable = false, columnDefinition = "CHAR(7)")
+@JdbcTypeCode(Types.CHAR)
+private String code;                     // ExamineeStatus.code
+```
+
+> [!IMPORTANT]
+> `@JdbcTypeCode` 누락 시 Hibernate 는 String 을 기본 `VARCHAR` 로 바인딩합니다.
+> 로컬(`ddl-auto=create`/`update`) 에서는 동작하지만, **운영(`ddl-auto=validate`) 에서는 실제 컬럼 타입(CHAR)과 메타데이터(VARCHAR) 불일치로 부팅이 실패**합니다.
+> 즉 어노테이션 누락은 “로컬 그린 / 운영 빨강” 형태로 늦게 드러나므로 작성 시점에 짝으로 부착하는 것을 규칙으로 강제합니다.
+
+| 컬럼 타입 | 권장 정의 | 예시 |
+|---|---|---|
+| `VARCHAR(N)` | `@Column(length = N)` (기본 매핑) — `@JdbcTypeCode` 불필요 | `@Column(length = 30) String email;` |
+| `CHAR(N)` | `columnDefinition = "CHAR(N)"` + `@JdbcTypeCode(Types.CHAR)` | `pin_code CHAR(6)`, bcrypt `password CHAR(60)` |
+| `TEXT` (장문) | `columnDefinition = "TEXT"` + `@JdbcTypeCode(SqlTypes.LONGVARCHAR)` | `description TEXT` |
+| `JSONB` (PostgreSQL) | `columnDefinition = "JSONB"` + `@JdbcTypeCode(SqlTypes.JSON)` | `device_info JSONB` |
+
+> 적용 대상 예: `Proctor.password (CHAR(60))`, `Proctor.phone (CHAR(11))`, `Examinee.pinCode (CHAR(6))`, `ExamStatus.code / ExamineeStatus.code (CHAR(7))`, `Exam.description (TEXT)`.
 
 ---
 
@@ -396,6 +429,78 @@ public class ExamService {
 | **반환값** | Entity가 아닌 **ResponseDto의 내부 클래스** 반환 |
 | **DTO 변환** | ResponseDto의 `from()` 정적 팩토리 메서드 사용 |
 | **로깅** | `@Slf4j` + `log.info()` / `log.error()` |
+| **Javadoc** | 공개 메서드 + helper 모두 §5.1 형식 준수 |
+| **helper 구획** | 공개 메서드와 private helper 사이에 `// =====...===== helpers` 구분선 (§5.1) |
+
+### 5.1 메서드 Javadoc 형식
+
+서비스 메서드는 다음 두 형식 중 하나를 사용합니다 — 본문 코드를 읽기 전에 “무슨 일이 일어나는지” 한눈에 파악되도록 강제합니다.
+
+**형식**:
+```
+/**
+ * <명사구 요약>.                              ← 1줄 요약. 마침표로 끝냄.
+ * <동작·검증·예외에 대한 1~3 문장 설명>.       ← 부연. "~한다 / ~를 던진다" 어조.
+ */
+```
+
+**공개 메서드 예시** (ExamService / ExamineeService):
+
+```java
+/**
+ * 시험 생성.
+ * access URL(UUID) 생성 후 시험을 저장하고, 초기 상태(EXM_SCH) 이력을 함께 기록한다.
+ */
+@Transactional
+public ExamResponseDto.Created createExam(...) { ... }
+
+/**
+ * 응시자 등록.
+ * 시험 소유권 + 등록 가능 상태 + 정원을 검증한 뒤 6자리 PIN 을 생성하고,
+ * 응시자와 초기 상태(TKR_REG) 이력을 함께 저장한다. PIN 안내 메일은 트랜잭션 커밋 후 발송된다.
+ */
+@Transactional
+public ExamineeResponseDto.Created register(...) { ... }
+```
+
+**Helper 메서드 예시**:
+
+```java
+/**
+ * 시험 조회 + 소유권 검증.
+ * 시험이 없으면 EXAM_NOT_FOUND, 타 감독관 소유면 EXAM_ACCESS_DENIED 를 던진다.
+ */
+private Exam loadExamOwned(...) { ... }
+
+/**
+ * 정원 초과 검증.
+ * 현재 등록자 수가 maxExaminees 이상이면 EXAMINEE_EXAM_FULL 을 던진다.
+ */
+private void ensureCapacity(...) { ... }
+```
+
+**섹션 구분선** — 공개 메서드 영역과 private helper 영역을 한눈에 분리합니다:
+
+```java
+public ExamineeResponseDto.StatusHistory statusHistory(...) { ... }
+
+// ==================================================================== helpers
+
+private Exam loadExamOwned(...) { ... }
+```
+
+helper 가 많을 때는 sub-section 으로 한 번 더 묶을 수 있습니다 (예: `// ============================================================ mail (afterCommit)`).
+
+| 규칙 | 설명 |
+|---|---|
+| **공개 메서드 Javadoc** | 1줄 요약(명사구 + 마침표) + 부연 1~3문장. 검증·예외·트랜잭션 경계 설명 포함 |
+| **helper Javadoc** | 동일 형식. throw 하는 ErrorCode 를 명시 |
+| **금지 형식** | endpoint 번호로 구분하는 `// ============================================================ 4.1 등록` 같은 마커. 대신 Javadoc 으로 정보 표현 |
+| **helpers 구분선** | `// ==================================================================== helpers` (등호 68자, 공개 메서드 ↔ private helper 경계) |
+| **sub-section 구분선** | `// ============================================================ 주제명` (등호 60자) |
+
+> [!TIP]
+> 어조는 “~한다 / ~를 던진다 / ~이다” 로 통일합니다. “~합니다” 존댓말은 사용하지 않습니다 (코드 주석은 짧고 명확하게).
 
 ---
 

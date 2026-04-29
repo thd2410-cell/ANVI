@@ -1,6 +1,8 @@
 package com.ssafy.anvi.web.domain.exam.dto;
 
+import com.ssafy.anvi.web.domain.examinee.dto.ExamineeRequestDto;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -10,6 +12,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class ExamRequestDto {
 
@@ -45,6 +48,11 @@ public class ExamRequestDto {
         @NotNull(message = "최대 응시자 수는 필수입니다.")
         @Min(value = 1, message = "최대 응시자 수는 1명 이상이어야 합니다.")
         private Short maxExaminees;
+
+        @Schema(description = "동시 등록할 응시자 목록 (Optional). 한 명이라도 실패하면 시험 생성도 롤백.",
+                nullable = true)
+        @Valid
+        private List<ExamineeRequestDto.Register> examinees;
     }
 
     @Schema(name = "ExamUpdateRequest")
