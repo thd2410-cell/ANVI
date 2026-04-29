@@ -12,6 +12,8 @@ import { LoginPage } from '@/pages/login/LoginPage';
 import { ManagedExamsPage } from '@/pages/managed-exams/ManagedExamsPage';
 import { MonitoringPage } from '@/pages/monitoring/MonitoringPage';
 import { ReportPage } from '@/pages/report/ReportPage';
+import { SignUpPage } from '@/pages/signup/SignUpPage';
+import { login, signUp } from '@shared/api';
 import { initialExams, initialReports } from '@shared/mocks/adminFlow';
 import type { AppExam, ExamReport } from '@shared/types/admin-mock';
 
@@ -60,6 +62,7 @@ export function App() {
     <Routes>
       <Route path="/" element={<LandingRoute />} />
       <Route path="/login" element={<LoginRoute />} />
+      <Route path="/signup" element={<SignUpRoute />} />
       <Route path="/dashboard" element={<DashboardRoute exams={exams} />} />
       <Route path="/history" element={<DetectionHistoryRoute />} />
       <Route path="/exams/new" element={<CreateExamRoute onCreateExam={handleCreateExam} />} />
@@ -126,7 +129,33 @@ function LandingRoute() {
 function LoginRoute() {
   const navigate = useNavigate();
 
-  return <LoginPage onBackToLanding={() => navigate('/')} onLoginSuccess={() => navigate('/dashboard')} />;
+  return (
+    <LoginPage
+      onBackToLanding={() => navigate('/')}
+      onLogin={async (payload) => {
+        const result = await login(payload);
+        localStorage.setItem('accessToken', result.accessToken);
+        localStorage.setItem('proctorId', String(result.proctorId));
+        localStorage.setItem('proctorName', result.name);
+        navigate('/dashboard');
+      }}
+      onSignUp={() => navigate('/signup')}
+    />
+  );
+}
+
+function SignUpRoute() {
+  const navigate = useNavigate();
+
+  return (
+    <SignUpPage
+      onBack={() => navigate('/login')}
+      onSubmit={async (payload) => {
+        await signUp(payload);
+        navigate('/login');
+      }}
+    />
+  );
 }
 
 function DashboardRoute({ exams }: { exams: AppExam[] }) {
