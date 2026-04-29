@@ -37,5 +37,5 @@ public class Exam extends BaseEntity {
     private LocalDateTime scheduledEnd;
 
     @Column(name = "max_examinees", nullable = false)
-    private Integer maxExaminees;
+    private Short maxExaminees;
 }
