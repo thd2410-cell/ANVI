@@ -39,7 +39,7 @@ export function ActiveExamManagementPage({
         <p className="text-sm font-semibold text-slate-900">진행중 시험 없음</p>
         <p className="mt-2 text-2xl font-semibold text-slate-900">현재 진행중인 시험이 없습니다.</p>
         <p className="mt-4 text-sm leading-7 text-slate-600">
-          mock 단계에서는 `status`가 `진행중`인 시험을 첫 번째 진입 대상으로 사용합니다. 진행중 시험이 생기면 이 화면에서 해당 시험 관리 페이지로 연결됩니다.
+          mock 단계에서는 `status`가 `in-progress`인 시험을 우선 진입 대상으로 사용합니다. 진행중 시험이 생기면 이 화면에서 해당 시험 관리 페이지로 연결됩니다.
         </p>
       </section>
     );
@@ -152,7 +152,7 @@ export function ActiveExamManagementPage({
         <article className="rounded-[2rem] border border-slate-200 bg-white p-6">
           <div>
             <h3 className="text-xl font-semibold text-slate-900">실시간 알림</h3>
-            <p className="mt-1 text-sm text-slate-500">감지 이벤트와 연결 상태 변화를 시간순으로 정리합니다.</p>
+            <p className="mt-1 text-sm text-slate-500">감지 이벤트와 연결 상태 변화를 실시간으로 정리합니다.</p>
           </div>
           <div className="mt-5 space-y-3">
             {data.alerts.map((alert) => (

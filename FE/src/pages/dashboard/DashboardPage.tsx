@@ -13,7 +13,6 @@ const examListFilters: Array<{ label: string; value: ExamListFilter }> = [
 ];
 
 const userName = '김감독';
-
 const weekdayLabels = ['일', '월', '화', '수', '목', '금', '토'];
 
 function toDateKey(date: Date) {
@@ -64,7 +63,7 @@ function getStatusDotClass(status: AppExam['status']) {
 
 function getActionLabel(status: AppExam['status']) {
   if (status === 'in-progress') {
-    return '모니터링';
+    return '관리';
   }
 
   if (status === 'finished') {
@@ -80,7 +79,9 @@ export function DashboardPage({
   onSelectDate,
   onOpenExam,
   onOpenHistoryReport,
-  onGoToCreateExam
+  onGoToCreateExam,
+  onOpenDashboard,
+  onOpenExamList
 }: {
   exams: AppExam[];
   selectedDate?: string;
@@ -88,6 +89,8 @@ export function DashboardPage({
   onOpenExam: (examId: string) => void;
   onOpenHistoryReport: (examId: string) => void;
   onGoToCreateExam: () => void;
+  onOpenDashboard: () => void;
+  onOpenExamList: () => void;
   onOpenManagedExams: () => void;
   onOpenActiveExamManagement: () => void;
 }) {
@@ -158,34 +161,98 @@ export function DashboardPage({
   };
 
   return (
-    <main className="min-h-screen overflow-y-auto bg-[#f5f8ff] px-6 py-7 text-slate-950">
-      <AdminTopNav userName={userName} />
+    <main className="min-h-screen bg-[#f5f8ff] pb-5 text-slate-950">
+      <AdminTopNav userName={userName} onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} />
 
-      <div className="mx-auto mt-11 grid max-w-7xl gap-8 lg:grid-cols-[1.08fr_0.8fr]">
+      <div className="mx-auto mt-6 grid max-w-7xl gap-6 px-6 lg:grid-cols-[1.08fr_0.8fr]">
         <section>
-          <div>
-            <h1 className="text-3xl font-black tracking-tight">안녕하세요, {userName}님!</h1>
-            <p className="mt-3 text-lg font-bold text-slate-500">{formatKoreanDate(today)}</p>
-          </div>
+          <section>
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-xl font-black">{selectedDateLabel} 시험</h2>
+              {selectedExams.length > 1 ? (
+                <div className="flex items-center gap-3">
+                  <span className="text-sm font-bold text-slate-500">
+                    {activeSelectedExamIndex + 1} / {selectedExams.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => moveSelectedExam(-1)}
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-lg font-black text-slate-700 shadow-sm transition hover:bg-blue-50"
+                    aria-label="이전 시험"
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveSelectedExam(1)}
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-lg font-black text-slate-700 shadow-sm transition hover:bg-blue-50"
+                    aria-label="다음 시험"
+                  >
+                    ›
+                  </button>
+                </div>
+              ) : null}
+            </div>
 
-          <article className="mt-9 rounded-[1.6rem] bg-white p-7 shadow-[0_20px_60px_rgba(37,99,235,0.08)]">
-            <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-black">
-                {year}년 {month + 1}월
-              </h2>
-              <div className="flex gap-2">
+            <div className="mt-4 h-[11.5rem]">
+              {selectedExam ? (
+                <button
+                  key={selectedExam.id}
+                  type="button"
+                  onClick={() => handleOpenExam(selectedExam)}
+                  className={`flex h-full w-full items-center gap-5 rounded-2xl border border-slate-100 bg-white px-5 py-4 text-left shadow-[0_16px_44px_rgba(15,23,42,0.06)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_50px_rgba(37,99,235,0.12)] ${
+                    selectedExam.status === 'in-progress' ? 'border-l-4 border-l-teal-500' : ''
+                  }`}
+                >
+                  <div className="min-w-16 text-base font-black">
+                    <p>{selectedExam.time}</p>
+                    <p className="mt-1 text-xs font-bold text-slate-500">~ 진행</p>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <StatusBadge status={selectedExam.status} />
+                    <p className="mt-2 text-base font-black">{selectedExam.title}</p>
+                    <p className="mt-1 text-sm font-semibold text-slate-500">응시자 {selectedExam.applicants}명</p>
+                  </div>
+                  <div className="text-xs font-black text-rose-500">감지 {selectedExam.alerts}건</div>
+                  <span className="rounded-xl bg-blue-50 px-4 py-2 text-sm font-black text-blue-600">{getActionLabel(selectedExam.status)}</span>
+                </button>
+              ) : (
+                <div className="h-full rounded-2xl border border-slate-100 bg-white px-5 py-4 text-left shadow-[0_16px_44px_rgba(15,23,42,0.06)]">
+                  <div className="flex h-full items-center gap-5">
+                    <div className="min-w-16 text-base font-black text-slate-300">
+                      <p>--:--</p>
+                      <p className="mt-1 text-xs font-bold text-slate-300">~ 일정 없음</p>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">일정 없음</span>
+                      <p className="mt-2 text-base font-black text-slate-500">선택한 날짜에 예정된 시험이 없습니다.</p>
+                      <p className="mt-1 text-sm font-semibold text-slate-400">시험이 있는 날짜를 선택하면 상세 정보를 확인할 수 있습니다.</p>
+                    </div>
+                    <span className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-black text-slate-400">일정 없음</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+
+          <article className="mt-6 rounded-[1.6rem] bg-white p-5 shadow-[0_20px_60px_rgba(37,99,235,0.08)]">
+            <div className="flex justify-center">
+              <div className="inline-flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => moveMonth(-1)}
-                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 text-xl font-black text-slate-700"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-lg font-black text-slate-700 transition hover:bg-blue-50"
                   aria-label="이전 달"
                 >
                   ‹
                 </button>
+                <h2 className="text-center text-lg font-black leading-none">
+                  {year}년 {month + 1}월
+                </h2>
                 <button
                   type="button"
                   onClick={() => moveMonth(1)}
-                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 text-xl font-black text-slate-700"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-lg font-black text-slate-700 transition hover:bg-blue-50"
                   aria-label="다음 달"
                 >
                   ›
@@ -193,7 +260,7 @@ export function DashboardPage({
               </div>
             </div>
 
-            <div className="mt-8 grid grid-cols-7 gap-y-3 text-center">
+            <div className="mt-4 grid grid-cols-7 gap-y-2 text-center">
               {weekdayLabels.map((label) => (
                 <div key={label} className="pb-2 text-sm font-extrabold text-slate-500">
                   {label}
@@ -212,20 +279,20 @@ export function DashboardPage({
                     key={dateKey}
                     type="button"
                     onClick={() => handleSelectDate(dateKey)}
-                    className={`mx-auto flex h-16 w-16 flex-col items-center justify-center rounded-xl text-base font-bold transition ${
+                    className={`mx-auto flex h-11 w-11 flex-col items-center justify-center rounded-xl text-xs font-bold transition ${
                       isSelected
                         ? 'bg-blue-600 text-white shadow-[0_14px_28px_rgba(37,99,235,0.28)]'
                         : isToday
                           ? 'border-2 border-blue-500 bg-blue-50 text-blue-700'
-                        : isCurrentMonth
-                          ? 'text-slate-900 hover:bg-blue-50'
-                          : 'text-slate-300'
+                          : isCurrentMonth
+                            ? 'text-slate-900 hover:bg-blue-50'
+                            : 'text-slate-300'
                     }`}
                   >
                     <span>{date.getDate()}</span>
-                    <span className="mt-1 flex h-2 items-center gap-1">
+                    <span className="mt-0.5 flex h-1.5 items-center gap-0.5">
                       {dayExams.slice(0, 3).map((exam) => (
-                        <span key={exam.id} className={`h-2 w-2 rounded-full ${getStatusDotClass(exam.status)}`} />
+                        <span key={exam.id} className={`h-1.5 w-1.5 rounded-full ${getStatusDotClass(exam.status)}`} />
                       ))}
                     </span>
                   </button>
@@ -233,7 +300,7 @@ export function DashboardPage({
               })}
             </div>
 
-            <div className="mt-8 flex flex-wrap gap-6 text-sm font-semibold text-slate-500">
+            <div className="mt-6 flex flex-wrap gap-4 text-xs font-semibold text-slate-500">
               <span className="flex items-center gap-2">
                 <span className="h-3 w-3 rounded-full bg-teal-500" />
                 진행중
@@ -248,81 +315,25 @@ export function DashboardPage({
               </span>
             </div>
           </article>
-
-          <section className="mt-8">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-2xl font-black">{selectedDateLabel} 시험</h2>
-              {selectedExams.length > 1 ? (
-                <div className="flex items-center gap-3">
-                  <span className="text-sm font-bold text-slate-500">
-                    {activeSelectedExamIndex + 1} / {selectedExams.length}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => moveSelectedExam(-1)}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-xl font-black text-slate-700 shadow-sm transition hover:bg-blue-50"
-                    aria-label="이전 시험"
-                  >
-                    ‹
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => moveSelectedExam(1)}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-xl font-black text-slate-700 shadow-sm transition hover:bg-blue-50"
-                    aria-label="다음 시험"
-                  >
-                    ›
-                  </button>
-                </div>
-              ) : null}
-            </div>
-            <div className="mt-5">
-              {selectedExam ? (
-                  <button
-                    key={selectedExam.id}
-                    type="button"
-                    onClick={() => handleOpenExam(selectedExam)}
-                    className={`flex w-full items-center gap-7 rounded-2xl border border-slate-100 bg-white px-7 py-6 text-left shadow-[0_16px_44px_rgba(15,23,42,0.06)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_50px_rgba(37,99,235,0.12)] ${
-                      selectedExam.status === 'in-progress' ? 'border-l-4 border-l-teal-500' : ''
-                    }`}
-                  >
-                    <div className="min-w-20 text-lg font-black">
-                      <p>{selectedExam.time}</p>
-                      <p className="mt-1 text-sm font-bold text-slate-500">~ 진행</p>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <StatusBadge status={selectedExam.status} />
-                      <p className="mt-3 text-lg font-black">{selectedExam.title}</p>
-                      <p className="mt-2 text-sm font-semibold text-slate-500">응시자 {selectedExam.applicants}명</p>
-                    </div>
-                    <div className="text-sm font-black text-rose-500">감지 {selectedExam.alerts}건</div>
-                    <span className="rounded-xl bg-blue-50 px-5 py-3 text-sm font-black text-blue-600">{getActionLabel(selectedExam.status)}</span>
-                  </button>
-              ) : (
-                <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-7 py-8 text-sm font-semibold text-slate-500">
-                  선택한 날짜에 예정된 시험이 없습니다.
-                </div>
-              )}
-            </div>
-          </section>
         </section>
 
-        <aside className="space-y-7 lg:pt-[6.7rem]">
+        <aside className="space-y-6">
+          <div className="h-[3.25rem]" aria-hidden="true" />
           <button
             type="button"
             onClick={onGoToCreateExam}
-            className="flex min-h-44 w-full flex-col items-center justify-center rounded-[1.6rem] border-2 border-dashed border-blue-400 bg-blue-50/70 text-center transition hover:bg-blue-100"
+            className="flex h-[11.5rem] w-full flex-col items-center justify-center rounded-[1.6rem] border-2 border-dashed border-blue-400 bg-blue-50/70 text-center transition hover:bg-blue-100"
           >
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-blue-500 text-4xl font-light text-white shadow-[0_12px_28px_rgba(59,130,246,0.32)]">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-500 text-3xl font-light text-white shadow-[0_12px_28px_rgba(59,130,246,0.32)]">
               +
             </span>
-            <span className="mt-5 text-2xl font-black text-blue-600">새 시험 생성</span>
-            <span className="mt-2 text-sm font-semibold text-slate-500">시험을 생성하고 응시자를 등록합니다.</span>
+            <span className="mt-4 text-xl font-black text-blue-600">새 시험 생성</span>
+            <span className="mt-1 text-sm font-semibold text-slate-500">시험을 생성하고 응시자를 등록합니다.</span>
           </button>
 
           <section>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <h2 className="text-2xl font-black">시험목록</h2>
+              <h2 className="text-xl font-black">시험목록</h2>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <label className="flex items-center gap-3 text-sm font-black text-slate-500">
                   <span className="sr-only">시험명 검색</span>
@@ -351,22 +362,23 @@ export function DashboardPage({
                 </label>
               </div>
             </div>
-            <div className="mt-5 max-h-[calc(100vh-19rem)] space-y-4 overflow-y-auto pr-1">
+
+            <div className="mt-4 max-h-[calc(100vh-15rem)] space-y-3 overflow-y-auto pr-1">
               {listExams.length > 0 ? (
                 listExams.map((exam) => (
-                  <article key={exam.id} className="rounded-2xl bg-white p-6 shadow-[0_16px_44px_rgba(15,23,42,0.06)]">
+                  <article key={exam.id} className="rounded-2xl bg-white p-4 shadow-[0_16px_44px_rgba(15,23,42,0.06)]">
                     <StatusBadge status={exam.status} />
-                    <div className="mt-3 flex items-end justify-between gap-4">
+                    <div className="mt-2 flex items-end justify-between gap-3">
                       <div>
-                        <h3 className="text-lg font-black">{exam.title}</h3>
-                        <p className="mt-2 text-sm font-bold text-slate-500">
+                        <h3 className="text-base font-black">{exam.title}</h3>
+                        <p className="mt-1 text-sm font-bold text-slate-500">
                           {exam.date} / {exam.time} / 응시자 {exam.applicants}명
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleOpenExam(exam)}
-                        className="rounded-xl bg-blue-50 px-4 py-3 text-sm font-black text-blue-600"
+                        className="rounded-xl bg-blue-50 px-3 py-2 text-sm font-black text-blue-600"
                       >
                         {getActionLabel(exam.status)}
                       </button>

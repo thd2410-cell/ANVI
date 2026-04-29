@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import * as XLSX from 'xlsx';
 
 import type { AppExam } from '@shared/types/admin-mock';
@@ -22,6 +22,7 @@ const accessUrl = 'https://exam.anvi.io/a3xk92';
 const weekdayLabels = ['일', '월', '화', '수', '목', '금', '토'];
 const hourOptions = Array.from({ length: 24 }, (_, index) => `${index}`.padStart(2, '0'));
 const minuteOptions = Array.from({ length: 6 }, (_, index) => `${index * 10}`.padStart(2, '0'));
+const CANDIDATE_PAGE_SIZE = 5;
 
 function makeCandidate(name: string, email: string): Candidate {
   return {
@@ -80,7 +81,7 @@ function formatDateLabel(value: string) {
   }
 
   const targetDate = makeDateFromKey(value);
-  return `${targetDate.getFullYear()}년 ${targetDate.getMonth() + 1}월 ${targetDate.getDate()}일 (${weekdayLabels[targetDate.getDay()]})`;
+  return `${targetDate.getFullYear()}-${`${targetDate.getMonth() + 1}`.padStart(2, '0')}-${`${targetDate.getDate()}`.padStart(2, '0')} (${weekdayLabels[targetDate.getDay()]})`;
 }
 
 function getTimePart(value: string, part: 'hour' | 'minute') {
@@ -129,10 +130,14 @@ function parseCandidateRows(rows: unknown[][]) {
 export function CreateExamPage({
   initialExam,
   onBack,
+  onOpenDashboard,
+  onOpenExamList,
   onSubmit
 }: {
   initialExam?: AppExam | null;
   onBack: () => void;
+  onOpenDashboard?: () => void;
+  onOpenExamList?: () => void;
   onSubmit: (payload: CreateExamPayload) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -151,17 +156,40 @@ export function CreateExamPage({
   const [registerMode, setRegisterMode] = useState<'manual' | 'excel'>('manual');
   const [candidateName, setCandidateName] = useState('');
   const [candidateEmail, setCandidateEmail] = useState('');
+  const [candidateSearchQuery, setCandidateSearchQuery] = useState('');
+  const [candidatePage, setCandidatePage] = useState(1);
   const [uploadedFileName, setUploadedFileName] = useState('');
   const [candidates, setCandidates] = useState<Candidate[]>(
     initialExam
       ? makeInitialCandidates(initialExam.applicants)
-      : [makeCandidate('김철수', 'chulsoo.kim@example.com'), makeCandidate('이영희', 'younghee.lee@example.com'), makeCandidate('박민수', 'minsoo.park@example.com')]
+      : [
+          makeCandidate('김철수', 'chulsoo.kim@example.com'),
+          makeCandidate('이영희', 'younghee.lee@example.com'),
+          makeCandidate('박민수', 'minsoo.park@example.com')
+        ]
   );
   const isEditMode = Boolean(initialExam);
 
-  const previewDateTime = useMemo(() => {
-    return `${date || '날짜 미정'} ${startTime || '--:--'} ~ ${endTime || '--:--'}`;
-  }, [date, startTime, endTime]);
+  const normalizedCandidateSearchQuery = candidateSearchQuery.trim().toLowerCase();
+  const filteredCandidates = useMemo(
+    () =>
+      candidates.filter(
+        (candidate) =>
+          !normalizedCandidateSearchQuery ||
+          candidate.name.toLowerCase().includes(normalizedCandidateSearchQuery) ||
+          candidate.email.toLowerCase().includes(normalizedCandidateSearchQuery)
+      ),
+    [candidates, normalizedCandidateSearchQuery]
+  );
+  const candidatePageCount = Math.max(1, Math.ceil(filteredCandidates.length / CANDIDATE_PAGE_SIZE));
+  const safeCandidatePage = Math.min(candidatePage, candidatePageCount);
+  const visibleCandidates = filteredCandidates.slice((safeCandidatePage - 1) * CANDIDATE_PAGE_SIZE, safeCandidatePage * CANDIDATE_PAGE_SIZE);
+
+  useEffect(() => {
+    if (candidatePage !== safeCandidatePage) {
+      setCandidatePage(safeCandidatePage);
+    }
+  }, [candidatePage, safeCandidatePage]);
 
   const calendarDays = useMemo(() => {
     const firstDay = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1);
@@ -185,6 +213,7 @@ export function CreateExamPage({
     setCandidates((current) => [...current, makeCandidate(nextName, nextEmail)]);
     setCandidateName('');
     setCandidateEmail('');
+    setCandidatePage(1);
   };
 
   const removeCandidate = (id: string) => {
@@ -193,6 +222,7 @@ export function CreateExamPage({
 
   const clearCandidates = () => {
     setCandidates([]);
+    setCandidatePage(1);
   };
 
   const handleFile = async (file: File) => {
@@ -211,6 +241,7 @@ export function CreateExamPage({
 
     if (parsed.length > 0) {
       setCandidates((current) => [...current, ...parsed]);
+      setCandidatePage(1);
     }
   };
 
@@ -266,12 +297,12 @@ export function CreateExamPage({
   };
 
   return (
-    <main className="min-h-screen bg-[#f5f8ff] px-6 py-7 text-slate-950">
-      <AdminTopNav userName={userName} />
+    <main className="min-h-screen bg-[#f5f8ff] pb-7 text-slate-950">
+      <AdminTopNav userName={userName} onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} />
 
-      <div className="mx-auto mt-10 max-w-7xl">
+      <div className="mx-auto mt-6 max-w-7xl px-6">
         <button type="button" onClick={onBack} className="text-sm font-black text-blue-600">
-          시험 관리로 돌아가기
+          ← 시험 관리로 돌아가기
         </button>
 
         <div className="mt-7 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
@@ -288,320 +319,348 @@ export function CreateExamPage({
             </button>
           </div>
         </div>
+
         {validationError ? (
           <p className="mt-4 rounded-xl border border-rose-100 bg-rose-50 px-5 py-3 text-sm font-black text-rose-600">{validationError}</p>
         ) : null}
 
-        <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_24rem]">
-          <section className="rounded-[1.6rem] bg-white p-8 shadow-[0_18px_54px_rgba(15,23,42,0.06)]">
-            <div className="grid gap-8 xl:grid-cols-[1fr_0.76fr]">
-              <div>
-                <h2 className="text-2xl font-black">기본 정보</h2>
+        <div className="mt-8 grid gap-6 md:grid-cols-[1.15fr_0.85fr]">
+          <section className="rounded-[1.8rem] border border-slate-200 bg-white p-7 shadow-[0_18px_54px_rgba(15,23,42,0.06)]">
+            <h2 className="text-2xl font-black">기본 정보</h2>
 
-                <label className="mt-7 block">
-                  <span className="text-sm font-black">시험명</span>
-                  <input
-                    value={title}
-                    onChange={(event) => setTitle(event.target.value)}
-                    className="mt-3 h-14 w-full rounded-xl border border-slate-200 px-5 text-sm font-semibold outline-none transition focus:border-blue-400"
-                    placeholder="예: SSAFY 알고리즘 역량평가"
-                  />
-                </label>
+            <label className="mt-7 block">
+              <span className="text-sm font-black">시험명</span>
+              <input
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                className="mt-3 h-14 w-full rounded-xl border border-slate-200 px-5 text-sm font-semibold outline-none transition focus:border-blue-400"
+                placeholder="예: SSAFY 알고리즘 테스트"
+              />
+            </label>
 
-                <div className="mt-7 space-y-5">
-                  <label className="block max-w-xl">
-                    <span className="text-sm font-black">시험 날짜</span>
-                    <div className="relative mt-3">
-                      <button
-                        type="button"
-                        onClick={() => setIsDatePickerOpen((current) => !current)}
-                        className="flex h-14 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-5 text-left text-sm font-semibold text-slate-700 outline-none transition hover:border-blue-200 focus:border-blue-400"
-                      >
-                        <span>{formatDateLabel(date)}</span>
-                        <span className="text-blue-600">▾</span>
-                      </button>
-
-                      {isDatePickerOpen ? (
-                        <div className="absolute left-0 top-[4.25rem] z-30 w-[22rem] rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_24px_70px_rgba(15,23,42,0.16)]">
-                          <div className="flex items-center justify-between">
-                            <button
-                              type="button"
-                              onClick={() => moveVisibleMonth(-1)}
-                              className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-50 text-lg font-black text-slate-600 hover:bg-blue-50 hover:text-blue-600"
-                            >
-                              ‹
-                            </button>
-                            <p className="text-base font-black text-slate-900">
-                              {visibleMonth.getFullYear()}년 {visibleMonth.getMonth() + 1}월
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => moveVisibleMonth(1)}
-                              className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-50 text-lg font-black text-slate-600 hover:bg-blue-50 hover:text-blue-600"
-                            >
-                              ›
-                            </button>
-                          </div>
-                          <label className="mt-4 block">
-                            <span className="text-xs font-black text-slate-400">날짜 직접 입력</span>
-                            <input
-                              type="date"
-                              value={date}
-                              onChange={(event) => handleDateInputChange(event.target.value)}
-                              className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-700 outline-none transition focus:border-blue-400"
-                            />
-                          </label>
-
-                          <div className="mt-5 grid grid-cols-7 gap-1 text-center">
-                            {weekdayLabels.map((label) => (
-                              <div key={label} className="py-2 text-xs font-black text-slate-400">
-                                {label}
-                              </div>
-                            ))}
-                            {calendarDays.map((calendarDate) => {
-                              const dateKey = toDateKey(calendarDate);
-                              const isSelected = dateKey === date;
-                              const isCurrentMonth = calendarDate.getMonth() === visibleMonth.getMonth();
-
-                              return (
-                                <button
-                                  key={dateKey}
-                                  type="button"
-                                  onClick={() => selectDate(calendarDate)}
-                                  className={`flex h-10 items-center justify-center rounded-xl text-sm font-black transition ${
-                                    isSelected
-                                      ? 'bg-blue-600 text-white shadow-[0_10px_22px_rgba(37,99,235,0.24)]'
-                                      : isCurrentMonth
-                                        ? 'text-slate-700 hover:bg-blue-50 hover:text-blue-600'
-                                        : 'text-slate-300 hover:bg-slate-50'
-                                  }`}
-                                >
-                                  {calendarDate.getDate()}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ) : null}
-                    </div>
-                  </label>
-
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <label className="block">
-                      <span className="text-sm font-black">시험 시작 시간</span>
-                      <div className="mt-3 grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2">
-                        <select
-                          value={getTimePart(startTime, 'hour')}
-                          onChange={(event) => {
-                            setStartTime((current) => setTimePart(current, 'hour', event.target.value));
-                            setValidationError('');
-                          }}
-                          className="h-14 rounded-xl border border-slate-200 px-3 text-sm font-semibold outline-none transition focus:border-blue-400"
-                        >
-                          {hourOptions.map((hour) => (
-                            <option key={hour} value={hour}>
-                              {hour}
-                            </option>
-                          ))}
-                        </select>
-                        <span className="text-sm font-black text-slate-600">시</span>
-                        <select
-                          value={getTimePart(startTime, 'minute')}
-                          onChange={(event) => {
-                            setStartTime((current) => setTimePart(current, 'minute', event.target.value));
-                            setValidationError('');
-                          }}
-                          className="h-14 rounded-xl border border-slate-200 px-3 text-sm font-semibold outline-none transition focus:border-blue-400"
-                        >
-                          {minuteOptions.map((minute) => (
-                            <option key={minute} value={minute}>
-                              {minute}
-                            </option>
-                          ))}
-                        </select>
-                        <span className="text-sm font-black text-slate-600">분</span>
-                      </div>
-                    </label>
-
-                    <label className="block">
-                      <span className="text-sm font-black">시험 종료 시간</span>
-                      <div className="mt-3 grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2">
-                        <select
-                          value={getTimePart(endTime, 'hour')}
-                          onChange={(event) => setEndTime((current) => setTimePart(current, 'hour', event.target.value))}
-                          className="h-14 rounded-xl border border-slate-200 px-3 text-sm font-semibold outline-none transition focus:border-blue-400"
-                        >
-                          {hourOptions.map((hour) => (
-                            <option key={hour} value={hour}>
-                              {hour}
-                            </option>
-                          ))}
-                        </select>
-                        <span className="text-sm font-black text-slate-600">시</span>
-                        <select
-                          value={getTimePart(endTime, 'minute')}
-                          onChange={(event) => setEndTime((current) => setTimePart(current, 'minute', event.target.value))}
-                          className="h-14 rounded-xl border border-slate-200 px-3 text-sm font-semibold outline-none transition focus:border-blue-400"
-                        >
-                          {minuteOptions.map((minute) => (
-                            <option key={minute} value={minute}>
-                              {minute}
-                            </option>
-                          ))}
-                        </select>
-                        <span className="text-sm font-black text-slate-600">분</span>
-                      </div>
-                    </label>
-                  </div>
-                </div>
-
-                <label className="mt-7 block">
-                  <span className="text-sm font-black">시험 설명 (선택)</span>
-                  <div className="relative mt-3">
-                    <textarea
-                      value={description}
-                      onChange={(event) => setDescription(event.target.value.slice(0, 500))}
-                      className="h-40 w-full resize-none rounded-xl border border-slate-200 px-5 py-4 text-sm font-semibold outline-none transition focus:border-blue-400"
-                      placeholder="시험에 대한 안내나 유의사항을 입력하세요."
-                      maxLength={500}
-                    />
-                    <span className="absolute bottom-4 right-5 text-xs font-bold text-slate-400">{description.length} / 500</span>
-                  </div>
-                </label>
-
-                <div className="mt-10">
-                  <h2 className="text-2xl font-black">접속 설정</h2>
-
-                  <label className="mt-6 block">
-                    <span className="text-sm font-black">접속 URL 자동 생성</span>
-                    <div className="mt-3 flex overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                      <input value={accessUrl} readOnly className="h-14 min-w-0 flex-1 bg-transparent px-5 text-sm font-black text-slate-600 outline-none" />
-                      <button type="button" onClick={copyAccessUrl} className="w-28 border-l border-slate-200 bg-white text-sm font-black text-blue-600">
-                        복사
-                      </button>
-                    </div>
-                  </label>
-                </div>
-              </div>
-
-              <div className="flex min-h-0 flex-col">
-                <h2 className="text-lg font-black">응시자 등록</h2>
-                <p className="mt-5 text-sm font-black">등록 방식</p>
-                <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-7 space-y-5">
+              <label className="block max-w-xl">
+                <span className="text-sm font-black">시험 날짜</span>
+                <div className="relative mt-3">
                   <button
                     type="button"
-                    onClick={() => setRegisterMode('manual')}
-                    className={`h-12 rounded-xl border text-sm font-black ${
-                      registerMode === 'manual' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-500'
-                    }`}
+                    onClick={() => setIsDatePickerOpen((current) => !current)}
+                    className="flex h-14 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-5 text-left text-sm font-semibold text-slate-700 outline-none transition hover:border-blue-200 focus:border-blue-400"
                   >
-                    직접 입력
+                    <span>{formatDateLabel(date)}</span>
+                    <span className="text-blue-600">달력</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setRegisterMode('excel')}
-                    className={`h-12 rounded-xl border text-sm font-black ${
-                      registerMode === 'excel' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-500'
-                    }`}
-                  >
-                    엑셀 업로드
-                  </button>
-                </div>
 
-                {registerMode === 'manual' ? (
-                  <div className="mt-7">
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="text-sm font-black">응시자 추가</p>
-                      <button type="button" onClick={addCandidate} className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-black text-white">
-                        추가
-                      </button>
+                  {isDatePickerOpen ? (
+                    <div className="absolute left-0 top-[4.25rem] z-30 w-[22rem] rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_24px_70px_rgba(15,23,42,0.16)]">
+                      <div className="flex items-center justify-between">
+                        <button
+                          type="button"
+                          onClick={() => moveVisibleMonth(-1)}
+                          className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-50 text-lg font-black text-slate-600 hover:bg-blue-50 hover:text-blue-600"
+                        >
+                          ‹
+                        </button>
+                        <p className="text-base font-black text-slate-900">
+                          {visibleMonth.getFullYear()}년 {visibleMonth.getMonth() + 1}월
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => moveVisibleMonth(1)}
+                          className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-50 text-lg font-black text-slate-600 hover:bg-blue-50 hover:text-blue-600"
+                        >
+                          ›
+                        </button>
+                      </div>
+
+                      <label className="mt-4 block">
+                        <span className="text-xs font-black text-slate-400">날짜 직접 입력</span>
+                        <input
+                          type="date"
+                          value={date}
+                          onChange={(event) => handleDateInputChange(event.target.value)}
+                          className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-700 outline-none transition focus:border-blue-400"
+                        />
+                      </label>
+
+                      <div className="mt-5 grid grid-cols-7 gap-1 text-center">
+                        {weekdayLabels.map((label) => (
+                          <div key={label} className="py-2 text-xs font-black text-slate-400">
+                            {label}
+                          </div>
+                        ))}
+                        {calendarDays.map((calendarDate) => {
+                          const dateKey = toDateKey(calendarDate);
+                          const isSelected = dateKey === date;
+                          const isCurrentMonth = calendarDate.getMonth() === visibleMonth.getMonth();
+
+                          return (
+                            <button
+                              key={dateKey}
+                              type="button"
+                              onClick={() => selectDate(calendarDate)}
+                              className={`flex h-10 items-center justify-center rounded-xl text-sm font-black transition ${
+                                isSelected
+                                  ? 'bg-blue-600 text-white shadow-[0_10px_22px_rgba(37,99,235,0.24)]'
+                                  : isCurrentMonth
+                                    ? 'text-slate-700 hover:bg-blue-50 hover:text-blue-600'
+                                    : 'text-slate-300 hover:bg-slate-50'
+                              }`}
+                            >
+                              {calendarDate.getDate()}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <div className="mt-3 grid gap-3">
-                      <input
-                        value={candidateName}
-                        onChange={(event) => setCandidateName(event.target.value)}
-                        className="h-14 rounded-xl border border-slate-200 px-5 text-base font-semibold outline-none"
-                        placeholder="이름 입력"
-                      />
-                      <input
-                        value={candidateEmail}
-                        onChange={(event) => setCandidateEmail(event.target.value)}
-                        className="h-14 rounded-xl border border-slate-200 px-5 text-base font-semibold outline-none"
-                        placeholder="이메일 입력"
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => fileInputRef.current?.click()}
-                    onDragOver={(event) => event.preventDefault()}
-                    onDrop={handleDrop}
-                    className="mt-7 flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-blue-400 bg-blue-50/50 px-5 text-center"
-                  >
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".xlsx,.xls,.csv"
-                      className="hidden"
+                  ) : null}
+                </div>
+              </label>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <label className="block">
+                  <span className="text-sm font-black">시작 시간</span>
+                  <div className="mt-3 grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2">
+                    <select
+                      value={getTimePart(startTime, 'hour')}
                       onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (file) {
-                          void handleFile(file);
-                        }
+                        setStartTime((current) => setTimePart(current, 'hour', event.target.value));
+                        setValidationError('');
                       }}
-                    />
-                    <p className="text-sm font-black text-blue-600">엑셀 파일을 드래그하거나 클릭하여 업로드</p>
-                    <p className="mt-2 text-xs font-semibold text-slate-500">{uploadedFileName || 'xlsx, xls, csv 파일 지원'}</p>
+                      className="h-14 rounded-xl border border-slate-200 px-3 text-sm font-semibold outline-none transition focus:border-blue-400"
+                    >
+                      {hourOptions.map((hour) => (
+                        <option key={hour} value={hour}>
+                          {hour}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-sm font-black text-slate-600">시</span>
+                    <select
+                      value={getTimePart(startTime, 'minute')}
+                      onChange={(event) => {
+                        setStartTime((current) => setTimePart(current, 'minute', event.target.value));
+                        setValidationError('');
+                      }}
+                      className="h-14 rounded-xl border border-slate-200 px-3 text-sm font-semibold outline-none transition focus:border-blue-400"
+                    >
+                      {minuteOptions.map((minute) => (
+                        <option key={minute} value={minute}>
+                          {minute}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-sm font-black text-slate-600">분</span>
                   </div>
-                )}
+                </label>
 
-                <div className="mt-6 flex items-center justify-between">
-                  <p className="text-sm font-black">등록된 응시자 ({candidates.length}명)</p>
-                  <button type="button" onClick={clearCandidates} className="text-sm font-black text-blue-600">
-                    전체 삭제
+                <label className="block">
+                  <span className="text-sm font-black">종료 시간</span>
+                  <div className="mt-3 grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2">
+                    <select
+                      value={getTimePart(endTime, 'hour')}
+                      onChange={(event) => setEndTime((current) => setTimePart(current, 'hour', event.target.value))}
+                      className="h-14 rounded-xl border border-slate-200 px-3 text-sm font-semibold outline-none transition focus:border-blue-400"
+                    >
+                      {hourOptions.map((hour) => (
+                        <option key={hour} value={hour}>
+                          {hour}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-sm font-black text-slate-600">시</span>
+                    <select
+                      value={getTimePart(endTime, 'minute')}
+                      onChange={(event) => setEndTime((current) => setTimePart(current, 'minute', event.target.value))}
+                      className="h-14 rounded-xl border border-slate-200 px-3 text-sm font-semibold outline-none transition focus:border-blue-400"
+                    >
+                      {minuteOptions.map((minute) => (
+                        <option key={minute} value={minute}>
+                          {minute}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-sm font-black text-slate-600">분</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <label className="mt-7 block">
+              <span className="text-sm font-black">시험 설명 (선택)</span>
+              <div className="relative mt-3">
+                <textarea
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value.slice(0, 500))}
+                  className="h-40 w-full resize-none rounded-xl border border-slate-200 px-5 py-4 text-sm font-semibold outline-none transition focus:border-blue-400"
+                  placeholder="시험에 대한 안내사항을 입력해 주세요."
+                  maxLength={500}
+                />
+                <span className="absolute bottom-4 right-5 text-xs font-bold text-slate-400">{description.length} / 500</span>
+              </div>
+            </label>
+
+            <div className="mt-10 border-t border-slate-100 pt-8">
+              <h3 className="text-2xl font-black">접속 설정</h3>
+
+              <label className="mt-6 block">
+                <span className="text-sm font-black">접속 URL 자동 생성</span>
+                <div className="mt-3 flex overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                  <input value={accessUrl} readOnly className="h-14 min-w-0 flex-1 bg-transparent px-5 text-sm font-black text-slate-600 outline-none" />
+                  <button type="button" onClick={copyAccessUrl} className="w-28 border-l border-slate-200 bg-white text-sm font-black text-blue-600">
+                    복사
                   </button>
                 </div>
-                <div className="mt-3 max-h-[26rem] space-y-2 overflow-y-auto pr-1">
-                  {candidates.map((candidate, index) => (
-                    <div key={candidate.id} className="flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-3">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-sm font-black text-blue-600">{index + 1}</span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-black">{candidate.name}</p>
-                        <p className="truncate text-xs font-semibold text-slate-500">{candidate.email}</p>
-                      </div>
-                      <button type="button" onClick={() => removeCandidate(candidate.id)} className="text-sm font-black text-blue-600">
-                        삭제
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              </label>
+
+              <label className="mt-6 block max-w-xs">
+                <span className="text-sm font-black">입장 허용 시간</span>
+                <select className="mt-3 h-14 w-full rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold outline-none transition focus:border-blue-400">
+                  <option>시작 30분 전부터</option>
+                  <option>시작 15분 전부터</option>
+                  <option>시작 시각부터</option>
+                </select>
+              </label>
             </div>
           </section>
 
-          <aside className="h-fit rounded-[1.6rem] border border-blue-300 bg-blue-50/70 p-7">
-            <h2 className="text-2xl font-black">미리보기</h2>
-            <dl className="mt-8 space-y-7 text-sm">
-              <div className="flex justify-between gap-6">
-                <dt className="font-black text-slate-500">시험명</dt>
-                <dd className="text-right font-black">{title || '시험명을 입력하세요'}</dd>
+          <section className="rounded-[1.8rem] border border-slate-200 bg-white p-7 shadow-[0_18px_54px_rgba(15,23,42,0.06)]">
+            <h2 className="text-2xl font-black">응시자 정보</h2>
+            <p className="mt-5 text-sm font-black">등록 방식</p>
+
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setRegisterMode('manual')}
+                className={`h-12 rounded-xl border text-sm font-black ${
+                  registerMode === 'manual' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-500'
+                }`}
+              >
+                직접 입력
+              </button>
+              <button
+                type="button"
+                onClick={() => setRegisterMode('excel')}
+                className={`h-12 rounded-xl border text-sm font-black ${
+                  registerMode === 'excel' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-500'
+                }`}
+              >
+                엑셀 업로드
+              </button>
+            </div>
+
+            {registerMode === 'manual' ? (
+              <div className="mt-7">
+                <p className="text-sm font-black">응시자 추가</p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+                  <input
+                    value={candidateName}
+                    onChange={(event) => setCandidateName(event.target.value)}
+                    className="h-14 rounded-xl border border-slate-200 px-5 text-base font-semibold outline-none"
+                    placeholder="이름 입력"
+                  />
+                  <input
+                    value={candidateEmail}
+                    onChange={(event) => setCandidateEmail(event.target.value)}
+                    className="h-14 rounded-xl border border-slate-200 px-5 text-base font-semibold outline-none"
+                    placeholder="이메일 입력"
+                  />
+                  <button type="button" onClick={addCandidate} className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-black text-white">
+                    추가
+                  </button>
+                </div>
               </div>
-              <div className="flex justify-between gap-6">
-                <dt className="font-black text-slate-500">일시</dt>
-                <dd className="text-right font-black">{previewDateTime}</dd>
+            ) : (
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={handleDrop}
+                className="mt-7 flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-blue-400 bg-blue-50/50 px-5 text-center"
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  className="hidden"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) {
+                      void handleFile(file);
+                    }
+                  }}
+                />
+                <p className="text-sm font-black text-blue-600">엑셀 파일을 드래그하거나 클릭해서 업로드하세요.</p>
+                <p className="mt-2 text-xs font-semibold text-slate-500">{uploadedFileName || 'xlsx, xls, csv 파일 지원'}</p>
               </div>
-              <div className="flex justify-between gap-6">
-                <dt className="font-black text-slate-500">응시자</dt>
-                <dd className="text-right font-black">{candidates.length}명</dd>
-              </div>
-              <div className="flex justify-between gap-6">
-                <dt className="font-black text-slate-500">접속 URL</dt>
-                <dd className="break-all text-right font-black text-blue-600">{accessUrl.replace('https://', '')}</dd>
-              </div>
-            </dl>
-          </aside>
+            )}
+
+            <div className="mt-6 flex items-center justify-between">
+              <p className="text-sm font-black">등록된 응시자 ({candidates.length}명)</p>
+              <button type="button" onClick={clearCandidates} className="text-sm font-black text-blue-600">
+                전체 삭제
+              </button>
+            </div>
+
+            <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <input
+                value={candidateSearchQuery}
+                onChange={(event) => {
+                  setCandidateSearchQuery(event.target.value);
+                  setCandidatePage(1);
+                }}
+                className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold outline-none transition focus:border-blue-400 sm:max-w-xs"
+                placeholder="응시자 검색"
+              />
+              <p className="text-xs font-semibold text-slate-400">{filteredCandidates.length}명 검색됨</p>
+            </div>
+
+            <div className="mt-4 max-h-[38rem] space-y-2 overflow-y-auto pr-1">
+              {visibleCandidates.length > 0 ? (
+                visibleCandidates.map((candidate, index) => (
+                  <div key={candidate.id} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-sm font-black text-blue-600">
+                      {(safeCandidatePage - 1) * CANDIDATE_PAGE_SIZE + index + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-black">{candidate.name}</p>
+                      <p className="truncate text-xs font-semibold text-slate-500">{candidate.email}</p>
+                    </div>
+                    <button type="button" onClick={() => removeCandidate(candidate.id)} className="text-sm font-black text-blue-600">
+                      삭제
+                    </button>
+                  </div>
+                ))
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-white px-4 py-8 text-center text-sm font-semibold text-slate-500">
+                  검색 결과가 없습니다.
+                </div>
+              )}
+            </div>
+
+            <div className="mt-5 flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setCandidatePage((current) => Math.max(1, current - 1))}
+                disabled={safeCandidatePage === 1}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-black text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                이전
+              </button>
+              <span className="text-sm font-black text-slate-500">
+                {safeCandidatePage} / {candidatePageCount}
+              </span>
+              <button
+                type="button"
+                onClick={() => setCandidatePage((current) => Math.min(candidatePageCount, current + 1))}
+                disabled={safeCandidatePage === candidatePageCount}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-black text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                다음
+              </button>
+            </div>
+          </section>
         </div>
       </div>
     </main>

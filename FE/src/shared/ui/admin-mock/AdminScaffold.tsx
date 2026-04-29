@@ -2,19 +2,26 @@ import type { ReactNode } from 'react';
 
 import type { AppExam } from '@shared/types/admin-mock';
 
+import { AdminTopNav } from './AdminTopNav';
+
 export function AdminShell({
   title,
   subtitle,
   actions,
-  children
+  children,
+  onOpenDashboard,
+  onOpenExamList
 }: {
   title: string;
   subtitle: string;
   actions?: ReactNode;
   children: ReactNode;
+  onOpenDashboard?: () => void;
+  onOpenExamList?: () => void;
 }) {
   return (
     <div className="min-h-screen bg-[#f4f8fc] text-slate-900">
+      <AdminTopNav onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} />
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-4 md:flex-row md:items-center md:justify-between md:px-8">
           <div>
@@ -69,6 +76,7 @@ export function StatusBadge({ status }: { status: AppExam['status'] }) {
       : status === 'finished'
         ? 'bg-slate-100 text-slate-700'
         : 'bg-sky-50 text-sky-700';
+
   const label = status === 'in-progress' ? '진행중' : status === 'finished' ? '종료' : '예정';
 
   return <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${tone}`}>{label}</span>;

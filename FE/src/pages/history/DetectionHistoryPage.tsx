@@ -29,8 +29,7 @@ type DetectionHistoryPageProps = {
   onBackHome?: () => void;
   onOpenDetail?: (entry: DetectionHistoryEntry) => void;
   onOpenDashboard?: () => void;
-  onOpenMonitoring?: () => void;
-  onOpenHistory?: () => void;
+  onOpenExamList?: () => void;
   onDownloadExcel?: () => void;
 };
 
@@ -45,7 +44,7 @@ const historyEntries: DetectionHistoryEntry[] = [
   {
     id: 'entry-1',
     examId: 'exam-1',
-    examLabel: 'SSAFY 알고리즘 테스트',
+    examLabel: '프론트엔드 화면 구현 평가',
     candidateId: 'candidate-lee',
     candidateName: '이OO',
     candidateBadge: '이',
@@ -59,7 +58,7 @@ const historyEntries: DetectionHistoryEntry[] = [
   {
     id: 'entry-2',
     examId: 'exam-1',
-    examLabel: 'SSAFY 알고리즘 테스트',
+    examLabel: '프론트엔드 화면 구현 평가',
     candidateId: 'candidate-park',
     candidateName: '박OO',
     candidateBadge: '박',
@@ -73,7 +72,7 @@ const historyEntries: DetectionHistoryEntry[] = [
   {
     id: 'entry-3',
     examId: 'exam-1',
-    examLabel: 'SSAFY 알고리즘 테스트',
+    examLabel: '프론트엔드 화면 구현 평가',
     candidateId: 'candidate-lee',
     candidateName: '이OO',
     candidateBadge: '이',
@@ -87,7 +86,7 @@ const historyEntries: DetectionHistoryEntry[] = [
   {
     id: 'entry-4',
     examId: 'exam-1',
-    examLabel: 'SSAFY 알고리즘 테스트',
+    examLabel: '프론트엔드 화면 구현 평가',
     candidateId: 'candidate-kang',
     candidateName: '강OO',
     candidateBadge: '강',
@@ -101,12 +100,12 @@ const historyEntries: DetectionHistoryEntry[] = [
   {
     id: 'entry-5',
     examId: 'exam-1',
-    examLabel: 'SSAFY 알고리즘 테스트',
+    examLabel: '프론트엔드 화면 구현 평가',
     candidateId: 'candidate-lee',
     candidateName: '이OO',
     candidateBadge: '이',
     time: '14:10:55',
-    scenario: '다른 사람 등장',
+    scenario: '다른 화면 전환',
     category: 'fraud',
     vlmVerdict: '부정 행위 확정',
     confidence: '88%',
@@ -115,7 +114,7 @@ const historyEntries: DetectionHistoryEntry[] = [
   {
     id: 'entry-6',
     examId: 'exam-1',
-    examLabel: 'SSAFY 알고리즘 테스트',
+    examLabel: '프론트엔드 화면 구현 평가',
     candidateId: 'candidate-choi',
     candidateName: '최OO',
     candidateBadge: '최',
@@ -129,7 +128,7 @@ const historyEntries: DetectionHistoryEntry[] = [
   {
     id: 'entry-7',
     examId: 'exam-1',
-    examLabel: 'SSAFY 알고리즘 테스트',
+    examLabel: '프론트엔드 화면 구현 평가',
     candidateId: 'candidate-lee',
     candidateName: '이OO',
     candidateBadge: '이',
@@ -143,9 +142,9 @@ const historyEntries: DetectionHistoryEntry[] = [
 ];
 
 const examOptions = [
-  { id: 'exam-1', label: 'SSAFY 알고리즘 테스트' },
-  { id: 'exam-2', label: '자료구조 실전 테스트' },
-  { id: 'exam-3', label: '모의 시험 - 네트워크' }
+  { id: 'exam-1', label: '프론트엔드 화면 구현 평가' },
+  { id: 'exam-2', label: '자료구조 사전 테스트' },
+  { id: 'exam-3', label: '모의 시험 - 스터디' }
 ];
 
 const candidateOptions = [
@@ -216,14 +215,7 @@ function getResolutionLabel(resolution: DetectionHistoryEntry['resolution']) {
   return '미처리';
 }
 
-export function DetectionHistoryPage({
-  onBackHome,
-  onOpenDetail,
-  onOpenDashboard,
-  onOpenMonitoring,
-  onOpenHistory,
-  onDownloadExcel
-}: DetectionHistoryPageProps) {
+export function DetectionHistoryPage({ onBackHome, onOpenDetail, onOpenDashboard, onOpenExamList, onDownloadExcel }: DetectionHistoryPageProps) {
   const [selectedExamId, setSelectedExamId] = useState('exam-1');
   const [selectedCandidateId, setSelectedCandidateId] = useState('all');
   const [activeFilter, setActiveFilter] = useState<HistoryFilter>('all');
@@ -267,27 +259,17 @@ export function DetectionHistoryPage({
   }, [activeFilter, selectedCandidateId, selectedExamId]);
 
   return (
-    <main className="min-h-screen bg-[#f5f8ff] px-6 py-7 text-slate-950">
-      <AdminTopNav
-        userName="김감독"
-        activeItem="감지 이력"
-        onOpenDashboard={onOpenDashboard}
-        onOpenMonitoring={onOpenMonitoring}
-        onOpenHistory={onOpenHistory}
-      />
+    <main className="min-h-screen bg-[#f5f8ff] pb-7 text-slate-950">
+      <AdminTopNav userName="김감독" onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} />
 
-      <div className="mx-auto mt-8 max-w-7xl">
-        <button
-          type="button"
-          onClick={onBackHome}
-          className="text-sm font-semibold text-blue-600 transition hover:text-blue-500"
-        >
-          ← 홈으로
+      <div className="mx-auto mt-6 max-w-7xl px-6">
+        <button type="button" onClick={onBackHome} className="text-sm font-semibold text-blue-600 transition hover:text-blue-500">
+          홈으로
         </button>
 
         <div className="mt-5">
-          <h1 className="text-3xl font-black tracking-tight">감지 이력</h1>
-          <p className="mt-2 text-sm font-semibold text-slate-500">과거 시험의 감지 내역을 확인할 수 있습니다.</p>
+          <h1 className="text-3xl font-black tracking-tight">시험 목록</h1>
+          <p className="mt-2 text-sm font-semibold text-slate-500">시험별, 응시자별 감지 이력을 확인할 수 있습니다.</p>
         </div>
 
         <section className="mt-8 rounded-[1.8rem] border border-slate-200 bg-white p-6 shadow-[0_16px_44px_rgba(15,23,42,0.05)]">
@@ -427,31 +409,19 @@ export function DetectionHistoryPage({
           <div className="mt-4 flex flex-col gap-3 px-2 text-sm font-semibold text-slate-500 md:flex-row md:items-center md:justify-between">
             <p>총 {filteredEntries.length}건 중 1-7 표시</p>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500"
-              >
+              <button type="button" className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500">
                 ‹
               </button>
               <button type="button" className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-sm font-black text-white">
                 1
               </button>
-              <button
-                type="button"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-black text-slate-500"
-              >
+              <button type="button" className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-black text-slate-500">
                 2
               </button>
-              <button
-                type="button"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-black text-slate-500"
-              >
+              <button type="button" className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-black text-slate-500">
                 3
               </button>
-              <button
-                type="button"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500"
-              >
+              <button type="button" className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500">
                 ›
               </button>
             </div>
