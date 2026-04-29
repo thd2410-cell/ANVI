@@ -2,146 +2,138 @@ package com.ssafy.anvi.feature.identity.vm
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
-import com.ssafy.anvi.core.ai.rotateToUpright
 import androidx.lifecycle.viewModelScope
-import com.ssafy.anvi.feature.identity.model.GuideStatus
+import com.ssafy.anvi.core.ai.IdCardDetector
+import com.ssafy.anvi.core.ai.IdentityQueryGenerator
+import com.ssafy.anvi.core.ai.OcrAnalysisEngine
+import com.ssafy.anvi.core.ai.VlmInferenceEngine
+import com.ssafy.anvi.core.ai.rotateToUpright
+import com.ssafy.anvi.feature.identity.model.IdentityTestMode
 import com.ssafy.anvi.feature.identity.model.IdentityUiState
-import com.ssafy.anvi.feature.monitoring.data.ObjectDetector
-import com.ssafy.anvi.core.ai.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class IdentityVerificationViewModel(
-    application: Application
-) : AndroidViewModel(application) {
-    private val _uiState = MutableStateFlow(IdentityUiState())
-    val uiState: StateFlow<IdentityUiState> = _uiState.asStateFlow()
+class IdentityVerificationViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val detector = ObjectDetector(application.applicationContext)
-    private val faceEngine = FaceAnalysisEngine(application.applicationContext)
-    private val identityAnalyzer = FaceIdentityAnalyzer(application.applicationContext)
     private val ocrEngine = OcrAnalysisEngine()
     private val vlmEngine = VlmInferenceEngine(application)
     private val queryGenerator = IdentityQueryGenerator()
+    private val detector = IdCardDetector()
 
-    private var lastExtractedProfile: List<Float>? = null
+    private val _uiState = MutableStateFlow(IdentityUiState())
+    val uiState: StateFlow<IdentityUiState> = _uiState.asStateFlow()
+
     private var lastIdCardBitmap: Bitmap? = null
 
     init {
-        detector.onDetections = { results ->
-            val bestDetection = results.maxByOrNull { it.score }
-            if (bestDetection != null && bestDetection.score > 0.4f) {
-                val area = (bestDetection.xmax - bestDetection.xmin) * (bestDetection.ymax - bestDetection.ymin)
-                val status = when {
-                    area < 0.15f -> GuideStatus.TOO_FAR
-                    area > 0.60f -> GuideStatus.TOO_CLOSE
-                    else -> GuideStatus.READY
-                }
-                setGuideStatus(status)
-            } else {
-                setGuideStatus(GuideStatus.NOT_FOUND)
+        detector.setOnDetectionResultListener { isDetected ->
+            if (isDetected != _uiState.value.isFacePhotoDetected) {
+                _uiState.update { it.copy(isFacePhotoDetected = isDetected) }
             }
         }
-
-        faceEngine.onResult = { result ->
-            // 신분증 사진에서 얼굴 프로필 추출 (TFLite 임베딩 사이즈의 FloatArray)
-            lastIdCardBitmap?.let { bitmap ->
-                val profile = identityAnalyzer.extractProfileFromBitmap(bitmap, result)
-                if (profile != null) {
-                    lastExtractedProfile = profile
-                    _uiState.update { it.copy(isFacePhotoDetected = true) }
-                }
-            }
+        // VLM 선제적 초기화 시작
+        viewModelScope.launch {
+            Log.e("IdentityVM", "VLM 엔진 선제적 초기화 시작...")
+            vlmEngine.initialize()
         }
     }
 
     fun analyzeFrame(bitmap: Bitmap, rotation: Int, timestamp: Long) {
-        detector.detect(bitmap, rotation)  // ObjectDetector가 내부에서 rotation 직접 처리
+        detector.detect(bitmap, rotation)
         val upright = bitmap.rotateToUpright(rotation)
-        faceEngine.analyze(upright, 0, timestamp)
         lastIdCardBitmap = upright
     }
 
-    fun captureIdCardProfile(): List<Float>? {
-        // 현재 가장 최근에 추출된 얼굴 프로필을 반환
-        return lastExtractedProfile
-    }
-
-    fun refreshGuide() {
-        _uiState.update { it.copy(isRefreshing = true) }
-        _uiState.update { it.copy(isRefreshing = false) }
-    }
-
-    fun setGuideStatus(status: GuideStatus) {
-        _uiState.update { 
-            it.copy(
-                guideStatus = status,
-                guideText = status.toGuideMessage(),
-            )
-        }
-    }
-
     fun processIdWithVlm(onDone: () -> Unit) {
-        val bitmap = lastIdCardBitmap ?: return
+        Log.e("IdentityVM", "#############################################")
+        Log.e("IdentityVM", "!!! SHUTTER CLICKED: processIdWithVlm !!!")
+        Log.e("IdentityVM", "#############################################")
         
+        val bitmap = lastIdCardBitmap
+        if (bitmap == null) {
+            Log.e("IdentityVM", "에러: 캡처된 이미지가 없습니다.")
+            return
+        }
+
+        val startTime = System.currentTimeMillis()
         viewModelScope.launch {
-            _uiState.update { it.copy(isRefreshing = true) } // 로딩 상태 재활용 또는 신규 필드 사용
-            
+            _uiState.update { it.copy(isRefreshing = true, isProcessing = true) }
+
             try {
-                // 1. ML Kit으로 이미지에서 RAW Text 1차 추출
-                val rawText = ocrEngine.extractText(bitmap, 0)
+                val currentMode = _uiState.value.testMode
+                Log.e("IdentityVM", "현재 모드: ${currentMode.name}")
                 
-                // 2. VLM 초기화
-                vlmEngine.initialize() 
-                
-                // 3. 추출된 RAW Text를 기반으로 프롬프트 생성 (Gemma 4 Text-Only 모델 대응)
-                val prompt = queryGenerator.generateOcrQuery(rawText)
-                
-                // 4. VLM에 텍스트 질의하여 정제된 포맷 반환 (이미지 파라미터 제외)
-                val response = vlmEngine.generateResponse(prompt)
-                
-                // 5. 정규식 파싱
-                val (name, birth) = queryGenerator.parseResponse(response)
-                
+                var finalName = ""
+                var finalBirth = ""
+
+                when (currentMode) {
+                    IdentityTestMode.OCR_ONLY -> {
+                        val rawText = ocrEngine.extractText(bitmap, 0)
+                        Log.e("IdentityVM", "OCR 원문: [$rawText]")
+                        val (name, birth) = queryGenerator.parseResponse(rawText)
+                        finalName = name
+                        finalBirth = birth
+                    }
+                    IdentityTestMode.VLM_ONLY -> {
+                        Log.e("IdentityVM", "VLM 추론 시작 (약 5~10초 소요)...")
+                        val response = vlmEngine.generateResponse(
+                            prompt = queryGenerator.generateVlmQuery(),
+                            image = bitmap
+                        )
+                        Log.e("IdentityVM", "VLM 결과 원문: [$response]")
+                        val (name, birth) = queryGenerator.parseResponse(response)
+                        finalName = name
+                        finalBirth = birth
+                    }
+                    IdentityTestMode.OCR_VLM_MIX -> {
+                        val rawText = ocrEngine.extractText(bitmap, 0)
+                        Log.e("IdentityVM", "MIX 모드 OCR 결과: [$rawText]")
+                        val response = vlmEngine.generateResponse(
+                            prompt = queryGenerator.generateOcrQuery(rawText)
+                        )
+                        Log.e("IdentityVM", "MIX 모드 VLM 결과: [$response]")
+                        val (name, birth) = queryGenerator.parseResponse(response)
+                        finalName = name
+                        finalBirth = birth
+                    }
+                }
+
+                Log.e("IdentityVM", "최종 추출 결과 -> 이름: $finalName, 생년월일: $finalBirth")
+
                 _uiState.update { 
                     it.copy(
-                        isOcrConfirmed = true,
-                        ocrName = name,
-                        ocrResidentIdMasked = birth,
-                        isRefreshing = false
-                    )
+                        isRefreshing = false, 
+                        isProcessing = false,
+                        ocrName = finalName,
+                        ocrResidentIdMasked = finalBirth,
+                        latencyMs = System.currentTimeMillis() - startTime
+                    ) 
                 }
                 onDone()
             } catch (e: Exception) {
-                _uiState.update { it.copy(isRefreshing = false) }
+                Log.e("IdentityVM", "처리 중 심각한 에러 발생: ${e.message}", e)
+                _uiState.update { it.copy(isRefreshing = false, isProcessing = false) }
             }
         }
     }
 
+    fun setTestMode(mode: IdentityTestMode) {
+        _uiState.update { it.copy(testMode = mode) }
+    }
+
     fun resetOcr() {
-        _uiState.update { it.copy(isOcrConfirmed = false) }
-        lastExtractedProfile = null
-    }
-
-    override fun onCleared() {
-        super.onCleared()
-        detector.close()
-        faceEngine.close()
-    }
-}
-
-private fun GuideStatus.toGuideMessage(): String {
-    return when (this) {
-        GuideStatus.READY -> "신분증을 가이드 라인에 맞춰주세요"
-        GuideStatus.DETECTING -> "신분증 판독중입니다..."
-        GuideStatus.TOO_FAR -> "신분증을 더 가까이 가져와 주세요"
-        GuideStatus.TOO_CLOSE -> "신분증을 조금 멀리 떨어뜨려 주세요"
-        GuideStatus.TILTED -> "신분증 각도를 수평으로 맞춰주세요"
-        GuideStatus.DARK -> "밝은 곳에서 다시 시도해주세요"
-        GuideStatus.NOT_FOUND -> "가이드 라인 안에 신분증을 넣어주세요"
+        _uiState.update { 
+            it.copy(
+                ocrName = "", 
+                ocrResidentIdMasked = "", 
+                isOcrConfirmed = false,
+                latencyMs = 0
+            ) 
+        }
     }
 }

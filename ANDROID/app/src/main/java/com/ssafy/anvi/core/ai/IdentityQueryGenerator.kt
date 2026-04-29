@@ -5,54 +5,174 @@ package com.ssafy.anvi.core.ai
  */
 class IdentityQueryGenerator {
 
-    /**
-     * OCR로 추출된 텍스트에서 정보를 정제하기 위한 Instruction-Tuning 프롬프트를 생성합니다.
-     */
+    companion object {
+        private const val UNKNOWN_NAME  = "추출 실패"
+        private const val UNKNOWN_BIRTH = "000000"
+    }
+
     fun generateOcrQuery(rawText: String): String {
-        return "<start_of_turn>user\n" + """
-            다음은 사용자의 신분증(주민등록증 또는 운전면허증)에서 추출한 비정형 텍스트야. 
-            이 텍스트에서 다음 정보를 찾아서 답변해줘:
-            1. 성명 (Name)
-            2. 생년월일 (6자리, YYMMDD 형식)
-            
-            [추출된 텍스트]
+        val source = """
+            [입력: OCR 텍스트]
             ${rawText}
+        """.trimIndent()
+        return buildPrompt(source)
+    }
 
-            답변은 반드시 다음 형식을 지켜줘:
-            성명: [이름]
-            생년월일: [6자리 숫자]
+    fun generateVlmQuery(): String {
+        val source = "[입력: 신분증 이미지]"
+        return buildPrompt(source)
+    }
 
-            불필요한 설명은 하지 말고 위 형식만 딱 맞춰서 출력해.
+    private fun buildPrompt(source: String): String {
+        return "<start_of_turn>user\n" + """
+            아래 입력에서 [이름]과 [생년월일 6자리]를 추출해.
+
+            $source
+
+            [필수 지침]
+            1. 이름: 한글 2~4자만 추출. (한자/영문/괄호 내용 절대 제외)
+            2. 생년월일: 주민번호 앞 6자리(YYMMDD)를 찾아. 면허번호(18-17...)와 혼동하지 마.
+            3. **중요**: 아무런 설명이나 분석 과정을 적지 마. 오직 아래 형식으로 딱 두 줄만 답변해.
+
+            [출력 형식]
+            이름: [한글이름]
+            생년월일: [6자리숫자]
         """.trimIndent() + "\n<end_of_turn>\n<start_of_turn>model\n"
     }
 
     /**
-     * VLM 답변 문자열에서 이름과 생년월일을 파싱합니다.
+     * 답변 문자열에서 정보를 파싱합니다.
+     * - VLM 응답: "이름: 홍길동" / "생년월일: 991028" 라벨 우선
+     * - OCR 원문: 라벨이 없으면 주민번호 라인 주변 한글 라인 탐색
      */
-    fun parseResponse(response: String): Pair<String, String> {
-        var name = "추출 실패"
-        var birth = "000000"
+    fun parseResponse(text: String): Pair<String, String> {
+        val labeledNameRegex = Regex("""(?:이름|성명|Name)\s*[:=]\s*([가-힣]{2,4})""")
+        val labeledBirthRegex = Regex("""(?:생년월일|주민번호|생일|Birth)\s*[:=]\s*(\d{6,8})""")
 
-        // 정규식을 사용하여 VLM의 다양한 포맷 (ex: **성명:** 홍길동, 성명 : 김싸피, 성명=이순신) 처리
-        val nameRegex = Regex("""성명\s*[:=\-]?\s*\*?\*?\s*([가-힣a-zA-Z]+)""")
-        val birthRegex = Regex("""생년월일\s*[:=\-]?\s*\*?\*?\s*(\d{6})""")
-
-        val nameMatch = nameRegex.find(response)
-        if (nameMatch != null) {
-            name = nameMatch.groupValues[1].trim()
+        val labeledName = labeledNameRegex.find(text)?.groupValues?.get(1)?.trim()
+        val labeledBirth = labeledBirthRegex.find(text)?.groupValues?.get(1)?.let {
+            if (it.length == 8) it.substring(2) else it
         }
 
-        val birthMatch = birthRegex.find(response)
-        if (birthMatch != null) {
-            birth = birthMatch.groupValues[1].trim()
-        } else {
-            // 폴백: 응답 내에 있는 연속된 6자리 숫자를 생년월일로 추정
-            val fallbackMatch = Regex("""\b(\d{6})\b""").find(response)
-            if (fallbackMatch != null) {
-                birth = fallbackMatch.groupValues[1]
+        if (labeledName != null && labeledBirth != null) {
+            return Pair(labeledName, labeledBirth)
+        }
+
+        val (rawName, rawBirth) = parseFromLines(text)
+        return Pair(labeledName ?: rawName, labeledBirth ?: rawBirth)
+    }
+
+    /**
+     * OCR 원문 라인 단위 파싱.
+     */
+    private fun parseFromLines(rawText: String): Pair<String, String> {
+        val lines = rawText.lines().map { it.trim() }.filter { it.isNotBlank() }
+        var name = UNKNOWN_NAME
+        var birth = UNKNOWN_BIRTH
+
+        // 1. 생년월일 탐색
+        val juminStrict = Regex("""(\d{6})\s*[-\s]\s*[1-4]""")
+        val juminLoose = Regex("""(\d{6})\s*-\s*\d""")
+        val licenseNumberPattern = Regex("""\d{2}[-\s]\d{2}[-\s]\d{6}[-\s]\d{1,2}""")
+
+        var juminLineIndex = -1
+        
+        // 1단계: 엄격 패턴
+        for ((index, line) in lines.withIndex()) {
+            if (licenseNumberPattern.containsMatchIn(line)) continue
+            juminStrict.find(line)?.let {
+                val candidate = it.groupValues[1]
+                if (isValidDate(candidate)) {
+                    birth = candidate
+                    juminLineIndex = index
+                }
+            }
+            if (juminLineIndex != -1) break
+        }
+        
+        // 2단계: 느슨한 패턴
+        if (juminLineIndex == -1) {
+            for ((index, line) in lines.withIndex()) {
+                if (licenseNumberPattern.containsMatchIn(line)) continue
+                juminLoose.find(line)?.let {
+                    val candidate = it.groupValues[1]
+                    if (isValidDate(candidate)) {
+                        birth = candidate
+                        juminLineIndex = index
+                    }
+                }
+                if (juminLineIndex != -1) break
+            }
+        }
+
+        // 2. 이름 탐색
+        // 2-1. 주민번호 근처 탐색 우선
+        if (juminLineIndex != -1) {
+            val offsets = listOf(-1, 1, -2, 2, -3, 3)
+            for (offset in offsets) {
+                val i = juminLineIndex + offset
+                if (i !in lines.indices) continue
+                extractKoreanName(lines[i])?.let {
+                    name = it
+                    break
+                }
+            }
+        }
+
+        // 2-2. 주민번호 근처에서 못 찾았거나 주민번호를 못 찾은 경우 전체 탐색
+        if (name == UNKNOWN_NAME) {
+            for (line in lines) {
+                extractKoreanName(line)?.let {
+                    name = it
+                    break
+                }
             }
         }
 
         return Pair(name, birth)
+    }
+
+    /**
+     * YYMMDD 6자리가 유효한 날짜인지 검사 (00월, 32일 등 방지)
+     */
+    private fun isValidDate(dateStr: String): Boolean {
+        if (dateStr.length != 6) return false
+        val mm = dateStr.substring(2, 4).toIntOrNull() ?: return false
+        val dd = dateStr.substring(4, 6).toIntOrNull() ?: return false
+        
+        return (mm in 1..12) && (dd in 1..31)
+    }
+
+    /**
+     * 라인에서 한글 이름(2~4자) 후보를 추출.
+     * - 괄호 내용(한자 또는 OCR 오인식) 제거: "이용호(추봇)" → "이용호"
+     * - 숫자/영문 포함 시 reject (주소·번호 라인 차단)
+     * - 발급기관·주소·문서명 블랙리스트 reject
+     */
+    private fun extractKoreanName(line: String): String? {
+        val cleaned = line
+            .replace(Regex("""\([^)]*\)?"""), "")
+            .replace(Regex("""[()]"""), "")
+            .trim()
+
+        // 숫자가 포함된 라인은 이름일 확률이 낮음 (주소나 번호)
+        if (cleaned.any { it.isDigit() }) return null
+        
+        // 한글만 남기기
+        val korean = cleaned.filter { it in '가'..'힣' }
+        if (korean.length !in 2..4) return null
+
+        val blacklist = listOf(
+            "청장", "시장", "군수", "구청장", "지방", "경찰",
+            "광역", "특별", "북구", "남구", "동구", "서구", "중구",
+            "북도", "남도", "전라", "경상", "충청", "강원", "경기",
+            "교육", "교통", "한국", "공사", "공단",
+            "맨션", "아파트", "오피스텔", "빌라", "빌딩", "주택", "타운", "캐슬", "팰리스",
+            "주민등록", "운전면허", "여권", "자격증", "공인", "정보통신",
+            "적성검사", "성명", "이름", "생년월일", "재발급", "갱신", "유효기간", "사진", "입회"
+        )
+        if (blacklist.any { korean.contains(it) }) return null
+
+        return korean
     }
 }
