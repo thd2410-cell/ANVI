@@ -7,12 +7,17 @@ import com.ssafy.anvi.web.domain.exam.entity.ExamStatus;
 import com.ssafy.anvi.web.domain.exam.type.ExamStatusCode;
 import com.ssafy.anvi.web.domain.exam.repository.ExamRepository;
 import com.ssafy.anvi.web.domain.exam.repository.ExamStatusRepository;
+import com.ssafy.anvi.web.domain.examinee.repository.ExamineeRepository;
+import com.ssafy.anvi.web.domain.examinee.service.ExamineeBulkResult;
+import com.ssafy.anvi.web.domain.examinee.service.ExamineeService;
 import com.ssafy.anvi.web.domain.proctor.entity.Proctor;
 import com.ssafy.anvi.web.domain.proctor.repository.ProctorRepository;
 import com.ssafy.anvi.web.global.exception.BusinessException;
 import com.ssafy.anvi.web.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -44,16 +49,39 @@ public class ExamService {
     private final ExamRepository examRepository;
     private final ExamStatusRepository examStatusRepository;
     private final ProctorRepository proctorRepository;
+    private final ExamineeRepository examineeRepository;
+    private final ExamineeService examineeService;
+
+    /**
+     * self-proxy 주입 — facade createExam 이 self.createExamCore 를 호출해야
+     * Spring AOP 가 @Transactional 을 적용한다 (자기-호출이면 propagation 무시됨).
+     * @Lazy 로 순환 참조 회피.
+     */
+    @Lazy
+    @Autowired
+    private ExamService self;
 
     @Value("${anvi.base-url}")
     private String baseUrl;
 
     /**
-     * 시험 생성.
-     * access URL(UUID) 생성 후 시험을 저장하고, 초기 상태(EXM_SCH) 이력을 함께 기록한다.
+     * 시험 생성 facade — 트랜잭션 분리 (partial-success 정책).
+     * 1단계: 시험 + 초기 상태 이력을 자체 트랜잭션으로 commit (self.createExamCore).
+     * 2단계: 응시자 일괄 등록 — 각 응시자는 REQUIRES_NEW 별도 트랜잭션. 일부 실패해도 시험은 살아있다.
+     * 응답에는 성공한 응시자 + 실패한 항목(사유 포함) 이 모두 포함된다.
+     */
+    public ExamResponseDto.Created createExam(Integer proctorId, ExamRequestDto.Create request) {
+        Exam saved = self.createExamCore(proctorId, request);
+        ExamineeBulkResult bulk = examineeService.bulkRegister(saved, request.getExaminees());
+        return ExamResponseDto.Created.from(saved, baseUrl, bulk);
+    }
+
+    /**
+     * 시험 + 초기 상태 이력만 한 트랜잭션으로 저장.
+     * facade(createExam) 가 응시자 등록을 시작하기 전에 시험이 commit 되어야 응시자 등록의 외래 키가 가시화된다.
      */
     @Transactional
-    public ExamResponseDto.Created createExam(Integer proctorId, ExamRequestDto.Create request) {
+    public Exam createExamCore(Integer proctorId, ExamRequestDto.Create request) {
         Proctor proctor = proctorRepository.findByIdAndDeletedFalse(proctorId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PROCTOR_NOT_FOUND));
 
@@ -71,11 +99,8 @@ public class ExamService {
                 .maxExaminees(request.getMaxExaminees())
                 .build();
         Exam saved = examRepository.save(exam);
-
-        // 초기 상태 이력 INSERT (EXM_SCH)
         examStatusRepository.save(ExamStatus.of(saved, ExamStatusCode.SCHEDULED.dbCode()));
-
-        return ExamResponseDto.Created.from(saved, baseUrl);
+        return saved;
     }
 
     /**
@@ -164,8 +189,7 @@ public class ExamService {
                         e,
                         ExamStatusCode.tryFromDbCode(latest.get(e.getId()))
                                 .orElse(ExamStatusCode.SCHEDULED).responseValue(),
-                        // TODO: Examinee 도메인 구현 시 실제 카운트로 교체
-                        0))
+                        (int) examineeRepository.countByExamIdAndDeletedFalse(e.getId())))
                 .toList();
 
         String nextCursor = null;
@@ -323,8 +347,7 @@ public class ExamService {
                     ExamStatusCode status = ExamStatusCode
                             .tryFromDbCode(latestCodeByExamId.get(exam.getId()))
                             .orElse(ExamStatusCode.SCHEDULED);
-                    // TODO: Examinee 도메인 구현 시 실제 카운트로 교체
-                    int examineeCount = 0;
+                    int examineeCount = (int) examineeRepository.countByExamIdAndDeletedFalse(exam.getId());
                     return ExamResponseDto.ExamInfo.from(exam, status.responseValue(), examineeCount);
                 })
                 .toList();
@@ -333,13 +356,13 @@ public class ExamService {
 
     /**
      * 시험 조회 + 소유권 검증.
-     * 시험이 없으면 EXAM_NOT_FOUND, 타 감독관 소유면 EXAM_ACCESS_DENIED를 던진다.
+     * 시험이 존재하지 않거나 타 감독관 소유면 모두 EXAM_NOT_FOUND를 던진다.
      */
     private Exam loadExamOwned(Integer proctorId, Integer examId) {
         Exam exam = examRepository.findByIdAndDeletedFalse(examId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.EXAM_NOT_FOUND));
         if (!Objects.equals(exam.getProctor().getId(), proctorId)) {
-            throw new BusinessException(ErrorCode.EXAM_ACCESS_DENIED);
+            throw new BusinessException(ErrorCode.EXAM_NOT_FOUND);
         }
         return exam;
     }

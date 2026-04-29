@@ -103,7 +103,6 @@ public interface ExamControllerDocs {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "성공"),
             @ApiResponse(responseCode = "401", description = AUTH_401_DESC),
-            @ApiResponse(responseCode = "403", description = "EXAM-002: 해당 시험에 대한 권한이 없습니다."),
             @ApiResponse(responseCode = "404", description = "EXAM-001: 해당 시험을 찾을 수 없습니다.")
     })
     ExamResponseDto.Detail detail(
@@ -118,7 +117,6 @@ public interface ExamControllerDocs {
             @ApiResponse(responseCode = "200", description = "성공"),
             @ApiResponse(responseCode = "400", description = "COMMON-002 / EXAM-003 / EXAM-006: 예정(SCHEDULED) 상태의 시험만 수정할 수 있습니다."),
             @ApiResponse(responseCode = "401", description = AUTH_401_DESC),
-            @ApiResponse(responseCode = "403", description = "EXAM-002"),
             @ApiResponse(responseCode = "404", description = "EXAM-001")
     })
     ExamResponseDto.Updated update(
@@ -134,7 +132,6 @@ public interface ExamControllerDocs {
             @ApiResponse(responseCode = "200", description = "성공"),
             @ApiResponse(responseCode = "400", description = "EXAM-006: 예정(SCHEDULED) 상태의 시험만 삭제할 수 있습니다."),
             @ApiResponse(responseCode = "401", description = AUTH_401_DESC),
-            @ApiResponse(responseCode = "403", description = "EXAM-002"),
             @ApiResponse(responseCode = "404", description = "EXAM-001")
     })
     ExamResponseDto.Message delete(
@@ -154,7 +151,6 @@ public interface ExamControllerDocs {
             @ApiResponse(responseCode = "200", description = "성공"),
             @ApiResponse(responseCode = "400", description = "COMMON-002 / EXAM-004: 유효하지 않은 상태 코드 / EXAM-005: 허용되지 않은 상태 전이"),
             @ApiResponse(responseCode = "401", description = AUTH_401_DESC),
-            @ApiResponse(responseCode = "403", description = "EXAM-002"),
             @ApiResponse(responseCode = "404", description = "EXAM-001")
     })
     ExamResponseDto.StatusChanged changeStatus(
@@ -166,7 +162,6 @@ public interface ExamControllerDocs {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "성공"),
             @ApiResponse(responseCode = "401", description = AUTH_401_DESC),
-            @ApiResponse(responseCode = "403", description = "EXAM-002"),
             @ApiResponse(responseCode = "404", description = "EXAM-001")
     })
     ExamResponseDto.StatusHistory statusHistory(

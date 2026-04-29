@@ -43,6 +43,14 @@ public enum ErrorCode {
     EXAM_INVALID_YEAR_MONTH(HttpStatus.BAD_REQUEST, "EXAM-007", "yearMonth 형식이 올바르지 않습니다."),
     EXAM_INVALID_CURSOR(HttpStatus.BAD_REQUEST, "EXAM-008", "cursor 값이 유효하지 않습니다."),
 
+    // Examinee
+    EXAMINEE_NOT_FOUND(HttpStatus.NOT_FOUND, "EXAMINEE-001", "해당 응시자를 찾을 수 없습니다."),
+    EXAMINEE_ACCESS_DENIED(HttpStatus.FORBIDDEN, "EXAMINEE-002", "해당 응시자에 대한 권한이 없습니다."),
+    EXAMINEE_EXAM_FULL(HttpStatus.BAD_REQUEST, "EXAMINEE-003", "해당 시험의 정원이 가득 찼습니다."),
+    EXAMINEE_EXAM_NOT_REGISTRABLE(HttpStatus.BAD_REQUEST, "EXAMINEE-004", "종료/취소된 시험에는 응시자를 등록할 수 없습니다."),
+    EXAMINEE_PIN_GENERATION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "EXAMINEE-005", "PIN 코드 생성에 실패했습니다. 잠시 후 다시 시도해 주세요."),
+    EXAMINEE_DUPLICATE_EMAIL(HttpStatus.CONFLICT, "EXAMINEE-006", "해당 시험에 이미 등록된 이메일입니다."),
+
     // Example Domain
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON-004", "요청한 리소스를 찾을 수 없습니다.");
 

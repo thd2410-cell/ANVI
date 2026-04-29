@@ -2,6 +2,8 @@ package com.ssafy.anvi.web.domain.exam.dto;
 
 import com.ssafy.anvi.web.domain.exam.entity.Exam;
 import com.ssafy.anvi.web.domain.exam.entity.ExamStatus;
+import com.ssafy.anvi.web.domain.examinee.dto.ExamineeResponseDto;
+import com.ssafy.anvi.web.domain.examinee.service.ExamineeBulkResult;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;
@@ -31,12 +33,66 @@ public class ExamResponseDto {
         @Schema(description = "생성 일시", example = "2026-04-24T10:00:00")
         private LocalDateTime createdAt;
 
-        public static Created from(Exam exam, String baseUrl) {
+        @Schema(description = "동시 등록 성공한 응시자 목록 (요청에 examinees 가 포함된 경우만 채워짐)",
+                nullable = true)
+        private List<ExamineeResponseDto.Created> examinees;
+
+        @Schema(description = "동시 등록 중 실패한 응시자 항목 목록. 시험 자체는 commit 되었으며, 이 배열의 항목들만 등록되지 않았다. " +
+                "프론트는 이 배열로 어느 행이 왜 실패했는지 사용자에게 표시할 수 있다.",
+                nullable = true)
+        private List<ExamineeFailure> examineeFailures;
+
+        public static Created from(Exam exam, String baseUrl, ExamineeBulkResult bulk) {
+            List<ExamineeResponseDto.Created> successResults =
+                    (bulk == null || bulk.successes().isEmpty())
+                            ? null
+                            : bulk.successes().stream()
+                                    .map(ExamineeResponseDto.Created::from)
+                                    .toList();
+            List<ExamineeFailure> failureResults =
+                    (bulk == null || bulk.failures().isEmpty())
+                            ? null
+                            : bulk.failures().stream()
+                                    .map(ExamineeFailure::from)
+                                    .toList();
             return Created.builder()
                     .examId(exam.getId())
                     .title(exam.getTitle())
                     .accessUrl(toFullUrl(baseUrl, exam.getAccessUrl()))
                     .createdAt(exam.getCreatedAt())
+                    .examinees(successResults)
+                    .examineeFailures(failureResults)
+                    .build();
+        }
+    }
+
+    @Schema(name = "ExamineeFailureResponse")
+    @Getter
+    @Builder
+    public static class ExamineeFailure {
+
+        @Schema(description = "원본 요청 examinees 배열의 인덱스 (0-based)", example = "1")
+        private Integer index;
+
+        @Schema(description = "실패 항목의 이름", example = "이몽룡")
+        private String name;
+
+        @Schema(description = "실패 항목의 이메일", example = "lee@ssafy.com")
+        private String email;
+
+        @Schema(description = "실패 사유 ErrorCode", example = "EXAMINEE-006")
+        private String errorCode;
+
+        @Schema(description = "사용자에게 노출 가능한 한글 메시지", example = "해당 시험에 이미 등록된 이메일입니다.")
+        private String message;
+
+        public static ExamineeFailure from(ExamineeBulkResult.FailureItem item) {
+            return ExamineeFailure.builder()
+                    .index(item.index())
+                    .name(item.name())
+                    .email(item.email())
+                    .errorCode(item.errorCode())
+                    .message(item.message())
                     .build();
         }
     }
