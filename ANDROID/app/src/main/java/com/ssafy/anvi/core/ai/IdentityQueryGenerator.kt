@@ -18,11 +18,6 @@ class IdentityQueryGenerator {
         return buildPrompt(source)
     }
 
-    fun generateVlmQuery(): String {
-        val source = "[입력: 신분증 이미지]"
-        return buildPrompt(source)
-    }
-
     private fun buildPrompt(source: String): String {
         return "<start_of_turn>user\n" + """
             아래 입력에서 [이름]과 [생년월일 6자리]를 추출해.
@@ -31,8 +26,10 @@ class IdentityQueryGenerator {
 
             [필수 지침]
             1. 이름: 한글 2~4자만 추출. (한자/영문/괄호 내용 절대 제외)
-            2. 생년월일: 주민번호 앞 6자리(YYMMDD)를 찾아. 면허번호(18-17...)와 혼동하지 마.
-            3. **중요**: 아무런 설명이나 분석 과정을 적지 마. 오직 아래 형식으로 딱 두 줄만 답변해.
+            2. 생년월일: 주민등록번호 패턴(######-#######)을 찾아 그 앞의 **6자리 숫자만** 추출해.
+            3. **주의**: '발급일자'(예: XXXX.XX.XX)나 '면허번호'(예: XX-XX-XXXXXX-XX)는 생년월일이 아니므로 무시해.
+            4. **힌트**: 생년월일은 90% 이상 이름 바로 아래 또는 이름 근처에 있어.
+            5. **중요**: 아무런 설명 없이 오직 아래 형식으로 딱 두 줄만 답변해. 생년월일은 반드시 6자리여야 해.
 
             [출력 형식]
             이름: [한글이름]
@@ -45,20 +42,24 @@ class IdentityQueryGenerator {
      * - VLM 응답: "이름: 홍길동" / "생년월일: 991028" 라벨 우선
      * - OCR 원문: 라벨이 없으면 주민번호 라인 주변 한글 라인 탐색
      */
-    fun parseResponse(text: String): Pair<String, String> {
+    fun parseResponse(text: String, backupText: String = ""): Pair<String, String> {
         val labeledNameRegex = Regex("""(?:이름|성명|Name)\s*[:=]\s*([가-힣]{2,4})""")
-        val labeledBirthRegex = Regex("""(?:생년월일|주민번호|생일|Birth)\s*[:=]\s*(\d{6,8})""")
+        val labeledBirthRegex = Regex("""(?:생년월일|주민번호|생일|Birth)\s*[:=]\s*\b(\d{6,8})\b""")
 
         val labeledName = labeledNameRegex.find(text)?.groupValues?.get(1)?.trim()
         val labeledBirth = labeledBirthRegex.find(text)?.groupValues?.get(1)?.let {
             if (it.length == 8) it.substring(2) else it
         }
 
+        // VLM 답변이 완벽하면 즉시 반환
         if (labeledName != null && labeledBirth != null) {
             return Pair(labeledName, labeledBirth)
         }
 
-        val (rawName, rawBirth) = parseFromLines(text)
+        // VLM 답변이 부실하면 backupText(원본 OCR) 또는 현재 text에서 라인 단위 재검색
+        val sourceToSearch = if (backupText.isNotBlank()) backupText else text
+        val (rawName, rawBirth) = parseFromLines(sourceToSearch)
+        
         return Pair(labeledName ?: rawName, labeledBirth ?: rawBirth)
     }
 

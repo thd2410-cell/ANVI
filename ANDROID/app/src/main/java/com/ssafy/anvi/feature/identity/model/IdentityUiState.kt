@@ -12,7 +12,6 @@ enum class GuideStatus {
 
 enum class IdentityTestMode {
     OCR_ONLY,    // ML Kit OCR + Regex
-    VLM_ONLY,    // Image -> Gemma (Direct)
     OCR_VLM_MIX  // Image -> OCR Text -> Gemma (Current)
 }
 
