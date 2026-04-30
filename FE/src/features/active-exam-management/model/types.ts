@@ -17,8 +17,11 @@ export type ActiveExamCandidateRow = {
 export type ActiveExamAlert = {
   id: string;
   candidateId?: string;
+  candidateName: string;
   category: string;
   title: string;
+  reason: string;
+  imageUrl: string;
   confidenceText: string;
   time: string;
   tone: 'danger' | 'warning' | 'info' | 'success';
