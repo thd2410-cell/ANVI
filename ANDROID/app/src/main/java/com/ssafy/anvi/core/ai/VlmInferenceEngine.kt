@@ -29,19 +29,17 @@ class VlmInferenceEngine(private val context: Context) {
         
         withContext(Dispatchers.IO) {
             try {
-                Log.e(TAG, "Gemma VLM 초기화 시작...")
                 val modelName = "gemma-4-E2B-it.litertlm"
                 val modelFile = File(context.filesDir, modelName)
                 
+                Log.e(TAG, "Gemma VLM 초기화 시도... 경로: ${modelFile.absolutePath}")
+                
                 if (!modelFile.exists()) {
-                    Log.e(TAG, "에러: 모델 파일이 존재하지 않습니다. (${modelFile.absolutePath})")
+                    Log.e(TAG, "에러: 모델 파일이 존재하지 않습니다.")
                     return@withContext
                 }
                 
-                if (modelFile.length() < 1000L) {
-                    Log.e(TAG, "에러: 모델 파일이 너무 작습니다(손상 가능성).")
-                    return@withContext
-                }
+                Log.e(TAG, "모델 파일 발견. 크기: ${modelFile.length()} bytes. 로딩 시작...")
 
                 val config = EngineConfig(modelPath = modelFile.absolutePath)
                 val engineInstance = Engine(config)

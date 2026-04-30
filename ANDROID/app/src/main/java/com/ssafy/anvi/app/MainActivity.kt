@@ -508,13 +508,6 @@ private fun LauncherScreen(
                 }
                 Spacer(modifier = Modifier.height(AppSpacing.sm))
                 Button(
-                    onClick = { onIdentityTestClick(IdentityTestMode.VLM_ONLY) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("VLM Only 테스트 (Image Direct)")
-                }
-                Spacer(modifier = Modifier.height(AppSpacing.sm))
-                Button(
                     onClick = { onIdentityTestClick(IdentityTestMode.OCR_VLM_MIX) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
