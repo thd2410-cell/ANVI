@@ -1,3 +1,4 @@
+import type { ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
 import { AdminShell, SecondaryButton, StatusBadge } from '@shared/ui/admin-mock';
 
@@ -86,16 +87,26 @@ function getStatToneClass(tone: ReportSummaryStat['tone']) {
 
 export function ReportPage({
   exam,
+  userName,
+  userEmail,
+  userOrganization,
   onBack,
   onOpenCandidateReport,
   onOpenDashboard,
-  onOpenExamList
+  onOpenExamList,
+  onLogout,
+  onProfileRefresh
 }: {
   exam: AppExam;
+  userName?: string;
+  userEmail?: string | null;
+  userOrganization?: string | null;
   onBack: () => void;
   onOpenCandidateReport: (candidateId: string) => void;
   onOpenDashboard?: () => void;
   onOpenExamList?: () => void;
+  onLogout?: () => Promise<void> | void;
+  onProfileRefresh?: () => Promise<ProctorMeResponse>;
 }) {
   const data = reportPageMock[exam.id] ?? null;
 
@@ -104,9 +115,14 @@ export function ReportPage({
       <AdminShell
         title="시험 종료 리포트"
         subtitle={exam.title}
+        userName={userName}
+        userEmail={userEmail}
+        userOrganization={userOrganization}
         actions={<SecondaryButton onClick={onBack}>돌아가기</SecondaryButton>}
         onOpenDashboard={onOpenDashboard}
         onOpenExamList={onOpenExamList}
+        onLogout={onLogout}
+        onProfileRefresh={onProfileRefresh}
       >
         <section className="rounded-[2rem] border border-slate-200 bg-white p-8">
           <p className="text-sm font-semibold text-slate-900">리포트 데이터 없음</p>
@@ -120,9 +136,14 @@ export function ReportPage({
     <AdminShell
       title="시험 종료 리포트"
       subtitle={exam.title}
+      userName={userName}
+      userEmail={userEmail}
+      userOrganization={userOrganization}
       actions={<SecondaryButton onClick={onBack}>돌아가기</SecondaryButton>}
       onOpenDashboard={onOpenDashboard}
       onOpenExamList={onOpenExamList}
+      onLogout={onLogout}
+      onProfileRefresh={onProfileRefresh}
     >
       <div className="space-y-6">
         <section className="rounded-[2rem] border border-slate-200 bg-white p-6">

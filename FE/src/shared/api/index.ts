@@ -13,6 +13,14 @@ type ApiErrorResponse = {
   errors?: FieldErrorDetail[] | null;
 };
 
+type ApiSuccessResponse<T> = {
+  success: boolean;
+  code: string;
+  message: string;
+  data: T;
+  errors?: FieldErrorDetail[] | null;
+};
+
 type RequestOptions = {
   auth?: boolean;
   retryOnUnauthorized?: boolean;
@@ -25,7 +33,7 @@ export class ApiError extends Error {
 
   constructor(status: number, response: ApiErrorResponse) {
     const fieldMessage = response.errors?.find((error) => error.reason)?.reason;
-    super(fieldMessage ?? response.message ?? '요청 처리 중 오류가 발생했습니다.');
+    super(fieldMessage ?? response.message ?? '?붿껌 泥섎━ 以??ㅻ쪟媛 諛쒖깮?덉뒿?덈떎.');
     this.name = 'ApiError';
     this.status = status;
     this.code = response.code;
@@ -73,6 +81,17 @@ async function parseJson(response: Response): Promise<unknown> {
   return contentType.includes('application/json') ? response.json() : null;
 }
 
+async function requestJson<TResponse>(path: string, init: RequestInit = {}, options: RequestOptions = {}): Promise<TResponse> {
+  const response = await apiFetch(path, init, options);
+  const data = await parseJson(response);
+
+  if (!response.ok) {
+    throw new ApiError(response.status, (data ?? {}) as ApiErrorResponse);
+  }
+
+  return (data as ApiSuccessResponse<TResponse>).data;
+}
+
 async function refreshAccessToken(): Promise<string | null> {
   const response = await fetch('/api/v1/web/auth/refresh', {
     method: 'POST',
@@ -98,8 +117,8 @@ function clearAuthStorage() {
   localStorage.removeItem('proctorName');
 }
 
-export async function postJson<TResponse, TBody>(path: string, body: TBody, options?: RequestOptions): Promise<TResponse> {
-  const response = await apiFetch(
+export function postJson<TResponse, TBody>(path: string, body: TBody, options?: RequestOptions): Promise<TResponse> {
+  return requestJson<TResponse>(
     path,
     {
       method: 'POST',
@@ -110,14 +129,30 @@ export async function postJson<TResponse, TBody>(path: string, body: TBody, opti
     },
     options
   );
+}
 
-  const data = await parseJson(response);
+export function getJson<TResponse>(path: string, options?: RequestOptions): Promise<TResponse> {
+  return requestJson<TResponse>(
+    path,
+    {
+      method: 'GET'
+    },
+    options
+  );
+}
 
-  if (!response.ok) {
-    throw new ApiError(response.status, (data ?? {}) as ApiErrorResponse);
-  }
-
-  return data as TResponse;
+export function patchJson<TResponse, TBody>(path: string, body: TBody, options?: RequestOptions): Promise<TResponse> {
+  return requestJson<TResponse>(
+    path,
+    {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body)
+    },
+    options
+  );
 }
 
 export type SignUpRequest = {
@@ -179,4 +214,75 @@ export function sendPasswordResetCode(payload: SendPasswordResetCodeRequest) {
 
 export function resetPassword(payload: ResetPasswordRequest) {
   return postJson<MessageResponse, ResetPasswordRequest>('/api/v1/web/auth/password/reset', payload, { auth: false });
+}
+
+export type ProctorMeResponse = {
+  proctorId: number;
+  email: string;
+  name: string;
+  phone: string | null;
+  organization: string | null;
+  admin: boolean;
+  lastLoginAt: string | null;
+};
+
+export function getMe() {
+  return getJson<ProctorMeResponse>('/api/v1/web/proctor/me');
+}
+
+export type UpdateMeRequest = {
+  name: string;
+  phone: string;
+  organization: string;
+};
+
+export type UpdateMeResponse = {
+  proctorId: number;
+  modifiedAt: string;
+};
+
+export function updateMe(payload: UpdateMeRequest) {
+  return patchJson<UpdateMeResponse, UpdateMeRequest>('/api/v1/web/proctor/me', payload);
+}
+
+export type ChangePasswordRequest = {
+  currentPassword: string;
+  newPassword: string;
+};
+
+export type ChangePasswordResponse = {
+  message: string;
+};
+
+export function changePassword(payload: ChangePasswordRequest) {
+  return patchJson<ChangePasswordResponse, ChangePasswordRequest>('/api/v1/web/proctor/me/password', payload);
+}
+
+export type SendWithdrawalCodeResponse = {
+  message: string;
+};
+
+export function sendWithdrawalCode() {
+  return postJson<SendWithdrawalCodeResponse, Record<string, never>>('/api/v1/web/proctor/me/withdraw/send-code', {});
+}
+
+export type WithdrawRequest = {
+  code: string;
+  currentPassword: string;
+};
+
+export type WithdrawResponse = {
+  message: string;
+};
+
+export function withdraw(payload: WithdrawRequest) {
+  return postJson<WithdrawResponse, WithdrawRequest>('/api/v1/web/proctor/me/withdraw', payload);
+}
+
+export type LogoutResponse = {
+  message: string;
+};
+
+export function logout() {
+  return postJson<LogoutResponse, Record<string, never>>('/api/v1/web/auth/logout', {});
 }

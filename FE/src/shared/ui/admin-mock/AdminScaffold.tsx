@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import type { ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
 
 import { AdminTopNav } from './AdminTopNav';
@@ -7,21 +8,39 @@ import { AdminTopNav } from './AdminTopNav';
 export function AdminShell({
   title,
   subtitle,
+  userName,
+  userEmail,
+  userOrganization,
   actions,
   children,
   onOpenDashboard,
-  onOpenExamList
+  onOpenExamList,
+  onLogout,
+  onProfileRefresh
 }: {
   title: string;
   subtitle: string;
+  userName?: string;
+  userEmail?: string | null;
+  userOrganization?: string | null;
   actions?: ReactNode;
   children: ReactNode;
   onOpenDashboard?: () => void;
   onOpenExamList?: () => void;
+  onLogout?: () => Promise<void> | void;
+  onProfileRefresh?: () => Promise<ProctorMeResponse>;
 }) {
   return (
     <div className="min-h-screen bg-[#f4f8fc] text-slate-900">
-      <AdminTopNav onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} />
+      <AdminTopNav
+        userName={userName}
+        userEmail={userEmail}
+        userOrganization={userOrganization}
+        onOpenDashboard={onOpenDashboard}
+        onOpenExamList={onOpenExamList}
+        onLogout={onLogout}
+        onProfileRefresh={onProfileRefresh}
+      />
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-4 md:flex-row md:items-center md:justify-between md:px-8">
           <div>

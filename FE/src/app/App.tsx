@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { LandingPage } from '@components/landing/LandingPage';
@@ -13,13 +13,146 @@ import { ManagedExamsPage } from '@/pages/managed-exams/ManagedExamsPage';
 import { MonitoringPage } from '@/pages/monitoring/MonitoringPage';
 import { ReportPage } from '@/pages/report/ReportPage';
 import { SignUpPage } from '@/pages/signup/SignUpPage';
-import { login, signUp } from '@shared/api';
+import { getMe, login, logout, signUp, type ProctorMeResponse } from '@shared/api';
 import { initialExams, initialReports } from '@shared/mocks/adminFlow';
 import type { AppExam, ExamReport } from '@shared/types/admin-mock';
+
+type CurrentUser = {
+  proctorId: ProctorMeResponse['proctorId'];
+  name: ProctorMeResponse['name'];
+  admin: ProctorMeResponse['admin'];
+  email: string | null;
+  organization: string | null;
+  phone: string | null;
+  lastLoginAt: string | null;
+};
+
+function toCurrentUser(user: Pick<CurrentUser, 'proctorId' | 'name' | 'admin'> & Partial<CurrentUser>): CurrentUser {
+  return {
+    proctorId: user.proctorId,
+    name: user.name,
+    admin: user.admin,
+    email: user.email ?? null,
+    organization: user.organization ?? null,
+    phone: user.phone ?? null,
+    lastLoginAt: user.lastLoginAt ?? null
+  };
+}
+
+function clearStoredAuth() {
+  localStorage.removeItem('accessToken');
+  localStorage.removeItem('proctorId');
+  localStorage.removeItem('proctorName');
+}
+
+function syncStoredUser(user: CurrentUser) {
+  localStorage.setItem('proctorId', String(user.proctorId));
+  localStorage.setItem('proctorName', user.name);
+}
+
+function AuthLoadingScreen() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-6">
+      <div className="rounded-[2rem] border border-slate-200 bg-white px-8 py-7 text-center shadow-[0_24px_60px_rgba(15,23,42,0.08)]">
+        <p className="text-lg font-black tracking-tight text-slate-900">인증 정보를 확인하는 중입니다.</p>
+        <p className="mt-2 text-sm font-semibold text-slate-500">잠시만 기다려주세요.</p>
+      </div>
+    </div>
+  );
+}
+
+function ProtectedRoute({
+  authLoading,
+  currentUser,
+  children
+}: {
+  authLoading: boolean;
+  currentUser: CurrentUser | null;
+  children: React.ReactNode;
+}) {
+  if (authLoading) {
+    return <AuthLoadingScreen />;
+  }
+
+  if (!currentUser) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <>{children}</>;
+}
+
+function PublicOnlyRoute({
+  authLoading,
+  currentUser,
+  children
+}: {
+  authLoading: boolean;
+  currentUser: CurrentUser | null;
+  children: React.ReactNode;
+}) {
+  if (authLoading) {
+    return <AuthLoadingScreen />;
+  }
+
+  if (currentUser) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <>{children}</>;
+}
 
 export function App() {
   const [exams, setExams] = useState<AppExam[]>(initialExams);
   const [, setReports] = useState<Record<string, ExamReport>>(initialReports);
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  const refreshCurrentUser = async () => {
+    const user = await getMe();
+    const nextUser = toCurrentUser(user);
+
+    setCurrentUser(nextUser);
+    syncStoredUser(nextUser);
+
+    return user;
+  };
+
+  useEffect(() => {
+    const accessToken = localStorage.getItem('accessToken');
+
+    if (!accessToken) {
+      setAuthLoading(false);
+      return;
+    }
+
+    let isMounted = true;
+
+    void refreshCurrentUser()
+      .then(() => {
+        if (!isMounted) {
+          return;
+        }
+      })
+      .catch(() => {
+        if (!isMounted) {
+          return;
+        }
+
+        clearStoredAuth();
+        setCurrentUser(null);
+      })
+      .finally(() => {
+        if (!isMounted) {
+          return;
+        }
+
+        setAuthLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const handleCreateExam = (payload: CreateExamPayload) => {
     const newExam: AppExam = {
@@ -58,22 +191,124 @@ export function App() {
     );
   };
 
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch {
+      // Clear local auth state even if the server-side logout request fails.
+    } finally {
+      clearStoredAuth();
+      setCurrentUser(null);
+    }
+  };
+
   return (
     <Routes>
       <Route path="/" element={<LandingRoute />} />
-      <Route path="/login" element={<LoginRoute />} />
-      <Route path="/signup" element={<SignUpRoute />} />
-      <Route path="/dashboard" element={<DashboardRoute exams={exams} />} />
-      <Route path="/history" element={<DetectionHistoryRoute />} />
-      <Route path="/exams/new" element={<CreateExamRoute onCreateExam={handleCreateExam} />} />
-      <Route path="/exams/:examId/edit" element={<EditExamRoute exams={exams} onUpdateExam={handleUpdateExam} />} />
-      <Route path="/exams" element={<ManagedExamsRoute exams={exams} />} />
-      <Route path="/exams/active-management" element={<ActiveExamManagementPageRoute exams={exams} />} />
-      <Route path="/exams/:examId/active-management" element={<ActiveExamManagementPageRoute exams={exams} />} />
-      <Route path="/exams/:examId/monitoring" element={<MonitoringRoute exams={exams} />} />
-      <Route path="/exams/:examId/live-report" element={<LiveReportRoute exams={exams} />} />
-      <Route path="/exams/:examId/report" element={<HistoryReportRoute exams={exams} />} />
-      <Route path="/exams/:examId/report/:candidateId" element={<FinalCandidateReportRoute exams={exams} />} />
+      <Route
+        path="/login"
+        element={
+          <PublicOnlyRoute authLoading={authLoading} currentUser={currentUser}>
+            <LoginRoute setCurrentUser={setCurrentUser} />
+          </PublicOnlyRoute>
+        }
+      />
+      <Route
+        path="/signup"
+        element={
+          <PublicOnlyRoute authLoading={authLoading} currentUser={currentUser}>
+            <SignUpRoute />
+          </PublicOnlyRoute>
+        }
+      />
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
+            <DashboardRoute currentUser={currentUser} exams={exams} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/history"
+        element={
+          <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
+            <DetectionHistoryRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/exams/new"
+        element={
+          <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
+            <CreateExamRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} onCreateExam={handleCreateExam} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/exams/:examId/edit"
+        element={
+          <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
+            <EditExamRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={exams} onUpdateExam={handleUpdateExam} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/exams"
+        element={
+          <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
+            <ManagedExamsRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={exams} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/exams/active-management"
+        element={
+          <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
+            <ActiveExamManagementPageRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={exams} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/exams/:examId/active-management"
+        element={
+          <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
+            <ActiveExamManagementPageRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={exams} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/exams/:examId/monitoring"
+        element={
+          <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
+            <MonitoringRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={exams} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/exams/:examId/live-report"
+        element={
+          <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
+            <LiveReportRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={exams} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/exams/:examId/report"
+        element={
+          <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
+            <HistoryReportRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={exams} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/exams/:examId/report/:candidateId"
+        element={
+          <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
+            <FinalCandidateReportRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={exams} />
+          </ProtectedRoute>
+        }
+      />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
@@ -126,7 +361,7 @@ function LandingRoute() {
   return <LandingPage onLoginClick={() => navigate('/login')} />;
 }
 
-function LoginRoute() {
+function LoginRoute({ setCurrentUser }: { setCurrentUser: (user: CurrentUser | null) => void }) {
   const navigate = useNavigate();
 
   return (
@@ -137,6 +372,7 @@ function LoginRoute() {
         localStorage.setItem('accessToken', result.accessToken);
         localStorage.setItem('proctorId', String(result.proctorId));
         localStorage.setItem('proctorName', result.name);
+        setCurrentUser(toCurrentUser(result));
         navigate('/dashboard');
       }}
       onSignUp={() => navigate('/signup')}
@@ -158,7 +394,17 @@ function SignUpRoute() {
   );
 }
 
-function DashboardRoute({ exams }: { exams: AppExam[] }) {
+function DashboardRoute({
+  currentUser,
+  onLogout,
+  onProfileRefresh,
+  exams
+}: {
+  currentUser: CurrentUser | null;
+  onLogout: () => Promise<void>;
+  onProfileRefresh: () => Promise<ProctorMeResponse>;
+  exams: AppExam[];
+}) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const activeExam = useMemo(() => exams.find((exam) => exam.status === 'in-progress') ?? null, [exams]);
@@ -166,6 +412,11 @@ function DashboardRoute({ exams }: { exams: AppExam[] }) {
   return (
     <DashboardPage
       exams={exams}
+      userName={currentUser?.name}
+      userEmail={currentUser?.email}
+      userOrganization={currentUser?.organization}
+      onLogout={onLogout}
+      onProfileRefresh={onProfileRefresh}
       selectedDate={searchParams.get('date') ?? undefined}
       onSelectDate={(selectedDate) => navigate(`/dashboard?date=${selectedDate}`)}
       onOpenExam={(examId) => {
@@ -193,11 +444,26 @@ function DashboardRoute({ exams }: { exams: AppExam[] }) {
   );
 }
 
-function CreateExamRoute({ onCreateExam }: { onCreateExam: (payload: CreateExamPayload) => void }) {
+function CreateExamRoute({
+  currentUser,
+  onLogout,
+  onProfileRefresh,
+  onCreateExam
+}: {
+  currentUser: CurrentUser | null;
+  onLogout: () => Promise<void>;
+  onProfileRefresh: () => Promise<ProctorMeResponse>;
+  onCreateExam: (payload: CreateExamPayload) => void;
+}) {
   const navigate = useNavigate();
 
   return (
     <CreateExamPage
+      userName={currentUser?.name}
+      userEmail={currentUser?.email}
+      userOrganization={currentUser?.organization}
+      onLogout={onLogout}
+      onProfileRefresh={onProfileRefresh}
       onBack={() => navigate('/dashboard')}
       onOpenDashboard={() => navigate('/dashboard')}
       onOpenExamList={() => navigate('/history')}
@@ -209,7 +475,19 @@ function CreateExamRoute({ onCreateExam }: { onCreateExam: (payload: CreateExamP
   );
 }
 
-function EditExamRoute({ exams, onUpdateExam }: { exams: AppExam[]; onUpdateExam: (examId: string, payload: CreateExamPayload) => void }) {
+function EditExamRoute({
+  currentUser,
+  onLogout,
+  onProfileRefresh,
+  exams,
+  onUpdateExam
+}: {
+  currentUser: CurrentUser | null;
+  onLogout: () => Promise<void>;
+  onProfileRefresh: () => Promise<ProctorMeResponse>;
+  exams: AppExam[];
+  onUpdateExam: (examId: string, payload: CreateExamPayload) => void;
+}) {
   const navigate = useNavigate();
   const selectedExam = useSelectedExam(exams);
 
@@ -219,6 +497,11 @@ function EditExamRoute({ exams, onUpdateExam }: { exams: AppExam[]; onUpdateExam
 
   return (
     <CreateExamPage
+      userName={currentUser?.name}
+      userEmail={currentUser?.email}
+      userOrganization={currentUser?.organization}
+      onLogout={onLogout}
+      onProfileRefresh={onProfileRefresh}
       initialExam={selectedExam}
       onBack={() => navigate(`/dashboard?date=${selectedExam.date}`)}
       onOpenDashboard={() => navigate('/dashboard')}
@@ -231,7 +514,17 @@ function EditExamRoute({ exams, onUpdateExam }: { exams: AppExam[]; onUpdateExam
   );
 }
 
-function ActiveExamManagementPageRoute({ exams }: { exams: AppExam[] }) {
+function ActiveExamManagementPageRoute({
+  currentUser,
+  onLogout,
+  onProfileRefresh,
+  exams
+}: {
+  currentUser: CurrentUser | null;
+  onLogout: () => Promise<void>;
+  onProfileRefresh: () => Promise<ProctorMeResponse>;
+  exams: AppExam[];
+}) {
   const navigate = useNavigate();
   const selectedExam = useSelectedExam(exams);
   const activeExam = useMemo(() => exams.find((exam) => exam.status === 'in-progress') ?? null, [exams]);
@@ -240,6 +533,11 @@ function ActiveExamManagementPageRoute({ exams }: { exams: AppExam[] }) {
   return (
     <ActiveExamManagementRoute
       exam={exam}
+      userName={currentUser?.name}
+      userEmail={currentUser?.email}
+      userOrganization={currentUser?.organization}
+      onLogout={onLogout}
+      onProfileRefresh={onProfileRefresh}
       onBack={() => navigate(exam?.date ? `/dashboard?date=${exam.date}` : '/dashboard')}
       onOpenDashboard={() => navigate('/dashboard')}
       onOpenExamList={() => navigate('/history')}
@@ -252,7 +550,17 @@ function ActiveExamManagementPageRoute({ exams }: { exams: AppExam[] }) {
   );
 }
 
-function MonitoringRoute({ exams }: { exams: AppExam[] }) {
+function MonitoringRoute({
+  currentUser,
+  onLogout,
+  onProfileRefresh,
+  exams
+}: {
+  currentUser: CurrentUser | null;
+  onLogout: () => Promise<void>;
+  onProfileRefresh: () => Promise<ProctorMeResponse>;
+  exams: AppExam[];
+}) {
   const navigate = useNavigate();
   const selectedExam = useSelectedExam(exams);
 
@@ -263,13 +571,28 @@ function MonitoringRoute({ exams }: { exams: AppExam[] }) {
   return (
     <MonitoringPage
       exam={selectedExam}
+      userName={currentUser?.name}
+      userEmail={currentUser?.email}
+      userOrganization={currentUser?.organization}
+      onLogout={onLogout}
+      onProfileRefresh={onProfileRefresh}
       onBack={() => navigate(`/dashboard?date=${selectedExam.date}`)}
       onDetail={() => navigate(`/exams/${selectedExam.id}/live-report`)}
     />
   );
 }
 
-function LiveReportRoute({ exams }: { exams: AppExam[] }) {
+function LiveReportRoute({
+  currentUser,
+  onLogout,
+  onProfileRefresh,
+  exams
+}: {
+  currentUser: CurrentUser | null;
+  onLogout: () => Promise<void>;
+  onProfileRefresh: () => Promise<ProctorMeResponse>;
+  exams: AppExam[];
+}) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const selectedExam = useSelectedExam(exams);
@@ -281,6 +604,11 @@ function LiveReportRoute({ exams }: { exams: AppExam[] }) {
   return (
     <LiveCandidateReportRoute
       exam={selectedExam}
+      userName={currentUser?.name}
+      userEmail={currentUser?.email}
+      userOrganization={currentUser?.organization}
+      onLogout={onLogout}
+      onProfileRefresh={onProfileRefresh}
       candidateId={searchParams.get('candidateId') ?? undefined}
       onBack={() => navigate(`/exams/${selectedExam.id}/active-management`)}
       onOpenDashboard={() => navigate('/dashboard')}
@@ -289,17 +617,51 @@ function LiveReportRoute({ exams }: { exams: AppExam[] }) {
   );
 }
 
-function ManagedExamsRoute({ exams }: { exams: AppExam[] }) {
+function ManagedExamsRoute({
+  currentUser,
+  onLogout,
+  onProfileRefresh,
+  exams
+}: {
+  currentUser: CurrentUser | null;
+  onLogout: () => Promise<void>;
+  onProfileRefresh: () => Promise<ProctorMeResponse>;
+  exams: AppExam[];
+}) {
   const navigate = useNavigate();
 
-  return <ManagedExamsPage exams={exams} onBack={() => navigate('/dashboard')} onOpenHistoryReport={(examId) => navigate(`/exams/${examId}/report`)} />;
+  return (
+    <ManagedExamsPage
+      userName={currentUser?.name}
+      userEmail={currentUser?.email}
+      userOrganization={currentUser?.organization}
+      onLogout={onLogout}
+      onProfileRefresh={onProfileRefresh}
+      exams={exams}
+      onBack={() => navigate('/dashboard')}
+      onOpenHistoryReport={(examId) => navigate(`/exams/${examId}/report`)}
+    />
+  );
 }
 
-function DetectionHistoryRoute() {
+function DetectionHistoryRoute({
+  currentUser,
+  onLogout,
+  onProfileRefresh
+}: {
+  currentUser: CurrentUser | null;
+  onLogout: () => Promise<void>;
+  onProfileRefresh: () => Promise<ProctorMeResponse>;
+}) {
   const navigate = useNavigate();
 
   return (
     <DetectionHistoryPage
+      userName={currentUser?.name}
+      userEmail={currentUser?.email}
+      userOrganization={currentUser?.organization}
+      onLogout={onLogout}
+      onProfileRefresh={onProfileRefresh}
       onBackHome={() => navigate('/dashboard')}
       onOpenDashboard={() => navigate('/dashboard')}
       onOpenExamList={() => navigate('/history')}
@@ -309,7 +671,17 @@ function DetectionHistoryRoute() {
   );
 }
 
-function HistoryReportRoute({ exams }: { exams: AppExam[] }) {
+function HistoryReportRoute({
+  currentUser,
+  onLogout,
+  onProfileRefresh,
+  exams
+}: {
+  currentUser: CurrentUser | null;
+  onLogout: () => Promise<void>;
+  onProfileRefresh: () => Promise<ProctorMeResponse>;
+  exams: AppExam[];
+}) {
   const navigate = useNavigate();
   const selectedExam = useSelectedExam(exams);
 
@@ -320,6 +692,11 @@ function HistoryReportRoute({ exams }: { exams: AppExam[] }) {
   return (
     <ReportPage
       exam={selectedExam}
+      userName={currentUser?.name}
+      userEmail={currentUser?.email}
+      userOrganization={currentUser?.organization}
+      onLogout={onLogout}
+      onProfileRefresh={onProfileRefresh}
       onBack={() => navigate(`/dashboard?date=${selectedExam.date}`)}
       onOpenDashboard={() => navigate('/dashboard')}
       onOpenExamList={() => navigate('/history')}
@@ -328,7 +705,17 @@ function HistoryReportRoute({ exams }: { exams: AppExam[] }) {
   );
 }
 
-function FinalCandidateReportRoute({ exams }: { exams: AppExam[] }) {
+function FinalCandidateReportRoute({
+  currentUser,
+  onLogout,
+  onProfileRefresh,
+  exams
+}: {
+  currentUser: CurrentUser | null;
+  onLogout: () => Promise<void>;
+  onProfileRefresh: () => Promise<ProctorMeResponse>;
+  exams: AppExam[];
+}) {
   const navigate = useNavigate();
   const selectedExam = useSelectedExam(exams);
   const { examId, candidateId } = useParams();
@@ -340,6 +727,11 @@ function FinalCandidateReportRoute({ exams }: { exams: AppExam[] }) {
   return (
     <CandidateFinalReportPage
       report={finalCandidateReports[examId]?.[candidateId] ?? null}
+      userName={currentUser?.name}
+      userEmail={currentUser?.email}
+      userOrganization={currentUser?.organization}
+      onLogout={onLogout}
+      onProfileRefresh={onProfileRefresh}
       onBackToHistory={() => navigate(`/exams/${examId}/report`)}
       onOpenDashboard={() => navigate(`/dashboard?date=${selectedExam.date}`)}
       onOpenExamList={() => navigate('/history')}

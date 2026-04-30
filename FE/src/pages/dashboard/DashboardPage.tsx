@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 
+import type { ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
 import { AdminTopNav, StatusBadge } from '@shared/ui/admin-mock';
 
@@ -12,7 +13,6 @@ const examListFilters: Array<{ label: string; value: ExamListFilter }> = [
   { label: '종료', value: 'finished' }
 ];
 
-const userName = '김감독';
 const weekdayLabels = ['일', '월', '화', '수', '목', '금', '토'];
 
 function toDateKey(date: Date) {
@@ -75,15 +75,23 @@ function getActionLabel(status: AppExam['status']) {
 
 export function DashboardPage({
   exams,
+  userName,
+  userEmail,
+  userOrganization,
   selectedDate,
   onSelectDate,
   onOpenExam,
   onOpenHistoryReport,
   onGoToCreateExam,
   onOpenDashboard,
-  onOpenExamList
+  onOpenExamList,
+  onLogout,
+  onProfileRefresh
 }: {
   exams: AppExam[];
+  userName?: string;
+  userEmail?: string | null;
+  userOrganization?: string | null;
   selectedDate?: string;
   onSelectDate: (date: string) => void;
   onOpenExam: (examId: string) => void;
@@ -91,6 +99,8 @@ export function DashboardPage({
   onGoToCreateExam: () => void;
   onOpenDashboard: () => void;
   onOpenExamList: () => void;
+  onLogout?: () => Promise<void> | void;
+  onProfileRefresh?: () => Promise<ProctorMeResponse>;
   onOpenManagedExams: () => void;
   onOpenActiveExamManagement: () => void;
 }) {
@@ -162,7 +172,7 @@ export function DashboardPage({
 
   return (
     <main className="min-h-screen bg-[#f5f8ff] pb-5 text-slate-950">
-      <AdminTopNav userName={userName} onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} />
+      <AdminTopNav userName={userName} userEmail={userEmail} userOrganization={userOrganization} onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} onLogout={onLogout} onProfileRefresh={onProfileRefresh} />
 
       <div className="mx-auto mt-6 grid max-w-7xl gap-6 px-6 lg:grid-cols-[1.08fr_0.8fr]">
         <section>
