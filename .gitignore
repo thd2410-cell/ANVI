@@ -524,3 +524,6 @@ obj/
 
 # .vscode
 .vscode
+
+# Local-only working notes
+.local/

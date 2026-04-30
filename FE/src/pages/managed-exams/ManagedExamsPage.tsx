@@ -1,12 +1,23 @@
+import type { ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
 import { AdminShell, PrimaryButton, SecondaryButton, StatusBadge } from '@shared/ui/admin-mock';
 
 export function ManagedExamsPage({
   exams,
+  userName,
+  userEmail,
+  userOrganization,
+  onLogout,
+  onProfileRefresh,
   onBack,
   onOpenHistoryReport
 }: {
   exams: AppExam[];
+  userName?: string;
+  userEmail?: string | null;
+  userOrganization?: string | null;
+  onLogout?: () => Promise<void> | void;
+  onProfileRefresh?: () => Promise<ProctorMeResponse>;
   onBack: () => void;
   onOpenHistoryReport: (examId: string) => void;
 }) {
@@ -15,7 +26,12 @@ export function ManagedExamsPage({
   return (
     <AdminShell
       title="전체 시험 목록"
-      subtitle="이 계정에 예약되었거나 진행/종료된 시험을 확인합니다."
+      subtitle="계정에 연결된 예정, 진행, 종료 시험을 확인합니다."
+      userName={userName}
+      userEmail={userEmail}
+      userOrganization={userOrganization}
+      onLogout={onLogout}
+      onProfileRefresh={onProfileRefresh}
       actions={<SecondaryButton onClick={onBack}>시험 관리로 돌아가기</SecondaryButton>}
     >
       <div className="space-y-4">

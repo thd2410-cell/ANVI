@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 
+import type { ProctorMeResponse } from '@shared/api';
 import { AdminTopNav } from '@shared/ui/admin-mock';
 
 type HistoryFilter = 'all' | 'fraud' | 'suspicious' | 'processed' | 'confirmed' | 'false-positive' | 'pending';
@@ -26,6 +27,11 @@ type DetectionHistoryEntry = {
 };
 
 type DetectionHistoryPageProps = {
+  userName?: string;
+  userEmail?: string | null;
+  userOrganization?: string | null;
+  onLogout?: () => Promise<void> | void;
+  onProfileRefresh?: () => Promise<ProctorMeResponse>;
   onBackHome?: () => void;
   onOpenDetail?: (entry: DetectionHistoryEntry) => void;
   onOpenDashboard?: () => void;
@@ -215,7 +221,7 @@ function getResolutionLabel(resolution: DetectionHistoryEntry['resolution']) {
   return '미처리';
 }
 
-export function DetectionHistoryPage({ onBackHome, onOpenDetail, onOpenDashboard, onOpenExamList, onDownloadExcel }: DetectionHistoryPageProps) {
+export function DetectionHistoryPage({ userName, userEmail, userOrganization, onLogout, onProfileRefresh, onBackHome, onOpenDetail, onOpenDashboard, onOpenExamList, onDownloadExcel }: DetectionHistoryPageProps) {
   const [selectedExamId, setSelectedExamId] = useState('exam-1');
   const [selectedCandidateId, setSelectedCandidateId] = useState('all');
   const [activeFilter, setActiveFilter] = useState<HistoryFilter>('all');
@@ -260,7 +266,7 @@ export function DetectionHistoryPage({ onBackHome, onOpenDetail, onOpenDashboard
 
   return (
     <main className="min-h-screen bg-[#f5f8ff] pb-7 text-slate-950">
-      <AdminTopNav userName="김감독" onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} />
+      <AdminTopNav userName={userName} userEmail={userEmail} userOrganization={userOrganization} onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} onLogout={onLogout} onProfileRefresh={onProfileRefresh} />
 
       <div className="mx-auto mt-6 max-w-7xl px-6">
         <button type="button" onClick={onBackHome} className="text-sm font-semibold text-blue-600 transition hover:text-blue-500">

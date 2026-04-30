@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import * as XLSX from 'xlsx';
 
+import type { ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
 import { AdminTopNav } from '@shared/ui/admin-mock';
 
@@ -17,7 +18,6 @@ export type CreateExamPayload = {
   applicants: number;
 };
 
-const userName = '관리자';
 const accessUrl = 'https://exam.anvi.io/a3xk92';
 const weekdayLabels = ['일', '월', '화', '수', '목', '금', '토'];
 const hourOptions = Array.from({ length: 24 }, (_, index) => `${index}`.padStart(2, '0'));
@@ -129,16 +129,26 @@ function parseCandidateRows(rows: unknown[][]) {
 
 export function CreateExamPage({
   initialExam,
+  userName,
+  userEmail,
+  userOrganization,
   onBack,
   onOpenDashboard,
   onOpenExamList,
-  onSubmit
+  onSubmit,
+  onLogout,
+  onProfileRefresh
 }: {
   initialExam?: AppExam | null;
+  userName?: string;
+  userEmail?: string | null;
+  userOrganization?: string | null;
   onBack: () => void;
   onOpenDashboard?: () => void;
   onOpenExamList?: () => void;
   onSubmit: (payload: CreateExamPayload) => void;
+  onLogout?: () => Promise<void> | void;
+  onProfileRefresh?: () => Promise<ProctorMeResponse>;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const defaultSchedule = useMemo(() => getDefaultSchedule(), []);
@@ -298,7 +308,7 @@ export function CreateExamPage({
 
   return (
     <main className="min-h-screen bg-[#f5f8ff] pb-7 text-slate-950">
-      <AdminTopNav userName={userName} onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} />
+      <AdminTopNav userName={userName} userEmail={userEmail} userOrganization={userOrganization} onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} onLogout={onLogout} onProfileRefresh={onProfileRefresh} />
 
       <div className="mx-auto mt-6 max-w-7xl px-6">
         <button type="button" onClick={onBack} className="text-sm font-black text-blue-600">
