@@ -26,13 +26,45 @@ data class DetectionResult(
  */
 class ObjectDetector(
     private val context: Context,
-    private val modelPath: String = "yolo26n_int8.tflite", 
+    private val modelPath: String = "yolo26n_int8.tflite",
+    private val classNames: Array<String> = COCO_CLASSES,
 ) {
     private var interpreter: Interpreter? = null
     var onDetections: ((List<DetectionResult>) -> Unit)? = null
 
     init {
         setup()
+    }
+
+    companion object {
+        /** YOLOv8 기본 80 클래스 — 기존 monitoring 모듈 호환용. */
+        val COCO_CLASSES = arrayOf(
+            "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat", "traffic light",
+            "fire hydrant", "stop sign", "parking meter", "bench", "bird", "cat", "dog", "horse", "sheep", "cow",
+            "elephant", "bear", "zebra", "giraffe", "backpack", "umbrella", "handbag", "tie", "suitcase", "frisbee",
+            "skis", "snowboard", "sports ball", "kite", "baseball bat", "baseball glove", "skateboard", "surfboard",
+            "tennis racket", "bottle", "wine glass", "cup", "fork", "knife", "spoon", "bowl", "banana", "apple",
+            "sandwich", "orange", "broccoli", "carrot", "hot dog", "pizza", "donut", "cake", "chair", "couch",
+            "potted plant", "bed", "dining table", "toilet", "tv", "laptop", "mouse", "remote", "keyboard", "cell phone",
+            "microwave", "oven", "toaster", "sink", "refrigerator", "book", "clock", "vase", "scissors", "teddy bear",
+            "hair drier", "toothbrush"
+        )
+
+        /**
+         * ANVI 부정행위 탐지 모델의 8 클래스. 인덱스 = YOLO 모델 출력 classId.
+         * docs/class_schema.md 와 동기화 필수.
+         */
+        val ANVI_CLASSES = arrayOf(
+            "book", "cell_phone", "earphone", "examinee",
+            "extra_person", "laptop", "mask", "smartwatch"
+        )
+
+        /**
+         * 부정행위 의심 클래스 ID 집합 (ANVI_CLASSES 기준).
+         * examinee(3): 응시자 본인이라 정상.
+         * mask(6): 정책에 따라 허용/금지가 갈려 일단 위반 그룹에서 제외.
+         */
+        val ANVI_CHEATING_CLASS_IDS = setOf(0, 1, 2, 4, 5, 7)
     }
 
     private fun loadModelFile(context: Context, modelPath: String): MappedByteBuffer {
@@ -67,8 +99,23 @@ class ObjectDetector(
         }
     }
 
+    /**
+     * 비동기 콜백 스타일 추론 — 기존 monitoring 모듈(CameraPreview 등) 호환용.
+     * 내부적으로 detectBlocking을 호출하고 결과를 onDetections에 전달.
+     */
     fun detect(bitmap: Bitmap, rotationDegrees: Int) {
-        if (interpreter == null) return
+        val results = detectBlocking(bitmap, rotationDegrees)
+        onDetections?.invoke(results)
+    }
+
+    /**
+     * 동기 추론. 환경 촬영 결과 분석처럼 12장을 순차 처리할 때 사용.
+     *
+     * @param rotationDegrees 카메라 센서 방향 보정값 (이미 회전된 비트맵엔 0)
+     * @return 좌표가 [0~1] 정규화된 검출 결과 (signal 0.25 이상)
+     */
+    fun detectBlocking(bitmap: Bitmap, rotationDegrees: Int): List<DetectionResult> {
+        if (interpreter == null) return emptyList()
 
         // 기기 센서 방향에 맞춰 프레임 회전 각도 보정 (가로/세로 모드 대응)
         val matrix = android.graphics.Matrix().apply {
@@ -116,30 +163,18 @@ class ObjectDetector(
         
         interpreter?.run(byteBuffer, outputBuffer)
 
-        // NMS(Non-Maximum Suppression) 이후의 최종 결과 파싱 및 콜백 전달
+        // NMS(Non-Maximum Suppression) 이후의 최종 결과 파싱
         val detections = outputBuffer[0]
         val results = mutableListOf<DetectionResult>()
-        
-        val cocoClasses = arrayOf(
-            "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat", "traffic light",
-            "fire hydrant", "stop sign", "parking meter", "bench", "bird", "cat", "dog", "horse", "sheep", "cow",
-            "elephant", "bear", "zebra", "giraffe", "backpack", "umbrella", "handbag", "tie", "suitcase", "frisbee",
-            "skis", "snowboard", "sports ball", "kite", "baseball bat", "baseball glove", "skateboard", "surfboard",
-            "tennis racket", "bottle", "wine glass", "cup", "fork", "knife", "spoon", "bowl", "banana", "apple",
-            "sandwich", "orange", "broccoli", "carrot", "hot dog", "pizza", "donut", "cake", "chair", "couch",
-            "potted plant", "bed", "dining table", "toilet", "tv", "laptop", "mouse", "remote", "keyboard", "cell phone",
-            "microwave", "oven", "toaster", "sink", "refrigerator", "book", "clock", "vase", "scissors", "teddy bear",
-            "hair drier", "toothbrush"
-        )
 
         for (i in 0 until 300) {
             val boxData = detections[i]
             val score = boxData[4]
-            
+
             // 신뢰도(Confidence) 커트라인 완화 (모바일 양자화 모델은 0.25 추천)
             if (score >= 0.25f) {
                 val clsId = boxData[5].toInt()
-                val clsName = if (clsId in cocoClasses.indices) cocoClasses[clsId] else "Unknown"
+                val clsName = if (clsId in classNames.indices) classNames[clsId] else "Unknown"
 
                 // 결과 좌표 [0.0 ~ 1.0]는 패딩된(640x640) 기준이므로 원본 비율에 맞게 좌표 복원(Unpad)
                 val paddedXMin = boxData[0] * targetSize
@@ -165,9 +200,8 @@ class ObjectDetector(
                 )
             }
         }
-        
-        // 탐지 결과 UI로 전달
-        onDetections?.invoke(results)
+
+        return results
     }
 
     fun close() {
