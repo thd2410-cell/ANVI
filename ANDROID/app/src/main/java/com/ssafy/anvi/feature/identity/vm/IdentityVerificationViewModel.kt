@@ -62,6 +62,12 @@ class IdentityVerificationViewModel(application: Application) : AndroidViewModel
 
         val startTime = System.currentTimeMillis()
         viewModelScope.launch {
+            // 엔진이 아직 로드되지 않았다면 추론 직전에 다시 시도
+            if (!vlmEngine.isReady) {
+                Log.e("IdentityVM", "VLM 엔진이 준비되지 않아 재초기화를 시도합니다...")
+                vlmEngine.initialize()
+            }
+
             _uiState.update { it.copy(isRefreshing = true, isProcessing = true) }
 
             try {
@@ -79,17 +85,6 @@ class IdentityVerificationViewModel(application: Application) : AndroidViewModel
                         finalName = name
                         finalBirth = birth
                     }
-                    IdentityTestMode.VLM_ONLY -> {
-                        Log.e("IdentityVM", "VLM 추론 시작 (약 5~10초 소요)...")
-                        val response = vlmEngine.generateResponse(
-                            prompt = queryGenerator.generateVlmQuery(),
-                            image = bitmap
-                        )
-                        Log.e("IdentityVM", "VLM 결과 원문: [$response]")
-                        val (name, birth) = queryGenerator.parseResponse(response)
-                        finalName = name
-                        finalBirth = birth
-                    }
                     IdentityTestMode.OCR_VLM_MIX -> {
                         val rawText = ocrEngine.extractText(bitmap, 0)
                         Log.e("IdentityVM", "MIX 모드 OCR 결과: [$rawText]")
@@ -97,7 +92,7 @@ class IdentityVerificationViewModel(application: Application) : AndroidViewModel
                             prompt = queryGenerator.generateOcrQuery(rawText)
                         )
                         Log.e("IdentityVM", "MIX 모드 VLM 결과: [$response]")
-                        val (name, birth) = queryGenerator.parseResponse(response)
+                        val (name, birth) = queryGenerator.parseResponse(response, rawText)
                         finalName = name
                         finalBirth = birth
                     }
