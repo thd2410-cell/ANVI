@@ -51,6 +51,11 @@ public enum ErrorCode {
     EXAMINEE_PIN_GENERATION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "EXAMINEE-005", "PIN 코드 생성에 실패했습니다. 잠시 후 다시 시도해 주세요."),
     EXAMINEE_DUPLICATE_EMAIL(HttpStatus.CONFLICT, "EXAMINEE-006", "해당 시험에 이미 등록된 이메일입니다."),
 
+    // Detection
+    DETECTION_NOT_FOUND(HttpStatus.NOT_FOUND, "DETECTION-001", "해당 감지 로그를 찾을 수 없습니다."),
+    DETECTION_ACCESS_DENIED(HttpStatus.FORBIDDEN, "DETECTION-002", "해당 감지 로그에 대한 권한이 없습니다."),
+    DETECTION_FILTER_REQUIRED(HttpStatus.BAD_REQUEST, "DETECTION-003", "examineeId 또는 examId 중 하나는 필수입니다."),
+
     // Example Domain
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON-004", "요청한 리소스를 찾을 수 없습니다.");
 

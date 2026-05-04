@@ -443,6 +443,35 @@ class ExamControllerTest {
                 .andExpect(jsonPath("$.data.statusHistory[0].examStatusId").value(1));
     }
 
+    // ============================================================ GET /exam/{id}/dashboard (3.8)
+    @Test
+    @DisplayName("시험 대시보드 조회 성공 시 200 응답과 examineeCounts/detectionCounts 를 반환한다.")
+    void dashboard_Success() throws Exception {
+        ExamResponseDto.ExamSnapshot examSnapshot = ExamResponseDto.ExamSnapshot.builder()
+                .examId(10)
+                .title("SSAFY 알고리즘 테스트")
+                .scheduledStart(LocalDateTime.of(2026, 4, 28, 14, 0))
+                .scheduledEnd(LocalDateTime.of(2026, 4, 28, 16, 0))
+                .currentStatus("IN_PROGRESS")
+                .build();
+        ExamResponseDto.ExamineeCounts examineeCounts = ExamResponseDto.ExamineeCounts.of(
+                48L, 1L, 45L, 0L, 0L);
+        ExamResponseDto.DetectionCounts detectionCounts = ExamResponseDto.DetectionCounts.of(
+                3L, 4L, 5L, 1L, 1L);
+        when(examService.dashboard(PROCTOR_ID, 10)).thenReturn(
+                ExamResponseDto.Dashboard.of(examSnapshot, examineeCounts, detectionCounts));
+
+        mockMvc.perform(get("/api/v1/web/exam/10/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.exam.examId").value(10))
+                .andExpect(jsonPath("$.data.examineeCounts.total").value(48))
+                .andExpect(jsonPath("$.data.examineeCounts.connected").value(45))
+                .andExpect(jsonPath("$.data.examineeCounts.disconnected").value(0))
+                .andExpect(jsonPath("$.data.detectionCounts.total").value(7))
+                .andExpect(jsonPath("$.data.detectionCounts.pending").value(5));
+    }
+
     // ============================================================ AuthenticationPrincipal 주입 헬퍼
     @TestConfiguration
     static class AuthenticationPrincipalResolverConfig implements WebMvcConfigurer {

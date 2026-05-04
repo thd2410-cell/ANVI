@@ -1,5 +1,6 @@
 package com.ssafy.anvi.web.domain.examinee.service;
 
+import com.ssafy.anvi.web.domain.detection.repository.DetectionLogRepository;
 import com.ssafy.anvi.web.domain.exam.entity.Exam;
 import com.ssafy.anvi.web.domain.exam.entity.ExamStatus;
 import com.ssafy.anvi.web.domain.exam.repository.ExamRepository;
@@ -51,6 +52,7 @@ class ExamineeServiceTest {
     @Mock private ExamineeStatusRepository examineeStatusRepository;
     @Mock private ExamRepository examRepository;
     @Mock private ExamStatusRepository examStatusRepository;
+    @Mock private DetectionLogRepository detectionLogRepository;
     @Mock private PinGenerator pinGenerator;
     @Mock private MailDispatcher mailDispatcher;
 
@@ -447,7 +449,7 @@ class ExamineeServiceTest {
     // ============================================================ 4.4 목록
 
     @Test
-    @DisplayName("목록 조회 시 권한 검증 후 currentStatus 매핑 + precheckDone=false.")
+    @DisplayName("목록 조회 시 권한 검증 후 currentStatus 매핑 + precheckDone=false + detectionStats batch 집계 (N+1 회피).")
     void list_Success() {
         Exam exam = examWithProctor(PROCTOR_ID);
         given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
@@ -461,13 +463,25 @@ class ExamineeServiceTest {
         List<Object[]> latestRows = List.<Object[]>of(new Object[]{101, "TKR_CON", null});
         given(examineeStatusRepository.findLatestByExamineeIds(anyList())).willReturn(latestRows);
 
+        // detection batch: 101 → CHEATING=2, SUSPICIOUS=3 / 102 → 통계 없음
+        List<Object[]> detRows = List.<Object[]>of(
+                new Object[]{101, "CHEATING", 2L},
+                new Object[]{101, "SUSPICIOUS", 3L}
+        );
+        given(detectionLogRepository.countByExamineeIdsGroupByType(anyList())).willReturn(detRows);
+
         ExamineeResponseDto.ExamineeList resp = examineeService.list(PROCTOR_ID, EXAM_ID, 0, 20);
 
         assertThat(resp.getTotalElements()).isEqualTo(2);
         assertThat(resp.getExaminees()).hasSize(2);
         assertThat(resp.getExaminees().get(0).getCurrentStatus()).isEqualTo("CONNECTED");
         assertThat(resp.getExaminees().get(0).getPrecheckDone()).isFalse();
+        assertThat(resp.getExaminees().get(0).getDetectionStats().getCheating()).isEqualTo(2L);
+        assertThat(resp.getExaminees().get(0).getDetectionStats().getSuspicious()).isEqualTo(3L);
         assertThat(resp.getExaminees().get(1).getCurrentStatus()).isEqualTo("REGISTERED");
+        // 102 — 통계 없음 → zero()
+        assertThat(resp.getExaminees().get(1).getDetectionStats().getCheating()).isEqualTo(0L);
+        assertThat(resp.getExaminees().get(1).getDetectionStats().getSuspicious()).isEqualTo(0L);
     }
 
     // ============================================================ 4.5 상세
@@ -536,6 +550,126 @@ class ExamineeServiceTest {
         assertThat(resp.getStatusHistory()).hasSize(2);
         assertThat(resp.getStatusHistory().get(0).getCode()).isEqualTo("TKR_CON");
         assertThat(resp.getStatusHistory().get(1).getCode()).isEqualTo("TKR_REG");
+    }
+
+    // ============================================================ 4.8 응시자 상세 dashboard
+
+    @Test
+    @DisplayName("dashboard: 정상 — examinee/exam/통계 3종 모두 채워진 응답.")
+    void dashboard_Success() {
+        Examinee examinee = examineeWithProctor(PROCTOR_ID, "이OO", "lee@s.com", "111111");
+        Exam exam = examinee.getExam();
+        given(examineeRepository.findByIdAndDeletedFalse(EXAMINEE_ID)).willReturn(Optional.of(examinee));
+
+        // 첫 CONNECTED 이력
+        ExamineeStatus connected = examineeStatusRow(examinee, ExamineeStatusCode.CONNECTED.dbCode());
+        ReflectionTestUtils.setField(connected, "changedAt", LocalDateTime.of(2026, 4, 10, 13, 52));
+        given(examineeStatusRepository.findFirstByExamineeIdAndCodeOrderByChangedAtAsc(
+                EXAMINEE_ID, ExamineeStatusCode.CONNECTED.dbCode()))
+                .willReturn(Optional.of(connected));
+
+        // 응시자 현재 상태 — CONNECTED
+        given(examineeStatusRepository.findTopByExamineeIdOrderByChangedAtDescIdDesc(EXAMINEE_ID))
+                .willReturn(Optional.of(connected));
+
+        // 시험 현재 상태 — IN_PROGRESS
+        ExamStatus examStatus = ExamStatus.of(exam, ExamStatusCode.IN_PROGRESS.dbCode());
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(exam.getId()))
+                .willReturn(Optional.of(examStatus));
+
+        // detection_type — CHEATING=2, SUSPICIOUS=3
+        given(detectionLogRepository.countByDetectionTypeForExaminee(EXAMINEE_ID))
+                .willReturn(List.<Object[]>of(
+                        new Object[]{"CHEATING", 2L},
+                        new Object[]{"SUSPICIOUS", 3L}));
+
+        // verdict — pending=4, confirmed=1, falsePositive=0
+        given(detectionLogRepository.countByVerdictForExaminee(EXAMINEE_ID))
+                .willReturn(new Object[]{4L, 1L, 0L});
+
+        // vlmScenario — PHN_001=1, GAZ_001=2
+        given(detectionLogRepository.countByVlmScenarioForExaminee(EXAMINEE_ID))
+                .willReturn(List.<Object[]>of(
+                        new Object[]{"GAZ_001", 2L},
+                        new Object[]{"PHN_001", 1L}));
+
+        ExamineeResponseDto.Dashboard resp = examineeService.dashboard(PROCTOR_ID, EXAMINEE_ID);
+
+        assertThat(resp.getExaminee().getName()).isEqualTo("이OO");
+        assertThat(resp.getExaminee().getCurrentStatus()).isEqualTo("CONNECTED");
+        assertThat(resp.getExaminee().getConnectedAt()).isEqualTo(LocalDateTime.of(2026, 4, 10, 13, 52));
+        assertThat(resp.getExaminee().getDeviceConnectionStatus()).isNull();
+        assertThat(resp.getExam().getCurrentStatus()).isEqualTo("IN_PROGRESS");
+        assertThat(resp.getDetectionStats().getTotal()).isEqualTo(5L);
+        assertThat(resp.getDetectionStats().getByType().getCheating()).isEqualTo(2L);
+        assertThat(resp.getDetectionStats().getByType().getSuspicious()).isEqualTo(3L);
+        assertThat(resp.getDetectionStats().getByVerdict().getPending()).isEqualTo(4L);
+        assertThat(resp.getDetectionStats().getByVerdict().getConfirmed()).isEqualTo(1L);
+        assertThat(resp.getDetectionStats().getByVerdict().getFalsePositive()).isEqualTo(0L);
+        assertThat(resp.getDetectionStats().getByVlmScenario()).hasSize(2);
+        assertThat(resp.getDetectionStats().getByVlmScenario().get(0).getCode()).isEqualTo("GAZ_001");
+    }
+
+    @Test
+    @DisplayName("dashboard: 첫 CONNECTED 이력 없음 → connectedAt = null.")
+    void dashboard_NoConnectedHistory_NullConnectedAt() {
+        Examinee examinee = examineeWithProctor(PROCTOR_ID, "이OO", "lee@s.com", "111111");
+        given(examineeRepository.findByIdAndDeletedFalse(EXAMINEE_ID)).willReturn(Optional.of(examinee));
+        given(examineeStatusRepository.findFirstByExamineeIdAndCodeOrderByChangedAtAsc(
+                EXAMINEE_ID, ExamineeStatusCode.CONNECTED.dbCode()))
+                .willReturn(Optional.empty());
+        given(examineeStatusRepository.findTopByExamineeIdOrderByChangedAtDescIdDesc(EXAMINEE_ID))
+                .willReturn(Optional.empty());
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.empty());
+        given(detectionLogRepository.countByDetectionTypeForExaminee(EXAMINEE_ID)).willReturn(List.of());
+        given(detectionLogRepository.countByVerdictForExaminee(EXAMINEE_ID))
+                .willReturn(new Object[]{0L, 0L, 0L});
+        given(detectionLogRepository.countByVlmScenarioForExaminee(EXAMINEE_ID)).willReturn(List.of());
+
+        ExamineeResponseDto.Dashboard resp = examineeService.dashboard(PROCTOR_ID, EXAMINEE_ID);
+
+        assertThat(resp.getExaminee().getConnectedAt()).isNull();
+        assertThat(resp.getExaminee().getCurrentStatus()).isEqualTo("REGISTERED");
+        // exam 이력 0건 → SCHEDULED 디폴트
+        assertThat(resp.getExam().getCurrentStatus()).isEqualTo("SCHEDULED");
+    }
+
+    @Test
+    @DisplayName("dashboard: 감지 로그 0건 → total=0, byType/byVerdict 모두 0, byVlmScenario 빈 리스트.")
+    void dashboard_NoDetections_AllZeros() {
+        Examinee examinee = examineeWithProctor(PROCTOR_ID, "이OO", "lee@s.com", "111111");
+        given(examineeRepository.findByIdAndDeletedFalse(EXAMINEE_ID)).willReturn(Optional.of(examinee));
+        given(examineeStatusRepository.findFirstByExamineeIdAndCodeOrderByChangedAtAsc(
+                EXAMINEE_ID, ExamineeStatusCode.CONNECTED.dbCode()))
+                .willReturn(Optional.empty());
+        given(examineeStatusRepository.findTopByExamineeIdOrderByChangedAtDescIdDesc(EXAMINEE_ID))
+                .willReturn(Optional.empty());
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.empty());
+        given(detectionLogRepository.countByDetectionTypeForExaminee(EXAMINEE_ID)).willReturn(List.of());
+        given(detectionLogRepository.countByVerdictForExaminee(EXAMINEE_ID))
+                .willReturn(new Object[]{0L, 0L, 0L});
+        given(detectionLogRepository.countByVlmScenarioForExaminee(EXAMINEE_ID)).willReturn(List.of());
+
+        ExamineeResponseDto.Dashboard resp = examineeService.dashboard(PROCTOR_ID, EXAMINEE_ID);
+
+        assertThat(resp.getDetectionStats().getTotal()).isEqualTo(0L);
+        assertThat(resp.getDetectionStats().getByType().getCheating()).isEqualTo(0L);
+        assertThat(resp.getDetectionStats().getByType().getSuspicious()).isEqualTo(0L);
+        assertThat(resp.getDetectionStats().getByVerdict().getPending()).isEqualTo(0L);
+        assertThat(resp.getDetectionStats().getByVlmScenario()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("dashboard: 타 감독관 응시자 → EXAMINEE_NOT_FOUND.")
+    void dashboard_OtherProctor_ReturnsExamineeNotFound() {
+        Examinee examinee = examineeWithProctor(OTHER_PROCTOR_ID, "이OO", "lee@s.com", "111111");
+        given(examineeRepository.findByIdAndDeletedFalse(EXAMINEE_ID)).willReturn(Optional.of(examinee));
+
+        assertThatThrownBy(() -> examineeService.dashboard(PROCTOR_ID, EXAMINEE_ID))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.EXAMINEE_NOT_FOUND);
     }
 
     // ============================================================ 권한 — 응시자 스코프

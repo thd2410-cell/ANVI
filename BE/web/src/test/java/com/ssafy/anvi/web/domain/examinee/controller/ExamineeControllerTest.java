@@ -310,6 +310,54 @@ class ExamineeControllerTest {
                 .andExpect(jsonPath("$.data.statusHistory[0].code").value("TKR_REG"));
     }
 
+    // ============================================================ 4.8 GET /examinee/{id}/dashboard
+    @Test
+    @DisplayName("응시자 대시보드 조회 성공 시 200 응답과 examinee/exam/detectionStats 를 반환한다.")
+    void dashboard_Success() throws Exception {
+        ExamineeResponseDto.ExamineeSnapshot examineeSnapshot = ExamineeResponseDto.ExamineeSnapshot.builder()
+                .examineeId(EXAMINEE_ID)
+                .name("이OO")
+                .currentStatus("CONNECTED")
+                .connectedAt(LocalDateTime.of(2026, 4, 10, 13, 52))
+                .deviceConnectionStatus(null)
+                .build();
+        ExamineeResponseDto.ExamSnapshot examSnapshot = ExamineeResponseDto.ExamSnapshot.builder()
+                .examId(EXAM_ID)
+                .title("SSAFY 알고리즘 테스트")
+                .scheduledStart(LocalDateTime.of(2026, 4, 10, 14, 0))
+                .scheduledEnd(LocalDateTime.of(2026, 4, 10, 16, 0))
+                .currentStatus("IN_PROGRESS")
+                .build();
+        ExamineeResponseDto.DetectionStats stats = ExamineeResponseDto.DetectionStats.of(
+                5L,
+                ExamineeResponseDto.DetectionTypeCount.of(2L, 3L),
+                ExamineeResponseDto.VerdictCount.of(4L, 1L, 0L),
+                List.of(ExamineeResponseDto.VlmScenarioCount.of("PHN_001", 1L)));
+        when(examineeService.dashboard(PROCTOR_ID, EXAMINEE_ID))
+                .thenReturn(ExamineeResponseDto.Dashboard.of(examineeSnapshot, examSnapshot, stats));
+
+        mockMvc.perform(get("/api/v1/web/examinee/100/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.examinee.name").value("이OO"))
+                .andExpect(jsonPath("$.data.examinee.currentStatus").value("CONNECTED"))
+                .andExpect(jsonPath("$.data.exam.currentStatus").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.data.detectionStats.total").value(5))
+                .andExpect(jsonPath("$.data.detectionStats.byType.cheating").value(2))
+                .andExpect(jsonPath("$.data.detectionStats.byVerdict.pending").value(4));
+    }
+
+    @Test
+    @DisplayName("응시자 대시보드 조회 시 미존재면 404 EXAMINEE-001.")
+    void dashboard_NotFound_Returns404() throws Exception {
+        when(examineeService.dashboard(PROCTOR_ID, EXAMINEE_ID))
+                .thenThrow(new BusinessException(ErrorCode.EXAMINEE_NOT_FOUND));
+
+        mockMvc.perform(get("/api/v1/web/examinee/100/dashboard"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("EXAMINEE-001"));
+    }
+
     // ============================================================ AuthenticationPrincipal 주입 헬퍼
     @TestConfiguration
     static class AuthenticationPrincipalResolverConfig implements WebMvcConfigurer {

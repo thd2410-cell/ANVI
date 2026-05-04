@@ -251,7 +251,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **3.1.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/exams
+**Base URL :** https://{서버주소}/api/v1/web/exam
 
 **Method : POST**
 
@@ -286,7 +286,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **3.2.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/exams
+**Base URL :** https://{서버주소}/api/v1/web/exam
 
 **Method : GET**
 
@@ -322,7 +322,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **3.3.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/exams/{examId}
+**Base URL :** https://{서버주소}/api/v1/web/exam/{examId}
 
 **Method : GET**
 
@@ -358,7 +358,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **3.4.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/exams/{examId}
+**Base URL :** https://{서버주소}/api/v1/web/exam/{examId}
 
 **Method : PATCH**
 
@@ -391,7 +391,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **3.5.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/exams/{examId}
+**Base URL :** https://{서버주소}/api/v1/web/exam/{examId}
 
 **Method : DELETE**
 
@@ -417,7 +417,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **3.6.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/exams/{examId}/status
+**Base URL :** https://{서버주소}/api/v1/web/exam/{examId}/status
 
 **Method : POST**
 
@@ -446,7 +446,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **3.7.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/exams/{examId}/status/history
+**Base URL :** https://{서버주소}/api/v1/web/exam/{examId}/status/history
 
 **Method : GET**
 
@@ -477,7 +477,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **4.1.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/exams/{examId}/examinees
+**Base URL :** https://{서버주소}/api/v1/web/exam/{examId}/examinee
 
 **Method : POST**
 
@@ -508,7 +508,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **4.2.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/examinees/{examineeId}
+**Base URL :** https://{서버주소}/api/v1/web/examinee/{examineeId}
 
 **Method : PATCH**
 
@@ -537,7 +537,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **4.3.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/examinees/{examineeId}/pin
+**Base URL :** https://{서버주소}/api/v1/web/examinee/{examineeId}/pin
 
 **Method : POST**
 
@@ -565,7 +565,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **4.4.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/exams/{examId}/examinees
+**Base URL :** https://{서버주소}/api/v1/web/exam/{examId}/examinee
 
 **Method : GET**
 
@@ -599,7 +599,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **4.5.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/examinees/{examineeId}
+**Base URL :** https://{서버주소}/api/v1/web/examinee/{examineeId}
 
 **Method : GET**
 
@@ -639,7 +639,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **4.6.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/examinees/{examineeId}
+**Base URL :** https://{서버주소}/api/v1/web/examinee/{examineeId}
 
 **Method : DELETE**
 
@@ -665,7 +665,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **4.7.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/examinees/{examineeId}/status/history
+**Base URL :** https://{서버주소}/api/v1/web/examinee/{examineeId}/status/history
 
 **Method : GET**
 
@@ -696,7 +696,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **5.1.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/detection-logs
+**Base URL :** https://{서버주소}/api/v1/web/detection-log
 
 **Method : GET**
 
@@ -735,7 +735,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **5.2.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/detection-logs/{logId}
+**Base URL :** https://{서버주소}/api/v1/web/detection-log/{logId}
 
 **Method : GET**
 
@@ -771,7 +771,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **5.3.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/detection-logs/{logId}/verdict
+**Base URL :** https://{서버주소}/api/v1/web/detection-log/{logId}/verdict
 
 **Method : PATCH**
 
@@ -800,7 +800,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **5.4.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/devices/{deviceId}/status/history
+**Base URL :** https://{서버주소}/api/v1/web/device/{deviceId}/status/history
 
 **Method : GET**
 
@@ -829,7 +829,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **5.5.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/detection-logs/{logId}/status/history
+**Base URL :** https://{서버주소}/api/v1/web/detection-log/{logId}/status/history
 
 **Method : GET**
 
@@ -860,7 +860,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **6.1.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/exams/{examId}/sse
+**Base URL :** https://{서버주소}/api/v1/web/exam/{examId}/sse
 
 **Method : GET (SSE)**
 
@@ -890,7 +890,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **7.1.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/exams/{examId}/reports
+**Base URL :** https://{서버주소}/api/v1/web/exam/{examId}/report
 
 **Method : POST**
 
@@ -919,7 +919,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **7.2.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/exams/{examId}/reports
+**Base URL :** https://{서버주소}/api/v1/web/exam/{examId}/report
 
 **Method : GET**
 
@@ -949,7 +949,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **7.3.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/web/reports/{reportId}/download-url
+**Base URL :** https://{서버주소}/api/v1/web/report/{reportId}/download-url
 
 **Method : GET**
 
@@ -978,7 +978,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **8.1.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/codes
+**Base URL :** https://{서버주소}/api/v1/code
 
 **Method : GET**
 
@@ -1007,7 +1007,7 @@ Android App (APP 서버)  |  감독관 웹 (WEB 서버)
 
 ### **8.2.2 요청항목**
 
-**Base URL :** https://{서버주소}/api/v1/codes/{groupId}
+**Base URL :** https://{서버주소}/api/v1/code/{groupId}
 
 **Method : GET**
 

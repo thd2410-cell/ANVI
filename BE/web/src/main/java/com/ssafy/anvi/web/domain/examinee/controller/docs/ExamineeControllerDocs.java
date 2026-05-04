@@ -40,7 +40,9 @@ public interface ExamineeControllerDocs {
 
     @Operation(
             summary = "응시자 목록 조회",
-            description = "특정 시험에 등록된 응시자 목록을 페이지 단위로 반환합니다. 정렬은 createdAt ASC 고정."
+            description = """
+                    특정 시험에 등록된 응시자 목록을 페이지 단위로 반환합니다. 정렬은 createdAt ASC 고정.
+                    """
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "성공"),
@@ -54,6 +56,23 @@ public interface ExamineeControllerDocs {
             @Min(value = 0, message = "page는 0 이상이어야 합니다.") int page,
             @Min(value = 1, message = "size는 1 이상이어야 합니다.")
             @Max(value = 100, message = "size는 100 이하여야 합니다.") int size);
+
+    @Operation(
+            summary = "응시자 상세 대시보드",
+            description = """
+                    응시자 상세 페이지(실시간 시험 리포트) 의 헤더/통계/시나리오 분포 영역에 필요한 데이터를
+                    한 번에 반환합니다. 감지 타임라인 본체는 별도 GET /detection-log?examineeId=... 호출 유지.
+                    deviceConnectionStatus 는 device 도메인 미구현 — 항상 null.
+                    """
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "성공"),
+            @ApiResponse(responseCode = "401", description = AUTH_401_DESC),
+            @ApiResponse(responseCode = "404", description = "EXAMINEE-001")
+    })
+    ExamineeResponseDto.Dashboard dashboard(
+            @Parameter(hidden = true) CustomUserPrincipal principal,
+            Integer examineeId);
 
     @Operation(summary = "응시자 상세 조회", description = "응시자 기본 정보 + 현재 상태를 반환합니다. (device/precheck 는 도메인 미구현으로 null)")
     @ApiResponses(value = {

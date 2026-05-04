@@ -1,5 +1,7 @@
 package com.ssafy.anvi.web.domain.examinee.service;
 
+import com.ssafy.anvi.web.domain.detection.repository.DetectionLogRepository;
+import com.ssafy.anvi.web.domain.detection.type.DetectionType;
 import com.ssafy.anvi.web.domain.exam.entity.Exam;
 import com.ssafy.anvi.web.domain.exam.entity.ExamStatus;
 import com.ssafy.anvi.web.domain.exam.repository.ExamRepository;
@@ -31,6 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -49,6 +53,7 @@ public class ExamineeService {
     private final ExamineeStatusRepository examineeStatusRepository;
     private final ExamRepository examRepository;
     private final ExamStatusRepository examStatusRepository;
+    private final DetectionLogRepository detectionLogRepository;
     private final PinGenerator pinGenerator;
     private final MailDispatcher mailDispatcher;
 
@@ -189,7 +194,8 @@ public class ExamineeService {
     }
 
     /**
-     * 시험별 응시자 목록.
+     * 시험별 응시자 목록 + 응시자별 감지 통계 batch.
+     * 감지 통계는 페이지의 응시자 IDs 에 대해 group-by 1회로 batch 집계 — N+1 회피.
      */
     public ExamineeResponseDto.ExamineeList list(Integer proctorId, Integer examId,
                                                  int page, int size) {
@@ -198,17 +204,66 @@ public class ExamineeService {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "createdAt"));
         Page<Examinee> result = examineeRepository.findByExamIdAndDeletedFalse(examId, pageable);
 
-        Map<Integer, String> latest = fetchLatestStatusCodes(
-                result.getContent().stream().map(Examinee::getId).toList()
-        );
+        List<Integer> examineeIds = result.getContent().stream().map(Examinee::getId).toList();
+        Map<Integer, String> latest = fetchLatestStatusCodes(examineeIds);
+        Map<Integer, ExamineeResponseDto.DetectionTypeCount> statsMap =
+                aggregateByExamineeIds(examineeIds);
+
         List<ExamineeResponseDto.ExamineeInfo> items = result.getContent().stream()
                 .map(e -> ExamineeResponseDto.ExamineeInfo.from(
                         e,
                         toResponseStatus(latest.get(e.getId())),
-                        false   // TODO: precheck 도메인 추가 시 실제 값으로 교체
+                        false,   // TODO: precheck 도메인 추가 시 실제 값으로 교체
+                        statsMap.getOrDefault(e.getId(), ExamineeResponseDto.DetectionTypeCount.zero())
                 ))
                 .toList();
         return ExamineeResponseDto.ExamineeList.from(result, items);
+    }
+
+    /**
+     * 응시자 상세 대시보드.
+     * 헤더/통계/시나리오 분포 영역의 모든 데이터를 한 번에 집계해 반환한다.
+     * 감지 타임라인 본체는 별도 endpoint(detection-log) 호출 유지.
+     */
+    public ExamineeResponseDto.Dashboard dashboard(Integer proctorId, Integer examineeId) {
+        Examinee examinee = loadExamineeOwned(proctorId, examineeId);
+        Exam exam = examinee.getExam();
+
+        // 첫 접속 시각
+        LocalDateTime connectedAt = examineeStatusRepository
+                .findFirstByExamineeIdAndCodeOrderByChangedAtAsc(
+                        examinee.getId(), ExamineeStatusCode.CONNECTED.dbCode())
+                .map(ExamineeStatus::getChangedAt)
+                .orElse(null);
+
+        // 시험 현재 상태 (최신 exam_status, 없으면 SCHEDULED 디폴트)
+        String examCurrentStatus = examStatusRepository
+                .findTopByExamIdOrderByChangedAtDescIdDesc(exam.getId())
+                .map(s -> ExamStatusCode.tryFromDbCode(s.getCode())
+                        .map(ExamStatusCode::responseValue)
+                        .orElse(s.getCode()))
+                .orElse(ExamStatusCode.SCHEDULED.responseValue());
+
+        // 응시자 현재 상태
+        String examineeCurrentStatus = currentStatusValue(examinee.getId());
+
+        // 통계 3종
+        ExamineeResponseDto.DetectionTypeCount byType =
+                aggregateDetectionTypeCounts(examinee.getId());
+        ExamineeResponseDto.VerdictCount byVerdict =
+                aggregateVerdictCounts(examinee.getId());
+        List<ExamineeResponseDto.VlmScenarioCount> byScenario =
+                aggregateVlmScenarioCounts(examinee.getId());
+        long total = byType.total();
+
+        ExamineeResponseDto.ExamineeSnapshot examineeSnapshot =
+                ExamineeResponseDto.ExamineeSnapshot.of(examinee, examineeCurrentStatus, connectedAt);
+        ExamineeResponseDto.ExamSnapshot examSnapshot =
+                ExamineeResponseDto.ExamSnapshot.of(exam, examCurrentStatus);
+        ExamineeResponseDto.DetectionStats stats =
+                ExamineeResponseDto.DetectionStats.of(total, byType, byVerdict, byScenario);
+
+        return ExamineeResponseDto.Dashboard.of(examineeSnapshot, examSnapshot, stats);
     }
 
     /**
@@ -365,6 +420,87 @@ public class ExamineeService {
             map.put(id, code);
         }
         return map;
+    }
+
+    // ============================================================ detection 통계 집계 helpers
+
+    /**
+     * 응시자별 detection_type 카운트 집계 (단건). dashboard()용.
+     * 결과를 CHEATING/SUSPICIOUS 두 필드 record 로 변환.
+     */
+    private ExamineeResponseDto.DetectionTypeCount aggregateDetectionTypeCounts(Integer examineeId) {
+        long cheating = 0, suspicious = 0;
+        for (Object[] row : detectionLogRepository.countByDetectionTypeForExaminee(examineeId)) {
+            String typeName = (String) row[0];
+            long count = ((Number) row[1]).longValue();
+            if (DetectionType.CHEATING.name().equals(typeName))        cheating = count;
+            else if (DetectionType.SUSPICIOUS.name().equals(typeName)) suspicious = count;
+        }
+        return ExamineeResponseDto.DetectionTypeCount.of(cheating, suspicious);
+    }
+
+    /**
+     * 응시자별 verdict 카운트 집계 (PostgreSQL FILTER 결과 → record).
+     * native query 가 단일 row (Object[3]) 또는 row 자체가 Object[] 인 List(1) 형태일 수 있어 두 케이스 모두 처리.
+     */
+    private ExamineeResponseDto.VerdictCount aggregateVerdictCounts(Integer examineeId) {
+        Object raw = detectionLogRepository.countByVerdictForExaminee(examineeId);
+        Object[] row = unwrapSingleRow(raw);
+        long pending       = ((Number) row[0]).longValue();
+        long confirmed     = ((Number) row[1]).longValue();
+        long falsePositive = ((Number) row[2]).longValue();
+        return ExamineeResponseDto.VerdictCount.of(pending, confirmed, falsePositive);
+    }
+
+    /**
+     * Hibernate 가 single-row aggregate 결과를 Object[] 또는 Object[][] (List<Object[]>) 로 반환할 수 있어
+     * 양쪽 케이스를 한 번에 흡수하는 헬퍼.
+     */
+    private static Object[] unwrapSingleRow(Object raw) {
+        if (raw instanceof Object[] arr) {
+            // arr 의 첫 원소가 다시 Object[] 면 [[..]] 한 번 더 풀어줌
+            if (arr.length == 1 && arr[0] instanceof Object[] inner) {
+                return inner;
+            }
+            return arr;
+        }
+        throw new IllegalStateException("expected Object[] aggregate row but got " + raw);
+    }
+
+    /**
+     * 응시자별 vlm_scenario 카운트 집계 (count DESC). NULL 시나리오는 쿼리 단에서 제외.
+     */
+    private List<ExamineeResponseDto.VlmScenarioCount> aggregateVlmScenarioCounts(Integer examineeId) {
+        List<ExamineeResponseDto.VlmScenarioCount> result = new ArrayList<>();
+        for (Object[] row : detectionLogRepository.countByVlmScenarioForExaminee(examineeId)) {
+            String code = (String) row[0];
+            long count  = ((Number) row[1]).longValue();
+            result.add(ExamineeResponseDto.VlmScenarioCount.of(code, count));
+        }
+        return result;
+    }
+
+    /**
+     * 응시자 IDs 의 detection_type 카운트 batch 집계 — list()용.
+     * 1번의 group-by SELECT 로 N+1 회피. 빈 리스트면 native query 우회.
+     */
+    private Map<Integer, ExamineeResponseDto.DetectionTypeCount> aggregateByExamineeIds(List<Integer> ids) {
+        if (ids.isEmpty()) return Map.of();
+        Map<Integer, long[]> raw = new HashMap<>();   // 0=cheating, 1=suspicious
+        for (Object[] row : detectionLogRepository.countByExamineeIdsGroupByType(ids)) {
+            Integer examineeId = ((Number) row[0]).intValue();
+            String typeName    = (String) row[1];
+            long count         = ((Number) row[2]).longValue();
+            long[] arr = raw.computeIfAbsent(examineeId, k -> new long[]{0L, 0L});
+            if (DetectionType.CHEATING.name().equals(typeName))        arr[0] = count;
+            else if (DetectionType.SUSPICIOUS.name().equals(typeName)) arr[1] = count;
+        }
+        Map<Integer, ExamineeResponseDto.DetectionTypeCount> result = new HashMap<>();
+        for (Map.Entry<Integer, long[]> e : raw.entrySet()) {
+            long[] v = e.getValue();
+            result.put(e.getKey(), ExamineeResponseDto.DetectionTypeCount.of(v[0], v[1]));
+        }
+        return result;
     }
 
     // ============================================================ mail (afterCommit)

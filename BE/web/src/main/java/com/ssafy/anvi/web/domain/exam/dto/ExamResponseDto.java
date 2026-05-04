@@ -374,6 +374,133 @@ public class ExamResponseDto {
         }
     }
 
+    @Schema(name = "ExamDashboardResponse")
+    @Getter
+    @Builder
+    public static class Dashboard {
+
+        @Schema(description = "시험 헤더/일정 정보")
+        private ExamSnapshot exam;
+
+        @Schema(description = "응시자 상태별 카운트")
+        private ExamineeCounts examineeCounts;
+
+        @Schema(description = "감지 로그 통계")
+        private DetectionCounts detectionCounts;
+
+        public static Dashboard of(ExamSnapshot exam, ExamineeCounts examineeCounts,
+                                   DetectionCounts detectionCounts) {
+            return Dashboard.builder()
+                    .exam(exam)
+                    .examineeCounts(examineeCounts)
+                    .detectionCounts(detectionCounts)
+                    .build();
+        }
+    }
+
+    @Schema(name = "ExamDashboardSnapshot")
+    @Getter
+    @Builder
+    public static class ExamSnapshot {
+
+        @Schema(description = "시험 ID", example = "10")
+        private Integer examId;
+
+        @Schema(description = "시험 제목", example = "SSAFY 알고리즘 테스트")
+        private String title;
+
+        @Schema(description = "시험 예정 시작 시각", example = "2026-04-28T14:00:00")
+        private LocalDateTime scheduledStart;
+
+        @Schema(description = "시험 예정 종료 시각", example = "2026-04-28T16:00:00")
+        private LocalDateTime scheduledEnd;
+
+        @Schema(description = "현재 상태 value 문자열", example = "IN_PROGRESS")
+        private String currentStatus;
+
+        public static ExamSnapshot of(Exam exam, String currentStatus) {
+            return ExamSnapshot.builder()
+                    .examId(exam.getId())
+                    .title(exam.getTitle())
+                    .scheduledStart(exam.getScheduledStart())
+                    .scheduledEnd(exam.getScheduledEnd())
+                    .currentStatus(currentStatus)
+                    .build();
+        }
+    }
+
+    @Schema(name = "ExamDashboardExamineeCounts")
+    @Getter
+    @Builder
+    public static class ExamineeCounts {
+
+        @Schema(description = "전체 응시자 수", example = "50")
+        private long total;
+
+        @Schema(description = "REGISTERED 상태 (TKR_REG)", example = "1")
+        private long registered;
+
+        @Schema(description = "CONNECTED 상태 (TKR_CON)", example = "45")
+        private long connected;
+
+        @Schema(description = "COMPLETED 상태 (TKR_CMP)", example = "0")
+        private long completed;
+
+        @Schema(description = "ABSENT 상태 (TKR_ABS)", example = "0")
+        private long absent;
+
+        @Schema(description = "연결 끊김 (device 도메인 미구현 — 현재 항상 0 stub)", example = "0")
+        private long disconnected;
+
+        public static ExamineeCounts of(long total, long registered, long connected,
+                                        long completed, long absent) {
+            return ExamineeCounts.builder()
+                    .total(total)
+                    .registered(registered)
+                    .connected(connected)
+                    .completed(completed)
+                    .absent(absent)
+                    .disconnected(0L)
+                    .build();
+        }
+    }
+
+    @Schema(name = "ExamDashboardDetectionCounts")
+    @Getter
+    @Builder
+    public static class DetectionCounts {
+
+        @Schema(description = "감지 로그 총 개수", example = "7")
+        private long total;
+
+        @Schema(description = "부정행위 (detection_type=CHEATING)", example = "3")
+        private long cheating;
+
+        @Schema(description = "의심 (detection_type=SUSPICIOUS)", example = "4")
+        private long suspicious;
+
+        @Schema(description = "미처리", example = "5")
+        private long pending;
+
+        @Schema(description = "부정 확정", example = "1")
+        private long confirmed;
+
+        @Schema(description = "오탐 처리", example = "1")
+        private long falsePositive;
+
+        public static DetectionCounts of(long cheating, long suspicious,
+                                         long pending, long confirmed, long falsePositive) {
+            return DetectionCounts.builder()
+                    .total(cheating + suspicious)
+                    .cheating(cheating)
+                    .suspicious(suspicious)
+                    .pending(pending)
+                    .confirmed(confirmed)
+                    .falsePositive(falsePositive)
+                    .build();
+        }
+    }
+
     /**
      * baseUrl이 trailing `/` 로 끝나든 말든 항상 단일 `/exam/{token}` 로 조립한다.
      * (예: "http://h" / "http://h/" 둘 다 "http://h/exam/{token}" 으로 정규화)
