@@ -9,14 +9,19 @@ import com.ssafy.anvi.core.ai.IdCardDetector
 import com.ssafy.anvi.core.ai.IdentityQueryGenerator
 import com.ssafy.anvi.core.ai.OcrAnalysisEngine
 import com.ssafy.anvi.core.ai.VlmInferenceEngine
+import com.ssafy.anvi.core.ai.face.FaceReferenceStore
+import com.ssafy.anvi.core.ai.face.FaceVerificationPipeline
 import com.ssafy.anvi.core.ai.rotateToUpright
 import com.ssafy.anvi.feature.identity.model.IdentityTestMode
 import com.ssafy.anvi.feature.identity.model.IdentityUiState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class IdentityVerificationViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -24,6 +29,12 @@ class IdentityVerificationViewModel(application: Application) : AndroidViewModel
     private val vlmEngine = VlmInferenceEngine(application)
     private val queryGenerator = IdentityQueryGenerator()
     private val detector = IdCardDetector()
+    private val facePipeline: FaceVerificationPipeline? = try {
+        FaceVerificationPipeline(application)
+    } catch (e: Throwable) {
+        Log.e("IdentityVM", "FaceVerificationPipeline 초기화 실패 (자산 누락 가능): ${e.message}")
+        null
+    }
 
     private val _uiState = MutableStateFlow(IdentityUiState())
     val uiState: StateFlow<IdentityUiState> = _uiState.asStateFlow()
@@ -77,6 +88,21 @@ class IdentityVerificationViewModel(application: Application) : AndroidViewModel
                 var finalName = ""
                 var finalBirth = ""
 
+                val referenceJob = async(Dispatchers.Default) {
+                    val pipeline = facePipeline
+                    if (pipeline == null) {
+                        FaceReferenceStore.markFailure("얼굴 인증 자산이 로드되지 않았습니다 (assets 누락)")
+                        null
+                    } else {
+                        runCatching { pipeline.computeReference(bitmap) }
+                            .onFailure {
+                                Log.e("IdentityVM", "reference 임베딩 추출 실패: ${it.message}")
+                                FaceReferenceStore.markFailure("임베딩 추출 중 오류: ${it.message ?: "unknown"}")
+                            }
+                            .getOrNull()
+                    }
+                }
+
                 when (currentMode) {
                     IdentityTestMode.OCR_ONLY -> {
                         val rawText = ocrEngine.extractText(bitmap, 0)
@@ -97,6 +123,13 @@ class IdentityVerificationViewModel(application: Application) : AndroidViewModel
                         finalBirth = birth
                     }
                 }
+
+                val referenceEmbedding = withContext(Dispatchers.Default) { referenceJob.await() }
+                FaceReferenceStore.embedding = referenceEmbedding
+                Log.e(
+                    "IdentityVM",
+                    "reference 임베딩: ${if (referenceEmbedding != null) "추출 성공 (dim=${referenceEmbedding.size})" else "추출 실패 — 라이브 단계는 fallback"}"
+                )
 
                 Log.e("IdentityVM", "최종 추출 결과 -> 이름: $finalName, 생년월일: $finalBirth")
 
@@ -122,13 +155,18 @@ class IdentityVerificationViewModel(application: Application) : AndroidViewModel
     }
 
     fun resetOcr() {
-        _uiState.update { 
+        _uiState.update {
             it.copy(
-                ocrName = "", 
-                ocrResidentIdMasked = "", 
+                ocrName = "",
+                ocrResidentIdMasked = "",
                 isOcrConfirmed = false,
                 latencyMs = 0
-            ) 
+            )
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        facePipeline?.close()
     }
 }

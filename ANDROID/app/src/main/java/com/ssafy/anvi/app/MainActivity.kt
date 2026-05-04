@@ -40,6 +40,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ssafy.anvi.core.ai.ModelDownloader
+import com.ssafy.anvi.core.ai.face.FaceReferenceStore
 import com.ssafy.anvi.core.designsystem.theme.ANVITheme
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.feature.camerasetting.ui.CameraSettingRoute
@@ -130,6 +131,7 @@ private fun MainEntryPoint() {
         verifiedName = "Hong Gil Dong"
         verifiedBirthDate = "990101"
         verifiedFaceMatched = false
+        FaceReferenceStore.clear()
     }
 
     BackHandler(enabled = destination != TestDestination.Launcher) {
