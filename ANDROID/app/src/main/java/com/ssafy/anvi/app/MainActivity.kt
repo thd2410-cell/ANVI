@@ -60,6 +60,7 @@ import com.ssafy.anvi.feature.entry.ui.AnviPinInputScreen
 import com.ssafy.anvi.feature.entry.ui.QrRegistrationScreen
 import com.ssafy.anvi.feature.entry.ui.UrlDirectInputScreen
 import com.ssafy.anvi.feature.monitoring.vlm_test.VlmTestScreen
+import com.ssafy.anvi.feature.privacy.ui.FaceBlurTestScreen
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -93,6 +94,7 @@ private enum class TestDestination {
     CameraSetting,
     Monitoring,
     VlmTest,
+    FaceBlurTest,
 }
 
 @Composable
@@ -155,6 +157,7 @@ private fun MainEntryPoint() {
             TestDestination.MonitoringGate -> destination = TestDestination.Launcher
             TestDestination.Monitoring -> destination = TestDestination.Launcher
             TestDestination.VlmTest -> destination = TestDestination.Launcher
+            TestDestination.FaceBlurTest -> destination = TestDestination.Launcher
             TestDestination.Launcher -> Unit
         }
     }
@@ -174,6 +177,7 @@ private fun MainEntryPoint() {
                         onDeviceCheckClick = { destination = TestDestination.DeviceCheck },
                         onMonitoringClick = { destination = TestDestination.MonitoringGate },
                         onVlmTestClick = { destination = TestDestination.VlmTest },
+                        onFaceBlurTestClick = { destination = TestDestination.FaceBlurTest },
                         onIdentityTestClick = { mode ->
                             identityViewModel.setTestMode(mode)
                             resetIdentityFlow()
@@ -367,6 +371,12 @@ private fun MainEntryPoint() {
                 ) {
                     VlmTestScreen()
                 }
+
+                TestDestination.FaceBlurTest -> {
+                    FaceBlurTestScreen(
+                        onBack = { destination = TestDestination.Launcher },
+                    )
+                }
             }
         }
     }
@@ -443,6 +453,7 @@ private fun LauncherScreen(
     onDeviceCheckClick: () -> Unit,
     onMonitoringClick: () -> Unit,
     onVlmTestClick: () -> Unit,
+    onFaceBlurTestClick: () -> Unit,
     onIdentityTestClick: (IdentityTestMode) -> Unit,
 ) {
     Column(
@@ -500,7 +511,14 @@ private fun LauncherScreen(
                     Text("VlmTestScreen")
                 }
                 Spacer(modifier = Modifier.height(AppSpacing.md))
-                
+                Button(
+                    onClick = onFaceBlurTestClick,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("FaceBlurTestScreen")
+                }
+                Spacer(modifier = Modifier.height(AppSpacing.md))
+
                 // --- 신분증 인식 테스트 모드 버튼들 ---
                 Button(
                     onClick = { onIdentityTestClick(IdentityTestMode.OCR_ONLY) },
