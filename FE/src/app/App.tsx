@@ -13,7 +13,7 @@ import { ManagedExamsPage } from '@/pages/managed-exams/ManagedExamsPage';
 import { MonitoringPage } from '@/pages/monitoring/MonitoringPage';
 import { ReportPage } from '@/pages/report/ReportPage';
 import { SignUpPage } from '@/pages/signup/SignUpPage';
-import { getMe, login, logout, signUp, type ProctorMeResponse } from '@shared/api';
+import { deleteExam, getMe, login, logout, signUp, type ProctorMeResponse } from '@shared/api';
 import { initialExams, initialReports } from '@shared/mocks/adminFlow';
 import type { AppExam, ExamReport } from '@shared/types/admin-mock';
 
@@ -160,6 +160,7 @@ export function App() {
       title: payload.title,
       date: payload.date,
       time: payload.time,
+      endTime: payload.endTime,
       status: 'scheduled',
       applicants: payload.applicants,
       alerts: 0
@@ -184,11 +185,24 @@ export function App() {
               title: payload.title,
               date: payload.date,
               time: payload.time,
+              endTime: payload.endTime,
               applicants: payload.applicants
             }
           : exam
       )
     );
+  };
+
+  const handleDeleteExam = async (examId: string) => {
+    if (/^\d+$/.test(examId)) {
+      await deleteExam(examId);
+    }
+
+    setExams((current) => current.filter((exam) => exam.id !== examId));
+    setReports((current) => {
+      const { [examId]: _deletedReport, ...nextReports } = current;
+      return nextReports;
+    });
   };
 
   const handleLogout = async () => {
@@ -225,7 +239,7 @@ export function App() {
         path="/dashboard"
         element={
           <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
-            <DashboardRoute currentUser={currentUser} exams={exams} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} />
+            <DashboardRoute currentUser={currentUser} exams={exams} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} onDeleteExam={handleDeleteExam} />
           </ProtectedRoute>
         }
       />
@@ -398,12 +412,14 @@ function DashboardRoute({
   currentUser,
   onLogout,
   onProfileRefresh,
-  exams
+  exams,
+  onDeleteExam
 }: {
   currentUser: CurrentUser | null;
   onLogout: () => Promise<void>;
   onProfileRefresh: () => Promise<ProctorMeResponse>;
   exams: AppExam[];
+  onDeleteExam: (examId: string) => Promise<void>;
 }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -435,6 +451,7 @@ function DashboardRoute({
         navigate(`/exams/${examId}/active-management`);
       }}
       onOpenHistoryReport={(examId) => navigate(`/exams/${examId}/report`)}
+      onDeleteExam={onDeleteExam}
       onGoToCreateExam={() => navigate('/exams/new')}
       onOpenDashboard={() => navigate('/dashboard')}
       onOpenExamList={() => navigate('/history')}

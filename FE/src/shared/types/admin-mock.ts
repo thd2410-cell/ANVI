@@ -3,6 +3,7 @@ export type AppExam = {
   title: string;
   date: string;
   time: string;
+  endTime?: string;
   status: 'scheduled' | 'in-progress' | 'finished';
   applicants: number;
   alerts: number;
