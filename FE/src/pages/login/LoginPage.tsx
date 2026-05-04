@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { BsArrowLeftCircle } from 'react-icons/bs';
 
 import { ApiError, resetPassword, sendPasswordResetCode } from '@shared/api';
 
@@ -55,26 +56,29 @@ export function LoginPage({
   return (
     <div className="min-h-screen bg-white text-slate-900 lg:h-screen lg:overflow-hidden">
       <div className="grid min-h-screen w-full grid-cols-1 lg:h-screen lg:grid-cols-[minmax(0,1fr)_auto]">
-        <section className="relative min-h-screen bg-white lg:h-screen">
-          <button type="button" onClick={onBackToLanding} className="absolute left-12 top-8">
-            <img src="/images/anvi_logoname.png" alt="ANVI" className="h-10 w-auto object-contain" />
-          </button>
-          <button
-            type="button"
-            onClick={mode === 'passwordReset' ? backToLogin : onBackToLanding}
-            aria-label="뒤로가기"
-            className="absolute left-12 top-24 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 text-2xl font-semibold text-slate-600 transition hover:border-sky-200 hover:bg-sky-50 hover:text-sky-700"
-          >
-            ←
-          </button>
+        <section className="flex min-h-screen flex-col bg-white px-6 py-6 sm:px-10 lg:h-screen lg:px-12">
+          <div className="flex shrink-0 flex-col items-start gap-6">
+            <button type="button" onClick={onBackToLanding}>
+              <img src="/images/anvi_logoname.png" alt="ANVI" className="h-10 w-auto object-contain" />
+            </button>
+            <button
+              type="button"
+              onClick={mode === 'passwordReset' ? backToLogin : onBackToLanding}
+              aria-label="뒤로가기"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-sky-700"
+            >
+              <BsArrowLeftCircle className="h-5 w-5" />
+              <span>뒤로가기</span>
+            </button>
+          </div>
 
-          <div className="absolute left-1/2 top-1/2 w-full max-w-xl -translate-x-1/2 -translate-y-1/2">
-            <div className="contents">
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto py-6 sm:py-8">
+            <div className="w-full max-w-xl">
+              <div className="contents">
             {mode === 'login' ? (
               <>
                 <div className="mb-11">
-                  <h1 className="text-4xl font-bold tracking-[-0.01em] text-slate-950">ANVI 감독관 로그인</h1>
-                  <p className="mt-4 text-base text-slate-500">실시간 시험 모니터링과 응시자 관리를 시작하세요</p>
+                  <h1 className="text-4xl font-bold tracking-[-0.01em] text-slate-950">감독관 로그인</h1>
                 </div>
 
                 <form
@@ -157,7 +161,7 @@ export function LoginPage({
                       아이디 저장
                     </label>
                     <button type="button" onClick={openPasswordReset} className="text-base font-semibold text-sky-700 transition hover:text-sky-500">
-                      비밀번호 찾기
+                      비밀번호 재설정
                     </button>
                   </div>
 
@@ -184,12 +188,11 @@ export function LoginPage({
                 <div className="mb-11">
                   <div>
                     <h1 className="text-4xl font-bold tracking-[-0.01em] text-slate-950">비밀번호 재설정</h1>
-                    <p className="mt-4 text-base text-slate-500">가입한 이메일로 인증코드를 받은 뒤 새 비밀번호를 설정하세요.</p>
                   </div>
                 </div>
 
                 <form
-                  className="space-y-6"
+                  className="space-y-4 sm:space-y-5"
                   onSubmit={(event) => {
                     event.preventDefault();
                     const formData = new FormData(event.currentTarget);
@@ -304,10 +307,11 @@ export function LoginPage({
                 </form>
               </>
             )}
-          </div>
+              </div>
 
+            </div>
           </div>
-          <p className="absolute bottom-8 left-12 text-xs text-slate-400">© 2026 ANVI. All rights reserved.</p>
+          <p className="shrink-0 text-xs text-slate-400">© 2026 ANVI. All rights reserved.</p>
         </section>
 
         <aside className="flex items-center justify-center overflow-hidden px-6 pb-8 lg:h-screen lg:min-h-0 lg:justify-end lg:px-0 lg:py-4 lg:pr-4">
@@ -321,3 +325,4 @@ export function LoginPage({
     </div>
   );
 }
+
