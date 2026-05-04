@@ -6,6 +6,7 @@ export const initialExams: AppExam[] = [
     title: '프론트엔드 개발자 역량 평가',
     date: '2026-04-28',
     time: '13:00',
+    endTime: '15:00',
     status: 'in-progress',
     applicants: 42,
     alerts: 5
@@ -15,6 +16,7 @@ export const initialExams: AppExam[] = [
     title: '백엔드 개발자 역량 평가',
     date: '2026-04-30',
     time: '10:00',
+    endTime: '12:00',
     status: 'scheduled',
     applicants: 58,
     alerts: 0
@@ -24,6 +26,7 @@ export const initialExams: AppExam[] = [
     title: 'AI 부정행위 탐지 모의시험',
     date: '2026-04-24',
     time: '15:30',
+    endTime: '17:30',
     status: 'finished',
     applicants: 27,
     alerts: 3

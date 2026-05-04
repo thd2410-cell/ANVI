@@ -15,6 +15,7 @@ export type CreateExamPayload = {
   title: string;
   date: string;
   time: string;
+  endTime: string;
   applicants: number;
 };
 
@@ -155,7 +156,7 @@ export function CreateExamPage({
   const [title, setTitle] = useState(initialExam?.title ?? '');
   const [date, setDate] = useState(initialExam?.date ?? defaultSchedule.date);
   const [startTime, setStartTime] = useState(initialExam?.time ?? defaultSchedule.startTime);
-  const [endTime, setEndTime] = useState(defaultSchedule.endTime);
+  const [endTime, setEndTime] = useState(initialExam?.endTime ?? defaultSchedule.endTime);
   const [description, setDescription] = useState('');
   const [validationError, setValidationError] = useState('');
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
@@ -280,6 +281,7 @@ export function CreateExamPage({
       title: title || '제목 없는 시험',
       date,
       time: startTime,
+      endTime,
       applicants: candidates.length
     });
   };

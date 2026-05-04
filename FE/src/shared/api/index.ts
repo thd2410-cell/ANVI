@@ -155,6 +155,16 @@ export function patchJson<TResponse, TBody>(path: string, body: TBody, options?:
   );
 }
 
+export function deleteJson<TResponse>(path: string, options?: RequestOptions): Promise<TResponse> {
+  return requestJson<TResponse>(
+    path,
+    {
+      method: 'DELETE'
+    },
+    options
+  );
+}
+
 export type SignUpRequest = {
   email: string;
   password: string;
@@ -285,4 +295,12 @@ export type LogoutResponse = {
 
 export function logout() {
   return postJson<LogoutResponse, Record<string, never>>('/api/v1/web/auth/logout', {});
+}
+
+export type DeleteExamResponse = {
+  message: string;
+};
+
+export function deleteExam(examId: number | string) {
+  return deleteJson<DeleteExamResponse>(`/api/v1/web/exam/${encodeURIComponent(String(examId))}`);
 }
