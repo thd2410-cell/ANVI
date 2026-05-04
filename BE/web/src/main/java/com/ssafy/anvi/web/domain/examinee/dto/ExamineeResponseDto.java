@@ -103,13 +103,18 @@ public class ExamineeResponseDto {
                 example = "false")
         private Boolean precheckDone;
 
-        public static ExamineeInfo from(Examinee examinee, String currentStatus, boolean precheckDone) {
+        @Schema(description = "응시자별 감지 통계 (CHEATING / SUSPICIOUS 카운트)")
+        private DetectionTypeCount detectionStats;
+
+        public static ExamineeInfo from(Examinee examinee, String currentStatus, boolean precheckDone,
+                                        DetectionTypeCount detectionStats) {
             return ExamineeInfo.builder()
                     .examineeId(examinee.getId())
                     .name(examinee.getName())
                     .email(examinee.getEmail())
                     .currentStatus(currentStatus)
                     .precheckDone(precheckDone)
+                    .detectionStats(detectionStats)
                     .build();
         }
     }
@@ -262,6 +267,189 @@ public class ExamineeResponseDto {
 
         public static StatusHistory of(List<StatusHistoryItem> items) {
             return StatusHistory.builder().statusHistory(items).build();
+        }
+    }
+
+    @Schema(name = "ExamineeDashboardResponse")
+    @Getter
+    @Builder
+    public static class Dashboard {
+
+        @Schema(description = "응시자 헤더/접속 정보")
+        private ExamineeSnapshot examinee;
+
+        @Schema(description = "시험 헤더/일정 정보")
+        private ExamSnapshot exam;
+
+        @Schema(description = "감지 통계")
+        private DetectionStats detectionStats;
+
+        public static Dashboard of(ExamineeSnapshot examinee, ExamSnapshot exam, DetectionStats stats) {
+            return Dashboard.builder()
+                    .examinee(examinee)
+                    .exam(exam)
+                    .detectionStats(stats)
+                    .build();
+        }
+    }
+
+    @Schema(name = "ExamineeDashboardExamineeSnapshot")
+    @Getter
+    @Builder
+    public static class ExamineeSnapshot {
+
+        @Schema(description = "응시자 ID", example = "1")
+        private Integer examineeId;
+
+        @Schema(description = "이름", example = "홍길동")
+        private String name;
+
+        @Schema(description = "현재 상태 value 문자열", example = "CONNECTED")
+        private String currentStatus;
+
+        @Schema(description = "첫 접속 시각 (TKR_CON 의 첫 이력 changedAt). 미접속이면 null.",
+                nullable = true, example = "2026-04-10T13:52:00")
+        private LocalDateTime connectedAt;
+
+        @Schema(description = "기기 연결 상태 (device 도메인 미구현 — 현재 항상 null)",
+                nullable = true)
+        private String deviceConnectionStatus;
+
+        public static ExamineeSnapshot of(Examinee examinee, String currentStatus,
+                                          LocalDateTime connectedAt) {
+            return ExamineeSnapshot.builder()
+                    .examineeId(examinee.getId())
+                    .name(examinee.getName())
+                    .currentStatus(currentStatus)
+                    .connectedAt(connectedAt)
+                    .deviceConnectionStatus(null)
+                    .build();
+        }
+    }
+
+    @Schema(name = "ExamineeDashboardExamSnapshot")
+    @Getter
+    @Builder
+    public static class ExamSnapshot {
+
+        @Schema(description = "시험 ID", example = "10")
+        private Integer examId;
+
+        @Schema(description = "시험 제목", example = "SSAFY 알고리즘 테스트")
+        private String title;
+
+        @Schema(description = "시험 예정 시작 시각", example = "2026-04-10T14:00:00")
+        private LocalDateTime scheduledStart;
+
+        @Schema(description = "시험 예정 종료 시각", example = "2026-04-10T16:00:00")
+        private LocalDateTime scheduledEnd;
+
+        @Schema(description = "현재 상태 value 문자열", example = "IN_PROGRESS")
+        private String currentStatus;
+
+        public static ExamSnapshot of(com.ssafy.anvi.web.domain.exam.entity.Exam exam,
+                                      String currentStatus) {
+            return ExamSnapshot.builder()
+                    .examId(exam.getId())
+                    .title(exam.getTitle())
+                    .scheduledStart(exam.getScheduledStart())
+                    .scheduledEnd(exam.getScheduledEnd())
+                    .currentStatus(currentStatus)
+                    .build();
+        }
+    }
+
+    @Schema(name = "ExamineeDashboardDetectionStats")
+    @Getter
+    @Builder
+    public static class DetectionStats {
+
+        @Schema(description = "감지 로그 총 개수", example = "5")
+        private long total;
+
+        @Schema(description = "탐지 유형별 분포")
+        private DetectionTypeCount byType;
+
+        @Schema(description = "판정별 분포")
+        private VerdictCount byVerdict;
+
+        @Schema(description = "VLM 시나리오별 분포 (count DESC)")
+        private List<VlmScenarioCount> byVlmScenario;
+
+        public static DetectionStats of(long total, DetectionTypeCount byType,
+                                        VerdictCount byVerdict, List<VlmScenarioCount> byVlmScenario) {
+            return DetectionStats.builder()
+                    .total(total)
+                    .byType(byType)
+                    .byVerdict(byVerdict)
+                    .byVlmScenario(byVlmScenario)
+                    .build();
+        }
+    }
+
+    @Schema(name = "ExamineeDashboardDetectionTypeCount")
+    @Getter
+    @Builder
+    public static class DetectionTypeCount {
+
+        @Schema(description = "부정행위 카운트", example = "2")
+        private long cheating;
+
+        @Schema(description = "의심 행동 카운트", example = "3")
+        private long suspicious;
+
+        public static DetectionTypeCount of(long cheating, long suspicious) {
+            return DetectionTypeCount.builder()
+                    .cheating(cheating)
+                    .suspicious(suspicious)
+                    .build();
+        }
+
+        public static DetectionTypeCount zero() {
+            return DetectionTypeCount.builder().cheating(0L).suspicious(0L).build();
+        }
+
+        public long total() {
+            return cheating + suspicious;
+        }
+    }
+
+    @Schema(name = "ExamineeDashboardVerdictCount")
+    @Getter
+    @Builder
+    public static class VerdictCount {
+
+        @Schema(description = "미처리", example = "4")
+        private long pending;
+
+        @Schema(description = "부정 확정", example = "1")
+        private long confirmed;
+
+        @Schema(description = "오탐 처리", example = "0")
+        private long falsePositive;
+
+        public static VerdictCount of(long pending, long confirmed, long falsePositive) {
+            return VerdictCount.builder()
+                    .pending(pending)
+                    .confirmed(confirmed)
+                    .falsePositive(falsePositive)
+                    .build();
+        }
+    }
+
+    @Schema(name = "ExamineeDashboardVlmScenarioCount")
+    @Getter
+    @Builder
+    public static class VlmScenarioCount {
+
+        @Schema(description = "VLM 시나리오 코드", example = "PHN_001")
+        private String code;
+
+        @Schema(description = "해당 시나리오의 감지 카운트", example = "2")
+        private long count;
+
+        public static VlmScenarioCount of(String code, long count) {
+            return VlmScenarioCount.builder().code(code).count(count).build();
         }
     }
 }

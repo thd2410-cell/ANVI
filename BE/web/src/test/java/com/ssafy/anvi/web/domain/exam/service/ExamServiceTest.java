@@ -7,10 +7,13 @@ import com.ssafy.anvi.web.domain.exam.entity.ExamStatus;
 import com.ssafy.anvi.web.domain.exam.type.ExamStatusCode;
 import com.ssafy.anvi.web.domain.exam.repository.ExamRepository;
 import com.ssafy.anvi.web.domain.exam.repository.ExamStatusRepository;
+import com.ssafy.anvi.web.domain.detection.repository.DetectionLogRepository;
 import com.ssafy.anvi.web.domain.examinee.entity.Examinee;
 import com.ssafy.anvi.web.domain.examinee.repository.ExamineeRepository;
+import com.ssafy.anvi.web.domain.examinee.repository.ExamineeStatusRepository;
 import com.ssafy.anvi.web.domain.examinee.service.ExamineeBulkResult;
 import com.ssafy.anvi.web.domain.examinee.service.ExamineeService;
+import com.ssafy.anvi.web.domain.examinee.type.ExamineeStatusCode;
 import com.ssafy.anvi.web.domain.proctor.entity.Proctor;
 import com.ssafy.anvi.web.domain.proctor.repository.ProctorRepository;
 import com.ssafy.anvi.web.global.exception.BusinessException;
@@ -52,6 +55,8 @@ class ExamServiceTest {
     @Mock private ExamStatusRepository examStatusRepository;
     @Mock private ProctorRepository proctorRepository;
     @Mock private ExamineeRepository examineeRepository;
+    @Mock private ExamineeStatusRepository examineeStatusRepository;
+    @Mock private DetectionLogRepository detectionLogRepository;
     @Mock private ExamineeService examineeService;
 
     @InjectMocks
@@ -564,6 +569,67 @@ class ExamServiceTest {
 
         // Then
         verify(examRepository).findCursor(eq(PROCTOR_ID), any(), eq(false), any(), any(), eq(true), eq(21));
+    }
+
+    // ============================================================ dashboard (작업 C)
+
+    @Test
+    @DisplayName("dashboard: 정상 — examineeCounts (응시자 latest 상태별) + detectionCounts 집계.")
+    void dashboard_Success() {
+        // Given
+        Proctor proctor = proctorWithId(PROCTOR_ID);
+        Exam exam = examWithId(EXAM_ID, proctor, LocalDateTime.of(2026, 4, 28, 14, 0));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.of(statusOf(exam, ExamStatusCode.IN_PROGRESS.dbCode())));
+
+        given(examineeRepository.countByExamIdAndDeletedFalse(EXAM_ID)).willReturn(48L);
+        // 응시자 latest 상태 — REGISTERED=1, CONNECTED=45 (나머지 2명은 이력 없거나 통계 누락 — 본 테스트에선 stub 0)
+        given(examineeStatusRepository.countLatestStatusByExamId(EXAM_ID)).willReturn(List.<Object[]>of(
+                new Object[]{ExamineeStatusCode.REGISTERED.dbCode(), 1L},
+                new Object[]{ExamineeStatusCode.CONNECTED.dbCode(), 45L}
+        ));
+
+        // detection_type — CHEATING=3, SUSPICIOUS=4
+        given(detectionLogRepository.countByDetectionTypeForExam(EXAM_ID)).willReturn(List.<Object[]>of(
+                new Object[]{"CHEATING", 3L},
+                new Object[]{"SUSPICIOUS", 4L}
+        ));
+        // verdict — pending=5, confirmed=1, falsePositive=1
+        given(detectionLogRepository.countByVerdictForExam(EXAM_ID))
+                .willReturn(new Object[]{5L, 1L, 1L});
+
+        // When
+        ExamResponseDto.Dashboard resp = examService.dashboard(PROCTOR_ID, EXAM_ID);
+
+        // Then
+        assertThat(resp.getExam().getExamId()).isEqualTo(EXAM_ID);
+        assertThat(resp.getExam().getCurrentStatus()).isEqualTo("IN_PROGRESS");
+        assertThat(resp.getExamineeCounts().getTotal()).isEqualTo(48L);
+        assertThat(resp.getExamineeCounts().getRegistered()).isEqualTo(1L);
+        assertThat(resp.getExamineeCounts().getConnected()).isEqualTo(45L);
+        assertThat(resp.getExamineeCounts().getCompleted()).isEqualTo(0L);
+        assertThat(resp.getExamineeCounts().getAbsent()).isEqualTo(0L);
+        // device 도메인 미구현 — 항상 0 stub
+        assertThat(resp.getExamineeCounts().getDisconnected()).isEqualTo(0L);
+        assertThat(resp.getDetectionCounts().getTotal()).isEqualTo(7L);
+        assertThat(resp.getDetectionCounts().getCheating()).isEqualTo(3L);
+        assertThat(resp.getDetectionCounts().getSuspicious()).isEqualTo(4L);
+        assertThat(resp.getDetectionCounts().getPending()).isEqualTo(5L);
+        assertThat(resp.getDetectionCounts().getConfirmed()).isEqualTo(1L);
+        assertThat(resp.getDetectionCounts().getFalsePositive()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("dashboard: 타 감독관 시험 → EXAM_NOT_FOUND.")
+    void dashboard_OtherProctor_ReturnsExamNotFound() {
+        Proctor otherProctor = proctorWithId(OTHER_PROCTOR_ID);
+        Exam exam = examWithId(EXAM_ID, otherProctor, LocalDateTime.of(2026, 4, 28, 14, 0));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+
+        assertThatThrownBy(() -> examService.dashboard(PROCTOR_ID, EXAM_ID))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.EXAM_NOT_FOUND);
     }
 
     // ============================================================ helpers

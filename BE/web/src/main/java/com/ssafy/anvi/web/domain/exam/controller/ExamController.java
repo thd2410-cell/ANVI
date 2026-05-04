@@ -117,4 +117,12 @@ public class ExamController implements ExamControllerDocs {
             @PathVariable Integer examId) {
         return examService.getStatusHistory(principal.getUserId(), examId);
     }
+
+    @Override
+    @GetMapping("/{examId}/dashboard")
+    public ExamResponseDto.Dashboard dashboard(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @PathVariable Integer examId) {
+        return examService.dashboard(principal.getUserId(), examId);
+    }
 }

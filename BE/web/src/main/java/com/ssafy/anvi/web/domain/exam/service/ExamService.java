@@ -7,9 +7,13 @@ import com.ssafy.anvi.web.domain.exam.entity.ExamStatus;
 import com.ssafy.anvi.web.domain.exam.type.ExamStatusCode;
 import com.ssafy.anvi.web.domain.exam.repository.ExamRepository;
 import com.ssafy.anvi.web.domain.exam.repository.ExamStatusRepository;
+import com.ssafy.anvi.web.domain.detection.repository.DetectionLogRepository;
+import com.ssafy.anvi.web.domain.detection.type.DetectionType;
 import com.ssafy.anvi.web.domain.examinee.repository.ExamineeRepository;
+import com.ssafy.anvi.web.domain.examinee.repository.ExamineeStatusRepository;
 import com.ssafy.anvi.web.domain.examinee.service.ExamineeBulkResult;
 import com.ssafy.anvi.web.domain.examinee.service.ExamineeService;
+import com.ssafy.anvi.web.domain.examinee.type.ExamineeStatusCode;
 import com.ssafy.anvi.web.domain.proctor.entity.Proctor;
 import com.ssafy.anvi.web.domain.proctor.repository.ProctorRepository;
 import com.ssafy.anvi.web.global.exception.BusinessException;
@@ -50,6 +54,8 @@ public class ExamService {
     private final ExamStatusRepository examStatusRepository;
     private final ProctorRepository proctorRepository;
     private final ExamineeRepository examineeRepository;
+    private final ExamineeStatusRepository examineeStatusRepository;
+    private final DetectionLogRepository detectionLogRepository;
     private final ExamineeService examineeService;
 
     /**
@@ -208,6 +214,25 @@ public class ExamService {
         Exam exam = loadExamOwned(proctorId, examId);
         String value = currentStatusValue(exam.getId());
         return ExamResponseDto.Detail.from(exam, value, baseUrl);
+    }
+
+    /**
+     * 시험 종합 대시보드.
+     * 진행 중인 시험 관리 페이지 상단의 5개 카운트 박스 (전체/접속중/완료/결시/연결끊김) +
+     * 감지 로그 통계 (CHEATING/SUSPICIOUS, verdict별) 를 한 번에 집계해 반환한다.
+     * disconnected 는 device 도메인 미구현 — 항상 0 stub.
+     */
+    public ExamResponseDto.Dashboard dashboard(Integer proctorId, Integer examId) {
+        Exam exam = loadExamOwned(proctorId, examId);
+
+        String examCurrentStatus = currentStatusValue(exam.getId());
+        ExamResponseDto.ExamSnapshot examSnapshot =
+                ExamResponseDto.ExamSnapshot.of(exam, examCurrentStatus);
+
+        ExamResponseDto.ExamineeCounts examineeCounts = aggregateExamineeCounts(exam.getId());
+        ExamResponseDto.DetectionCounts detectionCounts = aggregateDetectionCounts(exam.getId());
+
+        return ExamResponseDto.Dashboard.of(examSnapshot, examineeCounts, detectionCounts);
     }
 
     /**
@@ -414,6 +439,64 @@ public class ExamService {
             map.put(id, code);
         }
         return map;
+    }
+
+    /**
+     * 시험의 응시자 상태별 카운트 집계.
+     * total 은 examinee 테이블 단순 count, 상태별은 examinee_status 의 응시자별 최신 코드 group-by 로 구한다.
+     * 이력이 0건인 응시자는 코드 카운트에 포함되지 않으므로 (등록 직후 REGISTERED 미INSERT 케이스는 없으나)
+     * 호출 측에서 total - sum-of-codes 로 차분 보정 없이 그대로 반환.
+     * disconnected 는 device 도메인 미구현 — DTO 에서 항상 0.
+     */
+    private ExamResponseDto.ExamineeCounts aggregateExamineeCounts(Integer examId) {
+        long total = examineeRepository.countByExamIdAndDeletedFalse(examId);
+
+        long registered = 0, connected = 0, completed = 0, absent = 0;
+        for (Object[] row : examineeStatusRepository.countLatestStatusByExamId(examId)) {
+            String code = (String) row[0];
+            long count  = ((Number) row[1]).longValue();
+            if (ExamineeStatusCode.REGISTERED.dbCode().equals(code))      registered = count;
+            else if (ExamineeStatusCode.CONNECTED.dbCode().equals(code))  connected = count;
+            else if (ExamineeStatusCode.COMPLETED.dbCode().equals(code))  completed = count;
+            else if (ExamineeStatusCode.ABSENT.dbCode().equals(code))     absent = count;
+        }
+        return ExamResponseDto.ExamineeCounts.of(total, registered, connected, completed, absent);
+    }
+
+    /**
+     * 시험의 감지 로그 통계 집계.
+     * detection_type 별 (CHEATING/SUSPICIOUS) + verdict 별 (PENDING/CONFIRMED/FALSE_POSITIVE) 카운트.
+     */
+    private ExamResponseDto.DetectionCounts aggregateDetectionCounts(Integer examId) {
+        long cheating = 0, suspicious = 0;
+        for (Object[] row : detectionLogRepository.countByDetectionTypeForExam(examId)) {
+            String typeName = (String) row[0];
+            long count = ((Number) row[1]).longValue();
+            if (DetectionType.CHEATING.name().equals(typeName))        cheating = count;
+            else if (DetectionType.SUSPICIOUS.name().equals(typeName)) suspicious = count;
+        }
+
+        Object raw = detectionLogRepository.countByVerdictForExam(examId);
+        Object[] verdictRow = unwrapSingleRow(raw);
+        long pending       = ((Number) verdictRow[0]).longValue();
+        long confirmed     = ((Number) verdictRow[1]).longValue();
+        long falsePositive = ((Number) verdictRow[2]).longValue();
+
+        return ExamResponseDto.DetectionCounts.of(cheating, suspicious, pending, confirmed, falsePositive);
+    }
+
+    /**
+     * Hibernate 가 single-row aggregate 결과를 Object[] 또는 Object[][] (List<Object[]>) 로 반환할 수 있어
+     * 양쪽 케이스를 한 번에 흡수하는 헬퍼. ExamineeService 와 동일 패턴.
+     */
+    private static Object[] unwrapSingleRow(Object raw) {
+        if (raw instanceof Object[] arr) {
+            if (arr.length == 1 && arr[0] instanceof Object[] inner) {
+                return inner;
+            }
+            return arr;
+        }
+        throw new IllegalStateException("expected Object[] aggregate row but got " + raw);
     }
 
     // ============================================================ cursor & yearMonth

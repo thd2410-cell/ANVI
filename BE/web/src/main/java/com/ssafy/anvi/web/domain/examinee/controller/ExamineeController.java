@@ -49,6 +49,14 @@ public class ExamineeController implements ExamineeControllerDocs {
     }
 
     @Override
+    @GetMapping("/api/v1/web/examinee/{examineeId}/dashboard")
+    public ExamineeResponseDto.Dashboard dashboard(
+            @AuthenticationPrincipal CustomUserPrincipal principal,
+            @PathVariable Integer examineeId) {
+        return examineeService.dashboard(principal.getUserId(), examineeId);
+    }
+
+    @Override
     @GetMapping("/api/v1/web/examinee/{examineeId}")
     public ExamineeResponseDto.Detail detail(
             @AuthenticationPrincipal CustomUserPrincipal principal,
