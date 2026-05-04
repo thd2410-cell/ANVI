@@ -171,11 +171,11 @@ export function DashboardPage({
   };
 
   return (
-    <main className="min-h-screen bg-[#f5f8ff] pb-5 text-slate-950">
+    <main className="h-screen overflow-hidden bg-[#f5f8ff] text-slate-950">
       <AdminTopNav userName={userName} userEmail={userEmail} userOrganization={userOrganization} onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} onLogout={onLogout} onProfileRefresh={onProfileRefresh} />
 
-      <div className="mx-auto mt-6 grid max-w-7xl gap-6 px-6 lg:grid-cols-[1.08fr_0.8fr]">
-        <section>
+      <div className="mx-auto mt-4 grid h-[calc(100vh-6.5rem)] max-w-7xl gap-5 overflow-hidden px-6 lg:grid-cols-[1.08fr_0.8fr]">
+        <section className="min-h-0">
           <section>
             <div className="flex items-center justify-between gap-4">
               <h2 className="text-xl font-black">{selectedDateLabel} 시험</h2>
@@ -204,13 +204,13 @@ export function DashboardPage({
               ) : null}
             </div>
 
-            <div className="mt-4 h-[11.5rem]">
+            <div className="mt-3 h-[9rem]">
               {selectedExam ? (
                 <button
                   key={selectedExam.id}
                   type="button"
                   onClick={() => handleOpenExam(selectedExam)}
-                  className={`flex h-full w-full items-center gap-5 rounded-2xl border border-slate-100 bg-white px-5 py-4 text-left shadow-[0_16px_44px_rgba(15,23,42,0.06)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_50px_rgba(37,99,235,0.12)] ${
+                  className={`flex h-full w-full items-center gap-5 rounded-2xl border border-slate-100 bg-white px-5 py-3 text-left shadow-[0_16px_44px_rgba(15,23,42,0.06)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_50px_rgba(37,99,235,0.12)] ${
                     selectedExam.status === 'in-progress' ? 'border-l-4 border-l-teal-500' : ''
                   }`}
                 >
@@ -245,7 +245,7 @@ export function DashboardPage({
             </div>
           </section>
 
-          <article className="mt-6 rounded-[1.6rem] bg-white p-5 shadow-[0_20px_60px_rgba(37,99,235,0.08)]">
+          <article className="mt-4 rounded-[1.25rem] bg-white p-4 shadow-[0_20px_60px_rgba(37,99,235,0.08)]">
             <div className="flex justify-center">
               <div className="inline-flex items-center gap-3">
                 <button
@@ -270,9 +270,9 @@ export function DashboardPage({
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-7 gap-y-2 text-center">
+            <div className="mt-3 grid grid-cols-7 gap-y-1 text-center">
               {weekdayLabels.map((label) => (
-                <div key={label} className="pb-2 text-sm font-extrabold text-slate-500">
+                <div key={label} className="pb-1 text-sm font-extrabold text-slate-500">
                   {label}
                 </div>
               ))}
@@ -289,7 +289,7 @@ export function DashboardPage({
                     key={dateKey}
                     type="button"
                     onClick={() => handleSelectDate(dateKey)}
-                    className={`mx-auto flex h-11 w-11 flex-col items-center justify-center rounded-xl text-xs font-bold transition ${
+                    className={`mx-auto flex h-9 w-9 flex-col items-center justify-center rounded-xl text-xs font-bold transition ${
                       isSelected
                         ? 'bg-blue-600 text-white shadow-[0_14px_28px_rgba(37,99,235,0.28)]'
                         : isToday
@@ -310,7 +310,7 @@ export function DashboardPage({
               })}
             </div>
 
-            <div className="mt-6 flex flex-wrap gap-4 text-xs font-semibold text-slate-500">
+            <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold text-slate-500">
               <span className="flex items-center gap-2">
                 <span className="h-3 w-3 rounded-full bg-teal-500" />
                 진행중
@@ -327,12 +327,12 @@ export function DashboardPage({
           </article>
         </section>
 
-        <aside className="space-y-6">
-          <div className="h-[3.25rem]" aria-hidden="true" />
+        <aside className="flex min-h-0 flex-col">
+          <div className="h-[3rem]" aria-hidden="true" />
           <button
             type="button"
             onClick={onGoToCreateExam}
-            className="flex h-[11.5rem] w-full flex-col items-center justify-center rounded-[1.6rem] border-2 border-dashed border-blue-400 bg-blue-50/70 text-center transition hover:bg-blue-100"
+            className="flex h-[9rem] w-full shrink-0 flex-col items-center justify-center rounded-[1.25rem] border-2 border-dashed border-blue-400 bg-blue-50/70 text-center transition hover:bg-blue-100"
           >
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-500 text-3xl font-light text-white shadow-[0_12px_28px_rgba(59,130,246,0.32)]">
               +
@@ -341,7 +341,7 @@ export function DashboardPage({
             <span className="mt-1 text-sm font-semibold text-slate-500">시험을 생성하고 응시자를 등록합니다.</span>
           </button>
 
-          <section>
+          <section className="mt-4 flex min-h-0 flex-1 flex-col">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <h2 className="text-xl font-black">시험목록</h2>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -373,7 +373,7 @@ export function DashboardPage({
               </div>
             </div>
 
-            <div className="mt-4 max-h-[calc(100vh-15rem)] space-y-3 overflow-y-auto pr-1">
+            <div className="mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
               {listExams.length > 0 ? (
                 listExams.map((exam) => (
                   <article key={exam.id} className="rounded-2xl bg-white p-4 shadow-[0_16px_44px_rgba(15,23,42,0.06)]">
