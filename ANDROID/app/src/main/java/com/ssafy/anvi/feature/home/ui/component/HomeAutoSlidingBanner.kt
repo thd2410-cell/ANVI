@@ -21,7 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.sp
 import com.ssafy.anvi.core.designsystem.theme.ANVITheme
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppSize
@@ -55,8 +58,19 @@ private val bannerSlides = listOf(
 @Composable
 fun HomeAutoSlidingBanner(
     currentIndex: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    scale: Float = 1f
 ) {
+    // Responsive metrics: 배너 내부 패딩과 타이포를 S24+ 기준 비율로 함께 조정한다.
+    val normalizedScale = scale.coerceIn(0.82f, 1.18f)
+    // 배너 안쪽 패딩과 타이포도 S24+ 기준 비율을 따라 같이 줄고 커지게 한다.
+    val horizontalPadding = AppSpacing.xxl * normalizedScale
+    val topPadding = AppSize.slideTopPadding * normalizedScale
+    val bottomPadding = AppSize.slideBottomPadding * normalizedScale
+    val textSpacing = AppSpacing.sm * normalizedScale
+    val titleStyle = AppTypographyTokens.heroTitle.scaled(normalizedScale)
+    val bodyStyle = AppTypographyTokens.heroBody.scaled(normalizedScale)
+
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(AppSpacing.zero))
@@ -99,26 +113,44 @@ fun HomeAutoSlidingBanner(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(
-                            start = AppSpacing.xxl,
-                            end = AppSpacing.xxl,
-                            top = AppSize.slideTopPadding,
-                            bottom = AppSize.slideBottomPadding
+                            start = horizontalPadding,
+                            end = horizontalPadding,
+                            top = topPadding,
+                            bottom = bottomPadding
                         ),
-                    verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+                    verticalArrangement = Arrangement.spacedBy(textSpacing)
                 ) {
                     Text(
                         text = slide.title,
                         color = AppColors.textInverse,
-                        style = AppTypographyTokens.heroTitle
+                        style = titleStyle,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = slide.subtitle,
                         color = AppColors.textInverse.copy(alpha = 0.92f),
-                        style = AppTypographyTokens.heroBody
+                        style = bodyStyle,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
+    }
+}
+
+private fun TextStyle.scaled(scale: Float): TextStyle {
+    // Safe scaling: lineHeight가 없는 스타일은 그대로 유지해서 NaN 크래시를 막는다.
+    val scaledFontSize = if (fontSize.value.isNaN()) fontSize else (fontSize.value * scale).sp
+    // lineHeight 값 자체가 NaN이면 copy에 넘기지 않고 기존 Unspecified 상태를 유지한다.
+    return if (lineHeight.value.isNaN()) {
+        copy(fontSize = scaledFontSize)
+    } else {
+        copy(
+            fontSize = scaledFontSize,
+            lineHeight = (lineHeight.value * scale).sp,
+        )
     }
 }
 

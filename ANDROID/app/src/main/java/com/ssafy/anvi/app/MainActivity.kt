@@ -106,10 +106,6 @@ private fun MainEntryPoint() {
     var verifiedBirthDate by rememberSaveable { mutableStateOf("990101") }
     var verifiedFaceMatched by rememberSaveable { mutableStateOf(false) }
     var hasRequestedStartupCameraPermission by rememberSaveable { mutableStateOf(false) }
-    var isDeviceCheckCompleted by rememberSaveable { mutableStateOf(false) }
-    var isIdentityCheckCompleted by rememberSaveable { mutableStateOf(false) }
-    var isEnvironmentCheckCompleted by rememberSaveable { mutableStateOf(false) }
-    var isCameraSettingCompleted by rememberSaveable { mutableStateOf(false) }
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
         onResult = { hasRequestedStartupCameraPermission = true }
@@ -192,10 +188,6 @@ private fun MainEntryPoint() {
                 ) {
                     HomeScreen(
                         modifier = Modifier.fillMaxSize(),
-                        isDeviceCheckCompleted = isDeviceCheckCompleted,
-                        isIdentityCheckCompleted = isIdentityCheckCompleted,
-                        isEnvironmentCheckCompleted = isEnvironmentCheckCompleted,
-                        isCameraSettingCompleted = isCameraSettingCompleted,
                         onExamStartClick = { destination = TestDestination.ExamQr },
                         onDeviceCheckClick = { destination = TestDestination.DeviceCheck },
                         onIdentityCardClick = {
@@ -213,7 +205,6 @@ private fun MainEntryPoint() {
                         modifier = Modifier.fillMaxSize(),
                         onBack = { destination = TestDestination.Home },
                         onCompleteClick = {
-                            isDeviceCheckCompleted = true
                             destination = TestDestination.Home
                         }
                     )
@@ -280,7 +271,6 @@ private fun MainEntryPoint() {
                         onBackClick = { destination = TestDestination.FaceVerification },
                         onHomeClick = {
                             // 얼굴 인증 성공 화면에서 홈으로 복귀하면 신원 확인 단계를 완료 처리한다.
-                            isIdentityCheckCompleted = true
                             resetIdentityFlow()
                             destination = TestDestination.Home
                         },
@@ -293,7 +283,6 @@ private fun MainEntryPoint() {
                         // 환경 점검 화면의 홈 버튼으로 메인 홈 화면에 복귀한다.
                         onHomeClick = { destination = TestDestination.Home },
                         onCompletedHomeClick = {
-                            isEnvironmentCheckCompleted = true
                             destination = TestDestination.Home
                         }
                     )
@@ -303,7 +292,6 @@ private fun MainEntryPoint() {
                     CameraSettingRoute(
                         onHomeClick = { destination = TestDestination.Home },
                         onCompletedHomeClick = {
-                            isCameraSettingCompleted = true
                             destination = TestDestination.Home
                         }
                     )
