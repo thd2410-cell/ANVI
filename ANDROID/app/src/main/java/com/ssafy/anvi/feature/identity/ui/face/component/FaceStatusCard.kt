@@ -23,18 +23,22 @@ fun FaceStatusCard(
 ) {
     val containerColor = when (status) {
         FaceVerificationStatus.READY -> AppColors.controlFill
+        FaceVerificationStatus.ANALYZING -> AppColors.controlFill
         FaceVerificationStatus.MISMATCH -> AppColors.errorContainer
     }
     val textColor = when (status) {
         FaceVerificationStatus.READY -> AppColors.textInverse
+        FaceVerificationStatus.ANALYZING -> AppColors.textInverse
         FaceVerificationStatus.MISMATCH -> AppColors.errorText
     }
     val title = when (status) {
         FaceVerificationStatus.READY -> "얼굴을 촬영해주세요"
+        FaceVerificationStatus.ANALYZING -> "본인 여부를 확인 중"
         FaceVerificationStatus.MISMATCH -> "신원 확인 불가"
     }
     val body = when (status) {
         FaceVerificationStatus.READY -> "촬영 버튼을 눌러 본인 여부를 확인합니다"
+        FaceVerificationStatus.ANALYZING -> "정면을 또렷하게 비춰 주세요"
         FaceVerificationStatus.MISMATCH -> "얼굴과 신분증 정보가 일치하지 않습니다"
     }
 

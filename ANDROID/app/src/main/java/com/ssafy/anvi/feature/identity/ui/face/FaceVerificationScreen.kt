@@ -33,6 +33,8 @@ import com.ssafy.anvi.core.designsystem.theme.AppStroke
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
 import com.ssafy.anvi.feature.identity.model.FaceVerificationStatus
 import com.ssafy.anvi.feature.identity.model.FaceVerificationUiState
+import com.ssafy.anvi.feature.identity.ui.face.component.FaceDebugPanel
+import com.ssafy.anvi.feature.identity.ui.face.component.FaceGuidanceText
 import com.ssafy.anvi.feature.identity.ui.face.component.FaceStatusCard
 import com.ssafy.anvi.feature.identity.ui.component.CameraSwitchButton
 import com.ssafy.anvi.feature.identity.ui.component.IdentityCameraPreview
@@ -69,49 +71,13 @@ fun FaceVerificationScreen(
                 .padding(top = 26.dp),
         )
 
-        // DEBUG: 유사도 수치 모니터링
-        Box(
+        FaceDebugPanel(
+            uiState = uiState,
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 80.dp)
-                .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(AppRadius.sm))
-                .padding(horizontal = AppSpacing.sm, vertical = 4.dp),
-        ) {
-            Text(
-                text = "유사도: ${(uiState.similarityScore * 100).toInt()}%",
-                style = AppTypographyTokens.bodySmall,
-                color = if (uiState.similarityScore >= 0.90f) Color.Green else Color.Red,
-            )
-        }
-
-        if (uiState.status == FaceVerificationStatus.READY) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 120.dp)
-                    .background(
-                        color = Color.Black.copy(alpha = 0.45f),
-                        shape = RoundedCornerShape(AppRadius.md),
-                    )
-                    .padding(
-                        horizontal = AppSpacing.mdPlus,
-                        vertical = AppSpacing.sm,
-                    ),
-            ) {
-                Text(
-                    text = "얼굴을 촬영해 본인 여부를 확인하세요",
-                    style = AppTypographyTokens.bodySmall,
-                    color = AppColors.textInverse,
-                )
-            }
-        } else {
-            FaceStatusCard(
-                status = uiState.status,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 120.dp, start = AppSpacing.lg, end = AppSpacing.lg),
-            )
-        }
+                .align(Alignment.TopEnd)
+                .padding(top = 80.dp, end = AppSpacing.lg)
+                .fillMaxWidth(0.55f),
+        )
 
         Image(
             painter = painterResource(id = R.drawable.faceguideline),
@@ -121,6 +87,22 @@ fun FaceVerificationScreen(
                 .align(Alignment.Center)
                 .fillMaxWidth(0.86f),
         )
+
+        FaceGuidanceText(
+            uiState = uiState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 130.dp, start = AppSpacing.lg, end = AppSpacing.lg),
+        )
+
+        if (uiState.status == FaceVerificationStatus.MISMATCH) {
+            FaceStatusCard(
+                status = uiState.status,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 200.dp, start = AppSpacing.lg, end = AppSpacing.lg),
+            )
+        }
 
         Box(
             modifier = Modifier
