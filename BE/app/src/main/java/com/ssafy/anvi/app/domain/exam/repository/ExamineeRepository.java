@@ -13,4 +13,6 @@ public interface ExamineeRepository extends JpaRepository<Examinee,Integer> {
 
     // PIN 로그인 검증
     Optional<Examinee> findByExamIdAndPinCodeAndDeletedFalse(Integer examId, String pinCode);
+
+    Optional<Examinee> findByIdAndDeletedFalse(Integer examineeId);
 }

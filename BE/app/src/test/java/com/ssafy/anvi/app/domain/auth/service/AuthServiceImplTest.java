@@ -63,7 +63,7 @@ class AuthServiceImplTest {
         given(mockExam.getAdmissionStartAt()).willReturn(LocalDateTime.now().minusHours(1));
         given(mockExam.getScheduledStart()).willReturn(LocalDateTime.now().minusMinutes(30));
         given(mockExam.getScheduledEnd()).willReturn(LocalDateTime.now().plusHours(2));
-        given(mockExam.getMaxExaminees()).willReturn(100);
+        given(mockExam.getMaxExaminees()).willReturn((short) 100);
         given(examStatusRepository.findTopByExamIdOrderByChangedAtDesc(7)).willReturn(Optional.empty());
         given(examineeRepository.findByExamIdAndPinCodeAndDeletedFalse(7, PIN_CODE)).willReturn(Optional.of(mockExaminee));
         given(mockExaminee.getId()).willReturn(1);
@@ -150,7 +150,7 @@ class AuthServiceImplTest {
         given(examStatusRepository.findTopByExamIdOrderByChangedAtDesc(7)).willReturn(Optional.empty());
         given(mockExam.getAdmissionStartAt()).willReturn(LocalDateTime.now().minusHours(1));
         given(mockExam.getScheduledEnd()).willReturn(LocalDateTime.now().plusHours(2));
-        given(mockExam.getMaxExaminees()).willReturn(100);
+        given(mockExam.getMaxExaminees()).willReturn((short) 100);
         given(examineeRepository.findByExamIdAndPinCodeAndDeletedFalse(7, PIN_CODE)).willReturn(Optional.of(mockExaminee));
         given(examineeStatusRepository.countConnectedExaminees(7)).willReturn(100); // 정원 꽉 참
 

@@ -38,6 +38,12 @@ public enum ErrorCode {
     DETECTION_IMAGE_TOO_LARGE(HttpStatus.BAD_REQUEST, "DETECTION-003", "이미지 파일의 크기가 너무 큽니다."),
     DETECTION_S3_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "DETECTION-004", "이미지 업로드에 실패하였습니다."),
 
+    // Device
+    DEVICE_NOT_FOUND(HttpStatus.NOT_FOUND, "DEVICE-001", "해당 기기를 찾을 수 없습니다."),
+    DEVICE_INVALID_AI_RESOURCE(HttpStatus.BAD_REQUEST, "DEVICE-002", "AI 추론 자원 값이 올바르지 않습니다."),
+    DEVICE_INVALID_STATUS_CODE(HttpStatus.BAD_REQUEST, "DEVICE-003", "허용되지 않는 기기 상태 코드입니다."),
+    DEVICE_INVALID_STATUS_TRANSITION(HttpStatus.CONFLICT, "DEVICE-004", "허용되지 않는 기기 상태 전이입니다."),
+
     // Example Domain
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON-004", "요청한 리소스를 찾을 수 없습니다.");
 
