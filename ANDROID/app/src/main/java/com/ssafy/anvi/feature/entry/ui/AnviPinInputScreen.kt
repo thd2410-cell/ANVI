@@ -1,4 +1,4 @@
-package com.ssafy.anvi.feature.entry.ui
+﻿package com.ssafy.anvi.feature.entry.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -37,6 +37,7 @@ import com.ssafy.anvi.core.designsystem.theme.AppSize
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppStroke
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
+import com.ssafy.anvi.core.ui.BackCircleButton
 
 @Composable
 fun AnviPinInputScreen(
@@ -64,24 +65,13 @@ fun AnviPinInputScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(AppSize.backButtonSize)
-                        .background(Color.White, CircleShape)
-                        .border(AppStroke.thin, AppColors.controlBorder, CircleShape)
-                        .clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "‹",
-                        color = AppColors.textPrimary,
-                        style = AppTypographyTokens.sectionTitle,
-                        modifier = Modifier.padding(bottom = AppSpacing.xxs)
-                    )
-                }
+                // 시험 시작 진입 화면도 공용 뒤로가기 아이콘으로 통일한다.
+                BackCircleButton(
+                    onClick = onBack,
+                )
 
                 Text(
-                    text = "액세스 PIN 입력",
+                    text = "?≪꽭??PIN ?낅젰",
                     color = AppColors.textPrimary,
                     style = AppTypographyTokens.screenTitle,
                     modifier = Modifier.padding(start = AppSpacing.lg)
@@ -91,18 +81,18 @@ fun AnviPinInputScreen(
             Spacer(modifier = Modifier.height(AppSpacing.section))
 
             Text(
-                text = "본인 확인",
+                text = "蹂몄씤 ?뺤씤",
                 color = AppColors.textPrimary,
                 style = AppTypographyTokens.sectionTitle
             )
             Spacer(modifier = Modifier.height(AppSpacing.md))
             Text(
-                text = "시험 감독관에게 받은 6자리 PIN 번호를 입력하여 안전하게",
+                text = "?쒗뿕 媛먮룆愿?먭쾶 諛쏆? 6?먮━ PIN 踰덊샇瑜??낅젰?섏뿬 ?덉쟾?섍쾶",
                 color = AppColors.textSecondary,
                 style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Normal)
             )
             Text(
-                text = "인증을 시작해 주세요.",
+                text = "?몄쬆???쒖옉??二쇱꽭??",
                 color = AppColors.textSecondary,
                 style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Normal)
             )
@@ -142,7 +132,7 @@ fun AnviPinInputScreen(
                 )
             ) {
                 Text(
-                    text = "시험 입장하기",
+                    text = "?쒗뿕 ?낆옣?섍린",
                     style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Bold)
                 )
             }
@@ -154,12 +144,12 @@ fun AnviPinInputScreen(
                 horizontalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = "도움이 필요하신가요? ",
+                    text = "?꾩????꾩슂?섏떊媛?? ",
                     color = AppColors.textSecondary,
                     style = AppTypographyTokens.bodySmall
                 )
                 Text(
-                    text = "감독관에게 문의하기",
+                    text = "媛먮룆愿?먭쾶 臾몄쓽?섍린",
                     color = AppColors.primary,
                     style = AppTypographyTokens.bodySmall.copy(fontWeight = FontWeight.Bold)
                 )
@@ -252,7 +242,7 @@ private fun NumberPad(
                 onClick = { onDigitClick("0") }
             )
             KeypadButton(
-                label = "삭제",
+                label = "??젣",
                 modifier = Modifier.weight(1f),
                 containerColor = AppColors.controlBorder,
                 onClick = onDeleteClick
@@ -282,3 +272,6 @@ private fun KeypadButton(
         )
     }
 }
+
+
+

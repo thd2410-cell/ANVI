@@ -1,6 +1,7 @@
-package com.ssafy.anvi.feature.home.ui
+﻿package com.ssafy.anvi.feature.home.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -78,8 +79,10 @@ fun HomeScreen(
     val widthScale = screenWidth / HOME_BASE_WIDTH_DP
     val heightScale = screenHeight / HOME_BASE_HEIGHT_DP
     val layoutScale = minOf(widthScale, heightScale)
-    // S24+ 기준 비율을 유지하기 위해 홈 화면의 핵심 높이/여백 값을 현재 화면에 맞게 축소/확대한다.
-    val heroHeight = AppSize.heroHeight * layoutScale
+
+    // S24+ 기준 비율을 유지하기 위해 홈 화면의 핵심 높이와 여백을 화면 크기에 맞게 함께 조정한다.
+    // 배너 하단이 흰 빈 공간까지 더 이어져 보이도록 기준 높이를 조금 다시 키운다.
+    val heroHeight = 400.dp * layoutScale
     val heroBottomSheetHeight = AppSize.heroBottomSheetHeight * layoutScale
     val heroBottomSheetOffset = AppSize.heroBottomSheetOffset * layoutScale
     val horizontalPadding = AppSpacing.lg * layoutScale
@@ -92,9 +95,10 @@ fun HomeScreen(
     val subsectionSpacing = AppSpacing.mdPlus * layoutScale
     val cardSpacing = AppSpacing.lg * layoutScale
     val contentOffset = AppSpacing.sm * layoutScale
-    // 섹션 제목도 기준 기기 비율에 맞춰 함께 줄고 커지도록 조정한다.
+
+    // 섹션 제목도 기준 기기 비율에 맞춰 함께 줄고 커지도록 맞춘다.
     val sectionTitleStyle = AppTypographyTokens.sectionTitle.scaled(layoutScale)
-    // 시험 시작 배너는 본문과 겹쳐 보이는 비율이 중요해서 오프셋도 같은 스케일을 적용한다.
+    // 시험 시작 배너는 본문과 겹쳐 보이는 비율이 중요해서 오프셋에도 같은 스케일을 적용한다.
     val examBannerOffset = AppSize.examBannerOffset * layoutScale
     val scrollState = rememberScrollState()
     var currentBannerIndex by remember { mutableIntStateOf(0) }
@@ -141,6 +145,10 @@ fun HomeScreen(
                 currentIndex = currentBannerIndex,
                 total = 3,
                 scale = layoutScale,
+                onIndexClick = { clickedIndex ->
+                    // 하단 진행 바를 누르면 해당 인덱스 배너로 바로 이동한다.
+                    currentBannerIndex = clickedIndex
+                },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
@@ -234,6 +242,7 @@ private fun BannerProgress(
     currentIndex: Int,
     total: Int,
     scale: Float = 1f,
+    onIndexClick: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val normalizedScale = scale.coerceIn(0.82f, 1.18f)
@@ -250,6 +259,8 @@ private fun BannerProgress(
                 modifier = Modifier
                     .weight(1f)
                     .size(height = progressHeight, width = AppSize.progressWidth)
+                    // 각 진행 바도 클릭 가능한 영역으로 만들어 원하는 배너로 이동할 수 있게 한다.
+                    .clickable { onIndexClick(index) }
                     .background(
                         color = if (index == currentIndex) AppColors.primary else AppColors.progressTrack,
                         shape = RoundedCornerShape(AppRadius.pill),

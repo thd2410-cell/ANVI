@@ -1,4 +1,4 @@
-package com.ssafy.anvi.feature.home.ui.component
+﻿package com.ssafy.anvi.feature.home.ui.component
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -34,7 +34,7 @@ fun PreCheckCard(
     compact: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
-    // Responsive metrics: S24+ 기준 카드 크기와 텍스트 간격을 화면 비율에 맞춰 조정한다.
+    // S24+ 기준 카드 높이와 내부 간격을 화면 비율에 맞춰 함께 조정한다.
     val compactCardHeight = 172.dp
     val compactPadding = AppSpacing.md
     val compactContentSpacing = AppSpacing.md
@@ -44,6 +44,7 @@ fun PreCheckCard(
     val basePadding = if (compact) compactPadding else AppSpacing.lg
     val baseContentSpacing = if (compact) compactContentSpacing else AppSpacing.mdPlus
     val baseTextSpacing = if (compact) compactTextSpacing else AppSpacing.sm
+
     // 카드 자체 크기와 내부 간격을 S24+ 기준 비율에 맞춰 함께 조정한다.
     val cardHeight = baseCardHeight * normalizedScale
     val contentPadding = basePadding * normalizedScale
@@ -98,7 +99,7 @@ fun PreCheckCard(
 }
 
 private fun TextStyle.scaled(scale: Float): TextStyle {
-    // Safe scaling: lineHeight가 없는 스타일은 그대로 유지해서 NaN 크래시를 막는다.
+    // lineHeight가 없는 스타일은 그대로 유지해서 NaN 크래시를 막는다.
     val scaledFontSize = if (fontSize.value.isNaN()) fontSize else (fontSize.value * scale).sp
     // lineHeight 값 자체가 NaN이면 copy에 넘기지 않고 기존 Unspecified 상태를 유지한다.
     return if (lineHeight.value.isNaN()) {
