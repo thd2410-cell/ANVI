@@ -1,5 +1,6 @@
-package com.ssafy.anvi.feature.identity.ui.component
+﻿package com.ssafy.anvi.feature.identity.ui.component
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,15 +11,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import com.ssafy.anvi.R
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppStroke
-import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
+import com.ssafy.anvi.core.ui.BackCircleButton
 
 @Composable
 fun IdentityFlowTopBar(
@@ -35,17 +37,16 @@ fun IdentityFlowTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBackClick != null) {
-            CircleActionButton(
-                label = "<",
+            BackCircleButton(
                 onClick = onBackClick,
                 rotate = rotateButtons,
+                size = AppSpacing.giant,
             )
         } else {
             Box(modifier = Modifier.size(AppSpacing.giant))
         }
 
-        CircleActionButton(
-            label = "⌂",
+        HomeActionButton(
             onClick = onHomeClick,
             rotate = rotateButtons,
         )
@@ -53,8 +54,7 @@ fun IdentityFlowTopBar(
 }
 
 @Composable
-private fun CircleActionButton(
-    label: String,
+private fun HomeActionButton(
     onClick: () -> Unit,
     rotate: Boolean,
 ) {
@@ -73,10 +73,11 @@ private fun CircleActionButton(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            style = AppTypographyTokens.bodyMedium,
-            color = AppColors.textSecondary,
+        // 홈 버튼도 drawable 아이콘을 사용해 다른 액션 버튼과 같은 방식으로 관리한다.
+        Image(
+            painter = painterResource(R.drawable.home_24),
+            contentDescription = "홈",
+            modifier = Modifier.size(AppSpacing.xlPlus),
         )
     }
 }

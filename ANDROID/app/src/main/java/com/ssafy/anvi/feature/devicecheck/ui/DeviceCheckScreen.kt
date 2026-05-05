@@ -1,4 +1,4 @@
-package com.ssafy.anvi.feature.devicecheck.ui
+﻿package com.ssafy.anvi.feature.devicecheck.ui
 
 import android.Manifest
 import android.os.Build
@@ -42,9 +42,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ssafy.anvi.core.designsystem.theme.ANVITheme
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppRadius
@@ -52,10 +55,15 @@ import com.ssafy.anvi.core.designsystem.theme.AppSize
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppStroke
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
+import com.ssafy.anvi.core.ui.BackCircleButton
 import com.ssafy.anvi.core.device.DeviceCheckItem
 import com.ssafy.anvi.core.device.DeviceCheckResult
 import com.ssafy.anvi.core.device.DeviceCheckStatus
 import com.ssafy.anvi.core.device.DeviceStatusChecker
+import kotlin.math.min
+
+private const val DEVICE_CHECK_BASE_WIDTH_DP = 480f
+private const val DEVICE_CHECK_BASE_HEIGHT_DP = 1040f
 
 @Composable
 fun DeviceCheckScreen(
@@ -81,6 +89,21 @@ fun DeviceCheckScreen(
         result = checker.check()
     }
 
+    // S24+ 기준 비율을 유지하도록 현재 화면 크기에서 공통 스케일을 계산한다.
+    val configuration = LocalConfiguration.current
+    val widthScale = configuration.screenWidthDp / DEVICE_CHECK_BASE_WIDTH_DP
+    val heightScale = configuration.screenHeightDp / DEVICE_CHECK_BASE_HEIGHT_DP
+    val layoutScale = min(widthScale, heightScale).coerceIn(0.84f, 1.18f)
+
+    // 페이지 전체 간격과 버튼 높이를 먼저 스케일링해 화면 크기가 바뀌어도 같은 밀도를 유지한다.
+    val screenHorizontalPadding = (AppSpacing.xlPlus * layoutScale).coerceAtLeast(AppSpacing.lg)
+    val screenVerticalPadding = (AppSpacing.lg * layoutScale).coerceAtLeast(AppSpacing.md)
+    val sectionSpacing = (AppSpacing.lg * layoutScale).coerceAtLeast(AppSpacing.md)
+    val buttonSpacing = (AppSpacing.sm * layoutScale).coerceAtLeast(AppSpacing.xs)
+    val bottomSpacerHeight = (AppSpacing.giant * layoutScale).coerceAtLeast(AppSpacing.xlPlus)
+    val actionButtonHeight = (58.dp * layoutScale).coerceAtLeast(52.dp)
+    val topBarButtonSize = (AppSpacing.giant * layoutScale).coerceAtLeast(AppSpacing.xlPlus)
+
     LaunchedEffect(Unit) {
         if (!hasRequestedPermissions) {
             permissionLauncher.launch(deviceCheckPermissions())
@@ -102,39 +125,41 @@ fun DeviceCheckScreen(
             .background(Color.White)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = AppSpacing.xlPlus, vertical = AppSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)
+            .padding(horizontal = screenHorizontalPadding, vertical = screenVerticalPadding),
+        verticalArrangement = Arrangement.spacedBy(sectionSpacing)
     ) {
         DeviceCheckTopBar(
             suitableCount = suitableCount,
             totalCount = totalCount,
-            onBack = onBack
+            onBack = onBack,
+            scale = layoutScale,
+            buttonSize = topBarButtonSize
         )
 
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)
+            verticalArrangement = Arrangement.spacedBy(sectionSpacing)
         ) {
             if (isComplete) {
-                DeviceCheckCompleteNotice()
+                DeviceCheckCompleteNotice(scale = layoutScale)
             }
 
             currentResult?.items?.forEach { item ->
-                DeviceCheckItemCard(item = item)
+                DeviceCheckItemCard(item = item, scale = layoutScale)
             }
 
-            Box(modifier = Modifier.height(AppSpacing.giant))
+            Box(modifier = Modifier.height(bottomSpacerHeight))
         }
 
         if (isComplete) {
-            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+            Column(verticalArrangement = Arrangement.spacedBy(buttonSpacing)) {
                 Button(
                     onClick = onCompleteClick,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(58.dp),
+                        .height(actionButtonHeight),
                     shape = RoundedCornerShape(AppRadius.md),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = AppColors.successText,
@@ -142,8 +167,9 @@ fun DeviceCheckScreen(
                     )
                 ) {
                     Text(
-                        text = "✓ 점검 완료",
-                        fontWeight = FontWeight.Bold
+                        text = "점검 완료",
+                        fontWeight = FontWeight.Bold,
+                        style = AppTypographyTokens.bodyStrong.scaled(layoutScale)
                     )
                 }
 
@@ -151,7 +177,7 @@ fun DeviceCheckScreen(
                     onClick = ::runCheck,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(58.dp),
+                        .height(actionButtonHeight),
                     shape = RoundedCornerShape(AppRadius.md),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = Color.White,
@@ -160,7 +186,8 @@ fun DeviceCheckScreen(
                 ) {
                     Text(
                         text = "다시 점검하기",
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        style = AppTypographyTokens.bodyStrong.scaled(layoutScale)
                     )
                 }
             }
@@ -169,7 +196,7 @@ fun DeviceCheckScreen(
                 onClick = ::runCheck,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(58.dp),
+                    .height(actionButtonHeight),
                 shape = RoundedCornerShape(AppRadius.md),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AppColors.primary,
@@ -178,7 +205,8 @@ fun DeviceCheckScreen(
             ) {
                 Text(
                     text = "다시 점검하기",
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    style = AppTypographyTokens.bodyStrong.scaled(layoutScale)
                 )
             }
         }
@@ -189,109 +217,110 @@ fun DeviceCheckScreen(
 private fun DeviceCheckTopBar(
     suitableCount: Int,
     totalCount: Int,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    scale: Float,
+    buttonSize: androidx.compose.ui.unit.Dp
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(AppSize.backButtonSize)
-                .clip(CircleShape)
-                .background(Color.White)
-                .border(AppStroke.thin, AppColors.controlBorder, CircleShape)
-                .clickable(onClick = onBack),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "‹",
-                color = AppColors.textPrimary,
-                style = AppTypographyTokens.sectionTitle,
-                modifier = Modifier.padding(bottom = AppSpacing.xxs)
-            )
-        }
+        // 기기 상태 점검 화면도 공용 뒤로가기 아이콘을 사용해 다른 플로우와 모양을 통일한다.
+        BackCircleButton(
+            onClick = onBack,
+            size = buttonSize,
+        )
 
         Text(
             text = "기기 상태 점검",
             color = AppColors.textPrimary,
-            style = AppTypographyTokens.screenTitle,
+            style = AppTypographyTokens.screenTitle.scaled(scale),
             modifier = Modifier
                 .weight(1f)
-                .padding(start = AppSpacing.lg)
+                .padding(start = (AppSpacing.lg * scale).coerceAtLeast(AppSpacing.md))
         )
 
         StatusCountChip(
             suitableCount = suitableCount,
-            totalCount = totalCount
+            totalCount = totalCount,
+            scale = scale
         )
     }
 }
 
 @Composable
-private fun DeviceCheckCompleteNotice() {
+private fun DeviceCheckCompleteNotice(
+    scale: Float
+) {
+    val noticePadding = (AppSpacing.md * scale).coerceAtLeast(AppSpacing.smMd)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(AppRadius.smMd))
             .background(AppColors.successContainer.copy(alpha = 0.45f))
-            .padding(AppSpacing.md)
+            .padding(noticePadding)
     ) {
         Text(
-            text = "✓ 모든 점검이 완료되었습니다",
+            text = "모든 점검이 완료되었습니다.",
             color = AppColors.successText,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            style = AppTypographyTokens.bodyMedium.scaled(scale)
         )
     }
 }
 
 @Composable
 private fun DeviceCheckItemCard(
-    item: DeviceCheckItem
+    item: DeviceCheckItem,
+    scale: Float
 ) {
     val isSuitable = item.status == DeviceCheckStatus.Suitable
+    // 카드 내부 간격과 텍스트도 같은 스케일을 따라가도록 묶어서 계산한다.
+    val cardPadding = (AppSpacing.lg * scale).coerceAtLeast(AppSpacing.md)
+    val cardSpacing = (AppSpacing.md * scale).coerceAtLeast(AppSpacing.smMd)
+    val cardElevation = (3.dp * scale).coerceAtLeast(2.dp)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(AppRadius.md),
         colors = CardDefaults.cardColors(containerColor = AppColors.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = cardElevation)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(AppSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
+                .padding(cardPadding),
+            verticalArrangement = Arrangement.spacedBy(cardSpacing)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
+                horizontalArrangement = Arrangement.spacedBy(cardSpacing),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = item.title,
                     modifier = Modifier.weight(1f),
-                    style = AppTypographyTokens.bodyStrong,
+                    style = AppTypographyTokens.bodyStrong.scaled(scale),
                     color = AppColors.textPrimary
                 )
-                SuitabilityChip(isSuitable = isSuitable)
+                SuitabilityChip(isSuitable = isSuitable, scale = scale)
             }
 
             HorizontalDivider(color = AppColors.controlBorder.copy(alpha = 0.65f))
 
             Text(
                 text = "현재 상태",
-                style = AppTypographyTokens.caption,
+                style = AppTypographyTokens.caption.scaled(scale),
                 color = AppColors.textSecondary
             )
             Text(
                 text = item.summary,
-                style = AppTypographyTokens.bodyMedium,
+                style = AppTypographyTokens.bodyMedium.scaled(scale),
                 color = AppColors.textPrimary
             )
             Text(
                 text = item.detail,
-                style = AppTypographyTokens.bodySmall,
+                style = AppTypographyTokens.bodySmall.scaled(scale),
                 color = AppColors.textSecondary
             )
         }
@@ -301,8 +330,11 @@ private fun DeviceCheckItemCard(
 @Composable
 private fun StatusCountChip(
     suitableCount: Int,
-    totalCount: Int
+    totalCount: Int,
+    scale: Float
 ) {
+    val chipHorizontalPadding = (AppSpacing.md * scale).coerceAtLeast(AppSpacing.smMd)
+    val chipVerticalPadding = (AppSpacing.sm * scale).coerceAtLeast(AppSpacing.xs)
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(AppRadius.sm))
@@ -313,29 +345,33 @@ private fun StatusCountChip(
                     AppColors.primaryTint
                 }
             )
-            .padding(horizontal = AppSpacing.md, vertical = AppSpacing.sm)
+            .padding(horizontal = chipHorizontalPadding, vertical = chipVerticalPadding)
     ) {
         Text(
             text = "$suitableCount/$totalCount",
             color = if (suitableCount == totalCount) AppColors.successText else AppColors.primary,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            style = AppTypographyTokens.bodySmall.scaled(scale)
         )
     }
 }
 
 @Composable
 private fun SuitabilityChip(
-    isSuitable: Boolean
+    isSuitable: Boolean,
+    scale: Float
 ) {
+    val chipHorizontalPadding = (AppSpacing.md * scale).coerceAtLeast(AppSpacing.smMd)
+    val chipVerticalPadding = (AppSpacing.sm * scale).coerceAtLeast(AppSpacing.xs)
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(AppRadius.sm))
             .background(if (isSuitable) AppColors.successContainer.copy(alpha = 0.6f) else AppColors.errorContainer)
-            .padding(horizontal = AppSpacing.md, vertical = AppSpacing.sm)
+            .padding(horizontal = chipHorizontalPadding, vertical = chipVerticalPadding)
     ) {
         Text(
             text = if (isSuitable) "적합" else "부적합",
-            style = AppTypographyTokens.labelStrong,
+            style = AppTypographyTokens.labelStrong.scaled(scale),
             color = if (isSuitable) AppColors.successText else AppColors.errorText
         )
     }
@@ -357,3 +393,56 @@ private fun DeviceCheckScreenPreview() {
         DeviceCheckScreen()
     }
 }
+
+@Preview(
+    name = "DeviceCheck S24",
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    widthDp = 360,
+    heightDp = 780
+)
+@Composable
+private fun DeviceCheckScreenS24Preview() {
+    ANVITheme(dynamicColor = false) {
+        DeviceCheckScreen()
+    }
+}
+
+@Preview(
+    name = "DeviceCheck S24+",
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    widthDp = 480,
+    heightDp = 1040
+)
+@Composable
+private fun DeviceCheckScreenS24PlusPreview() {
+    ANVITheme(dynamicColor = false) {
+        DeviceCheckScreen()
+    }
+}
+
+@Preview(
+    name = "DeviceCheck Large",
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    widthDp = 600,
+    heightDp = 1280
+)
+@Composable
+private fun DeviceCheckScreenLargePreview() {
+    ANVITheme(dynamicColor = false) {
+        DeviceCheckScreen()
+    }
+}
+
+// lineHeight가 없는 스타일은 NaN이 될 수 있어, 지정된 값이 있을 때만 함께 스케일한다.
+private fun TextStyle.scaled(scale: Float): TextStyle {
+    val normalizedScale = scale.coerceIn(0.84f, 1.18f)
+    val scaledFontSize = if (fontSize.value.isNaN()) fontSize else (fontSize.value * normalizedScale).sp
+    val scaledLineHeight = if (lineHeight.value.isNaN()) lineHeight else (lineHeight.value * normalizedScale).sp
+    return copy(fontSize = scaledFontSize, lineHeight = scaledLineHeight)
+}
+
+
+

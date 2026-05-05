@@ -1,4 +1,4 @@
-package com.ssafy.anvi.feature.entry.ui
+﻿package com.ssafy.anvi.feature.entry.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -41,6 +41,7 @@ import com.ssafy.anvi.core.designsystem.theme.AppSize
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppStroke
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
+import com.ssafy.anvi.core.ui.BackCircleButton
 
 @Composable
 fun UrlDirectInputScreen(
@@ -65,24 +66,13 @@ fun UrlDirectInputScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(AppSize.backButtonSize)
-                    .background(Color.White, CircleShape)
-                    .border(AppStroke.thin, AppColors.controlBorder, CircleShape)
-                    .clickable(onClick = onBack),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "‹",
-                    color = AppColors.textPrimary,
-                    style = AppTypographyTokens.sectionTitle,
-                    modifier = Modifier.padding(bottom = AppSpacing.xxs)
-                )
-            }
+            // URL 직접 입력 화면도 공용 뒤로가기 아이콘을 사용한다.
+            BackCircleButton(
+                onClick = onBack,
+            )
 
             Text(
-                text = "URL 직접 입력",
+                text = "URL 吏곸젒 ?낅젰",
                 color = AppColors.textPrimary,
                 style = AppTypographyTokens.screenTitle,
                 modifier = Modifier.padding(start = AppSpacing.lg)
@@ -92,7 +82,7 @@ fun UrlDirectInputScreen(
         Spacer(modifier = Modifier.height(AppSpacing.section))
 
         Text(
-            text = "접속할 URL을 입력해 주세요.",
+            text = "?묒냽??URL???낅젰??二쇱꽭??",
             color = AppColors.textPrimary,
             style = AppTypographyTokens.sectionTitle
         )
@@ -103,7 +93,7 @@ fun UrlDirectInputScreen(
             style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Normal)
         )
         Text(
-            text = "정확하게 입력해 주세요.",
+            text = "?뺥솗?섍쾶 ?낅젰??二쇱꽭??",
             color = AppColors.textSecondary,
             style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Normal)
         )
@@ -131,7 +121,7 @@ fun UrlDirectInputScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "×",
+                            text = "횞",
                             color = Color.White,
                             style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Bold)
                         )
@@ -150,7 +140,7 @@ fun UrlDirectInputScreen(
 
         Spacer(modifier = Modifier.height(AppSpacing.md))
         Text(
-            text = "URL은 http:// 또는 https:// 로 시작해야 합니다.",
+            text = "URL? http:// ?먮뒗 https:// 濡??쒖옉?댁빞 ?⑸땲??",
             color = AppColors.textSecondary,
             style = AppTypographyTokens.bodySmall
         )
@@ -170,7 +160,7 @@ fun UrlDirectInputScreen(
             colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
         ) {
             Text(
-                text = "접속하기",
+                text = "?묒냽?섍린",
                 color = AppColors.textInverse,
                 style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Bold)
             )
@@ -190,7 +180,7 @@ fun UrlDirectInputScreen(
             )
         ) {
             Text(
-                text = "QR 코드로 등록하기",
+                text = "QR 肄붾뱶濡??깅줉?섍린",
                 style = AppTypographyTokens.bodyMedium
             )
         }
@@ -201,15 +191,18 @@ fun UrlDirectInputScreen(
             horizontalArrangement = Arrangement.Center
         ) {
             Text(
-                text = "도움이 필요하신가요? ",
+                text = "?꾩????꾩슂?섏떊媛?? ",
                 color = AppColors.textSecondary,
                 style = AppTypographyTokens.bodySmall
             )
             Text(
-                text = "문의하기",
+                text = "臾몄쓽?섍린",
                 color = AppColors.textSecondary,
                 style = AppTypographyTokens.bodySmall.copy(fontWeight = FontWeight.Bold)
             )
         }
     }
 }
+
+
+

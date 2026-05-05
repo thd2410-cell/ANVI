@@ -1,4 +1,4 @@
-package com.ssafy.anvi.feature.entry.ui
+﻿package com.ssafy.anvi.feature.entry.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -66,6 +66,7 @@ import com.ssafy.anvi.core.designsystem.theme.AppSize
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppStroke
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
+import com.ssafy.anvi.core.ui.BackCircleButton
 
 @Composable
 fun QrRegistrationScreen(
@@ -140,25 +141,13 @@ fun QrRegistrationScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(AppSize.backButtonSize)
-                    .clip(CircleShape)
-                    .background(Color.White)
-                    .border(AppStroke.thin, AppColors.controlBorder, CircleShape)
-                    .clickable(onClick = onBack),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "‹",
-                    color = AppColors.textPrimary,
-                    style = AppTypographyTokens.sectionTitle,
-                    modifier = Modifier.padding(bottom = AppSpacing.xxs)
-                )
-            }
+            // QR 등록 화면도 동일한 공용 뒤로가기 아이콘을 사용한다.
+            BackCircleButton(
+                onClick = onBack,
+            )
 
             Text(
-                text = "QR 코드 등록",
+                text = "QR 肄붾뱶 ?깅줉",
                 color = AppColors.textPrimary,
                 style = AppTypographyTokens.screenTitle,
                 modifier = Modifier.padding(start = AppSpacing.lg)
@@ -201,12 +190,12 @@ fun QrRegistrationScreen(
                         )
                 ) {
                     Text(
-                        text = "사각형 프레임 안에 QR 코드를 맞춰주세요",
+                        text = "사각형 프레임 안에 QR 코드를 맞춰주세요.",
                         color = Color.White,
                         style = AppTypographyTokens.bodyStrong
                     )
                     Text(
-                        text = "시험에 필요한 정보를 카메라로 빠르게 불러옵니다",
+                        text = "시험에 필요한 정보를 카메라로 빠르게 불러옵니다.",
                         color = Color.White.copy(alpha = 0.78f),
                         style = AppTypographyTokens.heroBody,
                         modifier = Modifier.padding(top = AppSpacing.xs)
@@ -233,7 +222,7 @@ fun QrRegistrationScreen(
             colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
         ) {
             Text(
-                text = if (torchEnabled) "플래시 끄기" else "플래시 켜기",
+                text = if (torchEnabled) "?뚮옒???꾧린" else "?뚮옒??耳쒓린",
                 color = AppColors.textInverse,
                 style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Bold)
             )
@@ -257,7 +246,7 @@ fun QrRegistrationScreen(
             )
         ) {
             Text(
-                text = "URL 직접 입력",
+                text = "URL 吏곸젒 ?낅젰",
                 style = AppTypographyTokens.bodyMedium
             )
         }
@@ -307,3 +296,6 @@ private fun QrGuideOverlay(modifier: Modifier = Modifier) {
         )
     }
 }
+
+
+
