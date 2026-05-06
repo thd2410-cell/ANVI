@@ -449,18 +449,18 @@ public class ExamResponseDto {
         @Schema(description = "ABSENT 상태 (TKR_ABS)", example = "0")
         private long absent;
 
-        @Schema(description = "연결 끊김 (device 도메인 미구현 — 현재 항상 0 stub)", example = "0")
+        @Schema(description = "연결 끊김 (DEV_DIS 응시자 수)", example = "0")
         private long disconnected;
 
         public static ExamineeCounts of(long total, long registered, long connected,
-                                        long completed, long absent) {
+                                        long completed, long absent, long disconnected) {
             return ExamineeCounts.builder()
                     .total(total)
                     .registered(registered)
                     .connected(connected)
                     .completed(completed)
                     .absent(absent)
-                    .disconnected(0L)
+                    .disconnected(disconnected)
                     .build();
         }
     }

@@ -163,6 +163,11 @@ public class ExamineeResponseDto {
         @Schema(description = "AI 추론 자원 (NPU/GPU/CPU)", example = "NPU", nullable = true)
         private String aiDelegate;
 
+        @Schema(description = "추가 기기 정보 (JSON). 배터리/저장 공간 등 자유 구조.",
+                nullable = true,
+                example = "{\"battery\": 85, \"storage_free_mb\": 12000}")
+        private String deviceInfo;
+
         @Schema(description = "마지막 하트비트 일시", example = "2026-04-28T10:30:00", nullable = true)
         private LocalDateTime lastHeartbeat;
     }
@@ -202,7 +207,7 @@ public class ExamineeResponseDto {
         @Schema(description = "현재 상태 value 문자열", example = "CONNECTED")
         private String currentStatus;
 
-        @Schema(description = "기기 정보 (device 도메인 미구현 — 현재 항상 null)", nullable = true)
+        @Schema(description = "기기 정보. 응시자에게 등록된 device가 없으면 null.", nullable = true)
         private DeviceInfo device;
 
         @Schema(description = "사전 점검 (precheck 도메인 미구현 — 현재 항상 null)", nullable = true)
@@ -311,18 +316,20 @@ public class ExamineeResponseDto {
                 nullable = true, example = "2026-04-10T13:52:00")
         private LocalDateTime connectedAt;
 
-        @Schema(description = "기기 연결 상태 (device 도메인 미구현 — 현재 항상 null)",
-                nullable = true)
+        @Schema(description = "기기 연결 상태 value 문자열. device가 없거나 이력 0건이면 null.",
+                nullable = true,
+                allowableValues = {"CONNECTED", "DISCONNECTED", "COMPLETED"})
         private String deviceConnectionStatus;
 
         public static ExamineeSnapshot of(Examinee examinee, String currentStatus,
-                                          LocalDateTime connectedAt) {
+                                          LocalDateTime connectedAt,
+                                          String deviceConnectionStatus) {
             return ExamineeSnapshot.builder()
                     .examineeId(examinee.getId())
                     .name(examinee.getName())
                     .currentStatus(currentStatus)
                     .connectedAt(connectedAt)
-                    .deviceConnectionStatus(null)
+                    .deviceConnectionStatus(deviceConnectionStatus)
                     .build();
         }
     }

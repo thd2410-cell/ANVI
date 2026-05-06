@@ -173,7 +173,7 @@ public interface ExamControllerDocs {
             description = """
                     진행 중인 시험 관리 페이지 상단의 종합 대시보드 — 응시자 상태별 카운트
                     (전체/등록/접속/완료/결시/연결끊김) + 감지 로그 통계 (CHEATING/SUSPICIOUS, verdict별) 를 한 번에 반환합니다.
-                    disconnected 는 device 도메인 미구현 — 항상 0 stub.
+                    disconnected는 device 도메인의 DEV_DIS 응시자 수 (시험에 속한 응시자 각자의 latest device의 latest 상태가 DEV_DIS 인 수).
                     """
     )
     @ApiResponses(value = {

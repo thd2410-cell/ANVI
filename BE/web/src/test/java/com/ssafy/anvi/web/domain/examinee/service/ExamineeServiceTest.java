@@ -1,6 +1,9 @@
 package com.ssafy.anvi.web.domain.examinee.service;
 
 import com.ssafy.anvi.web.domain.detection.repository.DetectionLogRepository;
+import com.ssafy.anvi.web.domain.device.dto.DeviceResponseDto;
+import com.ssafy.anvi.web.domain.device.service.DeviceService;
+import com.ssafy.anvi.web.domain.device.type.AiDelegate;
 import com.ssafy.anvi.web.domain.exam.entity.Exam;
 import com.ssafy.anvi.web.domain.exam.entity.ExamStatus;
 import com.ssafy.anvi.web.domain.exam.repository.ExamRepository;
@@ -53,6 +56,7 @@ class ExamineeServiceTest {
     @Mock private ExamRepository examRepository;
     @Mock private ExamStatusRepository examStatusRepository;
     @Mock private DetectionLogRepository detectionLogRepository;
+    @Mock private DeviceService deviceService;
     @Mock private PinGenerator pinGenerator;
     @Mock private MailDispatcher mailDispatcher;
 
@@ -487,18 +491,47 @@ class ExamineeServiceTest {
     // ============================================================ 4.5 상세
 
     @Test
-    @DisplayName("상세 조회 시 device, precheck 는 stub null.")
-    void detail_StubsNull() {
+    @DisplayName("상세 조회 시 device 가 없으면 null, precheck 는 stub null.")
+    void detail_NoDevice_DeviceAndPrecheckNull() {
         Examinee examinee = examineeWithProctor(PROCTOR_ID, "홍", "h@s.com", "111111");
         given(examineeRepository.findByIdAndDeletedFalse(EXAMINEE_ID)).willReturn(Optional.of(examinee));
         given(examineeStatusRepository.findTopByExamineeIdOrderByChangedAtDescIdDesc(EXAMINEE_ID))
                 .willReturn(Optional.empty()); // 이력 없음 → REGISTERED 디폴트
+        given(deviceService.resolveDeviceInfoOrNull(EXAMINEE_ID)).willReturn(null);
 
         ExamineeResponseDto.Detail resp = examineeService.detail(PROCTOR_ID, EXAMINEE_ID);
 
         assertThat(resp.getCurrentStatus()).isEqualTo("REGISTERED");
         assertThat(resp.getDevice()).isNull();
         assertThat(resp.getPrecheck()).isNull();
+    }
+
+    @Test
+    @DisplayName("상세 조회 시 device 가 있으면 매핑되어 응답에 포함된다 (deviceInfo 포함).")
+    void detail_WithDevice_MapsToExamineeDeviceInfo() {
+        Examinee examinee = examineeWithProctor(PROCTOR_ID, "홍", "h@s.com", "111111");
+        given(examineeRepository.findByIdAndDeletedFalse(EXAMINEE_ID)).willReturn(Optional.of(examinee));
+        given(examineeStatusRepository.findTopByExamineeIdOrderByChangedAtDescIdDesc(EXAMINEE_ID))
+                .willReturn(Optional.empty());
+        DeviceResponseDto.Info src = DeviceResponseDto.Info.builder()
+                .deviceId(500)
+                .deviceModel("Galaxy S24")
+                .osVersion("Android 14")
+                .appVersion("1.2.3")
+                .aiDelegate(AiDelegate.NPU)
+                .deviceInfo("{\"battery\":85}")
+                .currentStatus("CONNECTED")
+                .lastHeartbeat(LocalDateTime.of(2026, 5, 1, 10, 0))
+                .createdAt(LocalDateTime.of(2026, 5, 1, 9, 0))
+                .build();
+        given(deviceService.resolveDeviceInfoOrNull(EXAMINEE_ID)).willReturn(src);
+
+        ExamineeResponseDto.Detail resp = examineeService.detail(PROCTOR_ID, EXAMINEE_ID);
+
+        assertThat(resp.getDevice()).isNotNull();
+        assertThat(resp.getDevice().getDeviceModel()).isEqualTo("Galaxy S24");
+        assertThat(resp.getDevice().getAiDelegate()).isEqualTo("NPU");        // enum.name() 매핑
+        assertThat(resp.getDevice().getDeviceInfo()).isEqualTo("{\"battery\":85}");
     }
 
     @Test
@@ -593,12 +626,15 @@ class ExamineeServiceTest {
                         new Object[]{"GAZ_001", 2L},
                         new Object[]{"PHN_001", 1L}));
 
+        // device 연결 상태 — CONNECTED
+        given(deviceService.resolveDeviceConnectionStatus(EXAMINEE_ID)).willReturn("CONNECTED");
+
         ExamineeResponseDto.Dashboard resp = examineeService.dashboard(PROCTOR_ID, EXAMINEE_ID);
 
         assertThat(resp.getExaminee().getName()).isEqualTo("이OO");
         assertThat(resp.getExaminee().getCurrentStatus()).isEqualTo("CONNECTED");
         assertThat(resp.getExaminee().getConnectedAt()).isEqualTo(LocalDateTime.of(2026, 4, 10, 13, 52));
-        assertThat(resp.getExaminee().getDeviceConnectionStatus()).isNull();
+        assertThat(resp.getExaminee().getDeviceConnectionStatus()).isEqualTo("CONNECTED");
         assertThat(resp.getExam().getCurrentStatus()).isEqualTo("IN_PROGRESS");
         assertThat(resp.getDetectionStats().getTotal()).isEqualTo(5L);
         assertThat(resp.getDetectionStats().getByType().getCheating()).isEqualTo(2L);
@@ -611,7 +647,7 @@ class ExamineeServiceTest {
     }
 
     @Test
-    @DisplayName("dashboard: 첫 CONNECTED 이력 없음 → connectedAt = null.")
+    @DisplayName("dashboard: 첫 CONNECTED 이력 없음 → connectedAt = null, deviceConnectionStatus 도 null.")
     void dashboard_NoConnectedHistory_NullConnectedAt() {
         Examinee examinee = examineeWithProctor(PROCTOR_ID, "이OO", "lee@s.com", "111111");
         given(examineeRepository.findByIdAndDeletedFalse(EXAMINEE_ID)).willReturn(Optional.of(examinee));
@@ -626,11 +662,13 @@ class ExamineeServiceTest {
         given(detectionLogRepository.countByVerdictForExaminee(EXAMINEE_ID))
                 .willReturn(new Object[]{0L, 0L, 0L});
         given(detectionLogRepository.countByVlmScenarioForExaminee(EXAMINEE_ID)).willReturn(List.of());
+        given(deviceService.resolveDeviceConnectionStatus(EXAMINEE_ID)).willReturn(null);
 
         ExamineeResponseDto.Dashboard resp = examineeService.dashboard(PROCTOR_ID, EXAMINEE_ID);
 
         assertThat(resp.getExaminee().getConnectedAt()).isNull();
         assertThat(resp.getExaminee().getCurrentStatus()).isEqualTo("REGISTERED");
+        assertThat(resp.getExaminee().getDeviceConnectionStatus()).isNull();
         // exam 이력 0건 → SCHEDULED 디폴트
         assertThat(resp.getExam().getCurrentStatus()).isEqualTo("SCHEDULED");
     }
@@ -651,6 +689,7 @@ class ExamineeServiceTest {
         given(detectionLogRepository.countByVerdictForExaminee(EXAMINEE_ID))
                 .willReturn(new Object[]{0L, 0L, 0L});
         given(detectionLogRepository.countByVlmScenarioForExaminee(EXAMINEE_ID)).willReturn(List.of());
+        given(deviceService.resolveDeviceConnectionStatus(EXAMINEE_ID)).willReturn(null);
 
         ExamineeResponseDto.Dashboard resp = examineeService.dashboard(PROCTOR_ID, EXAMINEE_ID);
 

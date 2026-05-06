@@ -9,6 +9,7 @@ import com.ssafy.anvi.web.domain.exam.repository.ExamRepository;
 import com.ssafy.anvi.web.domain.exam.repository.ExamStatusRepository;
 import com.ssafy.anvi.web.domain.detection.repository.DetectionLogRepository;
 import com.ssafy.anvi.web.domain.detection.type.DetectionType;
+import com.ssafy.anvi.web.domain.device.service.DeviceService;
 import com.ssafy.anvi.web.domain.examinee.repository.ExamineeRepository;
 import com.ssafy.anvi.web.domain.examinee.repository.ExamineeStatusRepository;
 import com.ssafy.anvi.web.domain.examinee.service.ExamineeBulkResult;
@@ -56,6 +57,7 @@ public class ExamService {
     private final ExamineeRepository examineeRepository;
     private final ExamineeStatusRepository examineeStatusRepository;
     private final DetectionLogRepository detectionLogRepository;
+    private final DeviceService deviceService;
     private final ExamineeService examineeService;
 
     /**
@@ -219,8 +221,8 @@ public class ExamService {
     /**
      * 시험 종합 대시보드.
      * 진행 중인 시험 관리 페이지 상단의 5개 카운트 박스 (전체/접속중/완료/결시/연결끊김) +
-     * 감지 로그 통계 (CHEATING/SUSPICIOUS, verdict별) 를 한 번에 집계해 반환한다.
-     * disconnected 는 device 도메인 미구현 — 항상 0 stub.
+     * 감지 로그 통계(CHEATING/SUSPICIOUS, verdict별)를 한 번에 집계해 반환한다.
+     * disconnected는 device 도메인의 DEV_DIS 응시자 수.
      */
     public ExamResponseDto.Dashboard dashboard(Integer proctorId, Integer examId) {
         Exam exam = loadExamOwned(proctorId, examId);
@@ -443,10 +445,9 @@ public class ExamService {
 
     /**
      * 시험의 응시자 상태별 카운트 집계.
-     * total 은 examinee 테이블 단순 count, 상태별은 examinee_status 의 응시자별 최신 코드 group-by 로 구한다.
-     * 이력이 0건인 응시자는 코드 카운트에 포함되지 않으므로 (등록 직후 REGISTERED 미INSERT 케이스는 없으나)
-     * 호출 측에서 total - sum-of-codes 로 차분 보정 없이 그대로 반환.
-     * disconnected 는 device 도메인 미구현 — DTO 에서 항상 0.
+     * - total은 examinee 테이블 단순 count
+     * - 상태별 카운트는 examinee_status의 응시자별 최신 코드 group-by로 구한다
+     * - disconnected는 device 도메인의 DEV_DIS 응시자 수
      */
     private ExamResponseDto.ExamineeCounts aggregateExamineeCounts(Integer examId) {
         long total = examineeRepository.countByExamIdAndDeletedFalse(examId);
@@ -460,7 +461,9 @@ public class ExamService {
             else if (ExamineeStatusCode.COMPLETED.dbCode().equals(code))  completed = count;
             else if (ExamineeStatusCode.ABSENT.dbCode().equals(code))     absent = count;
         }
-        return ExamResponseDto.ExamineeCounts.of(total, registered, connected, completed, absent);
+        long disconnected = deviceService.countDisconnectedByExamId(examId);
+        return ExamResponseDto.ExamineeCounts.of(
+                total, registered, connected, completed, absent, disconnected);
     }
 
     /**
