@@ -30,18 +30,20 @@ class LocalFileEvidenceSink(
     private val context: Context,
 ) : ProctoringEvidenceSink {
 
-    override suspend fun send(evidence: ProctoringEvidence) = withContext(Dispatchers.IO) {
-        val dir = File(context.filesDir, DIR_NAME).apply { mkdirs() }
-        val ts = evidence.timestamp
-        val imgFile = File(dir, "evidence_${ts}.jpg")
-        val jsonFile = File(dir, "evidence_${ts}.json")
-        imgFile.writeBytes(evidence.blurredImageJpeg)
-        jsonFile.writeText(evidence.toJson(blurredImageRef = imgFile.name))
-        Log.d(
-            TAG,
-            "saved evidence_$ts (${evidence.detection.className}, prob=${evidence.vlmProbability}) " +
-                "→ ${jsonFile.absolutePath} + ${imgFile.length() / 1024}KB jpg",
-        )
+    override suspend fun send(evidence: ProctoringEvidence) {
+        withContext(Dispatchers.IO) {
+            val dir = File(context.filesDir, DIR_NAME).apply { mkdirs() }
+            val ts = evidence.timestamp
+            val imgFile = File(dir, "evidence_${ts}.jpg")
+            val jsonFile = File(dir, "evidence_${ts}.json")
+            imgFile.writeBytes(evidence.blurredImageJpeg)
+            jsonFile.writeText(evidence.toJson(blurredImageRef = imgFile.name))
+            Log.d(
+                TAG,
+                "saved evidence_$ts (${evidence.detection.className}, prob=${evidence.vlmProbability}) " +
+                    "→ ${jsonFile.absolutePath} + ${imgFile.length() / 1024}KB jpg",
+            )
+        }
     }
 
     private companion object {
