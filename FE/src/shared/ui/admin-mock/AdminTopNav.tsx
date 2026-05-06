@@ -533,7 +533,16 @@ export function AdminTopNav({
                   derivedActiveItem === 'today' ? 'text-blue-600 after:opacity-100' : 'text-slate-600 after:opacity-0'
                 }`}
               >
-                당일시험
+                진행중시험
+              </button>
+              <button
+                type="button"
+                onClick={onOpenExamList}
+                className={`relative rounded-lg px-3 py-2 text-base font-semibold transition-colors duration-200 after:absolute after:bottom-0 after:left-3 after:right-3 after:h-0.5 after:rounded-full after:bg-blue-600 after:transition-opacity after:duration-200 hover:text-blue-600 hover:after:opacity-100 ${
+                  derivedActiveItem === 'exam-list' ? 'text-blue-600 after:opacity-100' : 'text-slate-600 after:opacity-0'
+                }`}
+              >
+                종료시험관리
               </button>
             </div>
           </div>
