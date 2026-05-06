@@ -163,6 +163,14 @@ private fun FullDebugBlock(uiState: FaceVerificationUiState) {
 
         DividerThin()
         DebugLine(
+            label = "라이브니스",
+            value = "${uiState.blinkCount} / ${uiState.blinkRequired}",
+            valueColor = if (uiState.blinkSatisfied) PassColor else NeutralColor,
+            hint = "눈 깜빡임 ${uiState.blinkRequired}회",
+        )
+
+        DividerThin()
+        DebugLine(
             label = "신분증 임베딩",
             value = if (uiState.isReferenceReady) "준비됨" else "미준비",
             valueColor = if (uiState.isReferenceReady) PassColor else FailColor,
@@ -270,6 +278,7 @@ fun FaceGuidanceText(
         }
         uiState.rejectReason != null -> uiState.rejectReason
         uiState.acceptedFrames == 0 -> "얼굴을 가이드선 안에 비춰 주세요"
+        !uiState.blinkSatisfied -> "눈을 한 번 깜빡여 주세요 (${uiState.blinkCount}/${uiState.blinkRequired})"
         isInconsistent -> "정면을 일관되게 비춰 주세요 — ${uiState.acceptedFrames}/${uiState.targetFrames}"
         uiState.acceptedFrames < uiState.targetFrames ->
             "촬영 간격을 유지해 주세요 — ${uiState.acceptedFrames}/${uiState.targetFrames} 누적"

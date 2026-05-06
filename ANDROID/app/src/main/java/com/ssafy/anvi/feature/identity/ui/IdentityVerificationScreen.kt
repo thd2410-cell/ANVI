@@ -165,7 +165,7 @@ fun IdentityVerificationScreen(
                 .padding(8.dp)
         ) {
             Text(
-                text = "Mode: ${uiState.testMode.name}",
+                text = "Mode: ID-CARD OCR",
                 color = Color.Green,
                 style = MaterialTheme.typography.labelSmall
             )
@@ -189,7 +189,7 @@ fun IdentityVerificationScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(color = Color.White)
                     Text(
-                        text = "${uiState.testMode.name} 판독 중...",
+                        text = "ID-CARD OCR 판독 중...",
                         color = Color.White,
                         modifier = Modifier.padding(top = 8.dp)
                     )

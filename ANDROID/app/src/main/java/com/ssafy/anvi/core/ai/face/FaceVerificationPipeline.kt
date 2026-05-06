@@ -6,13 +6,13 @@ import android.util.Log
 
 class FaceVerificationPipeline(context: Context) {
 
-    private val detector = BlazeFaceDetector(context)
-    private val embedder = MobileFaceNetEmbedder(context)
+    private val detector = MlKitFaceDetector()
+    private val embedder = ArcFaceEmbedder(context)
     private val gate = FaceQualityGate()
 
     fun computeReference(idCardBitmap: Bitmap): FloatArray? {
-        val detection = detector.detect(idCardBitmap) ?: run {
-            val reason = "신분증에서 얼굴 검출 실패 (BlazeFace)"
+        val detection = detector.detectFace(idCardBitmap) ?: run {
+            val reason = "신분증에서 얼굴 검출 실패 (ML Kit)"
             Log.w(TAG, reason)
             FaceReferenceStore.markFailure(reason)
             return null
@@ -38,16 +38,27 @@ class FaceVerificationPipeline(context: Context) {
     }
 
     fun matchOnce(frame: Bitmap, reference: FloatArray): MatchOutcome {
-        val detection = detector.detect(frame)
+        val output = detector.detect(frame)
             ?: return MatchOutcome.Rejected("얼굴이 감지되지 않습니다", 0f)
+        val detection = output.detection
         val quality = gate.checkLive(frame, detection)
         if (!quality.ok) {
-            return MatchOutcome.Rejected(quality.reason ?: "다시 시도해 주세요", quality.faceAreaRatio)
+            return MatchOutcome.Rejected(
+                reason = quality.reason ?: "다시 시도해 주세요",
+                faceAreaRatio = quality.faceAreaRatio,
+                leftEyeOpen = output.leftEyeOpen,
+                rightEyeOpen = output.rightEyeOpen,
+            )
         }
         val aligned = FaceAligner.align(frame, detection.eye0, detection.eye1)
         val embedding = embedder.embed(aligned)
         val similarity = cosine(reference, embedding)
-        return MatchOutcome.Score(similarity, quality.faceAreaRatio)
+        return MatchOutcome.Score(
+            cosine = similarity,
+            faceAreaRatio = quality.faceAreaRatio,
+            leftEyeOpen = output.leftEyeOpen,
+            rightEyeOpen = output.rightEyeOpen,
+        )
     }
 
     fun close() {

@@ -26,4 +26,7 @@ data class FaceVerificationUiState(
     val rejectReason: String? = null,
     val isReferenceReady: Boolean = false,
     val referenceFailureReason: String? = null,
+    val blinkCount: Int = 0,
+    val blinkRequired: Int = 1,
+    val blinkSatisfied: Boolean = false,
 )
