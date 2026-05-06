@@ -84,7 +84,7 @@ function getActionLabel(status: AppExam['status']) {
     return '결과 보기';
   }
 
-  return '설정';
+  return '수정';
 }
 
 function getExamTimeRange(exam: AppExam) {

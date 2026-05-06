@@ -353,13 +353,13 @@ export function DetectionHistoryPage({ userName, userEmail, userOrganization, on
     <main className="flex h-screen flex-col overflow-hidden bg-[#f5f8ff] text-slate-950">
       <AdminTopNav userName={userName} userEmail={userEmail} userOrganization={userOrganization} onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} onOpenTodayExams={onOpenActiveExamManagement} onLogout={onLogout} onProfileRefresh={onProfileRefresh} />
 
-      <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-hidden px-6 py-4">
-        <nav className="flex shrink-0 items-center gap-2 text-sm font-semibold">
+      <div className="mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 flex-col overflow-hidden px-6 py-4">
+        <nav className="flex h-5 shrink-0 items-center gap-2 text-sm font-semibold leading-none">
           <button type="button" onClick={onBackHome} className="text-slate-500 transition hover:text-blue-600">
             감독관 홈
           </button>
           <LuChevronRight className="h-4 w-4 text-slate-300" />
-          <span className="text-slate-900">시험 목록</span>
+          <span className="text-blue-600">종료시험관리</span>
         </nav>
 
         <section className="mt-3 grid shrink-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">

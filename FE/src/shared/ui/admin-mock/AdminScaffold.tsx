@@ -9,7 +9,7 @@ export function AdminShell({
   userName,
   userEmail,
   userOrganization,
-  contentClassName = 'mx-auto max-w-7xl px-5 py-8 md:px-8',
+  contentClassName = 'mx-auto max-w-[1360px] px-5 py-8 md:px-8',
   children,
   onOpenDashboard,
   onOpenExamList,
