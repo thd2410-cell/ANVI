@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
  */
 class VlmViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val vlmEngine = VlmInferenceEngine(application)
+    val vlmEngine = VlmInferenceEngine(application)
     
     // UI 상태 변수들
     var isInitializing by mutableStateOf(false)
