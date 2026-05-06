@@ -337,7 +337,10 @@ export function DetectionHistoryPage({ userName, userEmail, userOrganization, on
   }, [activeFilter, candidateSearchQuery, examSearchQuery]);
 
   const handleApplySearch = () => {
-    setExamSearchQuery(examSearchInput);
+    if (examSearchInput.trim()) {
+      setExamSearchQuery(examSearchInput);
+    }
+
     setCandidateSearchQuery(candidateSearchInput);
     setCurrentPage(1);
   };
@@ -608,20 +611,9 @@ export function DetectionHistoryPage({ userName, userEmail, userOrganization, on
                 >
                   <BsArrowLeftShort className="h-5 w-5" />
                 </button>
-                {Array.from({ length: pageCount }, (_, index) => index + 1).map((page) => (
-                  <button
-                    key={page}
-                    type="button"
-                    onClick={() => setCurrentPage(page)}
-                    className={
-                      page === safeCurrentPage
-                        ? 'flex h-9 min-w-9 items-center justify-center rounded-xl bg-blue-600 px-3 text-sm font-black text-white'
-                        : 'flex h-9 min-w-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-black text-slate-500 transition hover:bg-slate-50'
-                    }
-                  >
-                    {page}
-                  </button>
-                ))}
+                <button type="button" className="flex h-9 min-w-9 items-center justify-center rounded-xl bg-blue-600 px-3 text-sm font-black text-white">
+                  {safeCurrentPage}
+                </button>
                 <button
                   type="button"
                   onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))}

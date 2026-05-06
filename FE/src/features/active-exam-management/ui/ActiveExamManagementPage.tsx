@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BsArrowLeftShort, BsArrowRightShort } from 'react-icons/bs';
+import { LuClock3, LuShieldAlert, LuTriangleAlert, LuUsers, LuWifi, LuWifiOff } from 'react-icons/lu';
 
 import type { AppExam } from '@shared/types/admin-mock';
 
@@ -17,13 +19,49 @@ export function ActiveExamManagementPage({
   const [candidateSearchKeyword, setCandidateSearchKeyword] = useState('');
   const [selectedAlert, setSelectedAlert] = useState<ActiveExamAlert | null>(null);
   const [resolvedAlertIds, setResolvedAlertIds] = useState<string[]>([]);
+  const [candidatePage, setCandidatePage] = useState(1);
+  const [candidatePageSize, setCandidatePageSize] = useState(5);
+  const candidateListRef = useRef<HTMLDivElement>(null);
 
-  const statToneMap: Record<ActiveExamSummaryStat['tone'], string> = {
-    primary: 'text-sky-600',
-    success: 'text-emerald-600',
-    danger: 'text-rose-600',
-    warning: 'text-amber-500',
-    muted: 'text-slate-500'
+  const statToneMap: Record<
+    ActiveExamSummaryStat['tone'],
+    {
+      icon: typeof LuUsers;
+      iconBg: string;
+      iconColor: string;
+      valueColor: string;
+    }
+  > = {
+    primary: {
+      icon: LuUsers,
+      iconBg: 'bg-blue-50',
+      iconColor: 'text-blue-600',
+      valueColor: 'text-blue-600'
+    },
+    success: {
+      icon: LuWifi,
+      iconBg: 'bg-emerald-50',
+      iconColor: 'text-emerald-600',
+      valueColor: 'text-emerald-600'
+    },
+    danger: {
+      icon: LuShieldAlert,
+      iconBg: 'bg-rose-50',
+      iconColor: 'text-rose-500',
+      valueColor: 'text-rose-600'
+    },
+    warning: {
+      icon: LuTriangleAlert,
+      iconBg: 'bg-amber-50',
+      iconColor: 'text-amber-500',
+      valueColor: 'text-amber-600'
+    },
+    muted: {
+      icon: LuWifiOff,
+      iconBg: 'bg-slate-100',
+      iconColor: 'text-slate-500',
+      valueColor: 'text-slate-800'
+    }
   };
 
   const statusToneMap: Record<ActiveExamCandidateRow['statusTone'], string> = {
@@ -62,6 +100,31 @@ export function ActiveExamManagementPage({
     return data.alerts.filter((alert) => !resolvedAlertIds.includes(alert.id));
   }, [data, resolvedAlertIds]);
 
+  useEffect(() => {
+    const updateCandidatePageSize = () => {
+      const availableHeight = candidateListRef.current?.clientHeight ?? 0;
+      const headerHeight = 45;
+      const rowHeight = 53;
+      const nextPageSize = Math.max(1, Math.floor((availableHeight - headerHeight) / rowHeight));
+
+      setCandidatePageSize(nextPageSize);
+    };
+
+    updateCandidatePageSize();
+    window.setTimeout(updateCandidatePageSize, 0);
+    window.addEventListener('resize', updateCandidatePageSize);
+
+    return () => window.removeEventListener('resize', updateCandidatePageSize);
+  }, []);
+
+  useEffect(() => {
+    setCandidatePage(1);
+  }, [candidateSearchKeyword]);
+
+  const candidatePageCount = Math.max(1, Math.ceil(filteredCandidates.length / candidatePageSize));
+  const safeCandidatePage = Math.min(candidatePage, candidatePageCount);
+  const pagedCandidates = filteredCandidates.slice((safeCandidatePage - 1) * candidatePageSize, safeCandidatePage * candidatePageSize);
+
   const resolveSelectedAlert = () => {
     if (!selectedAlert) {
       return;
@@ -84,42 +147,67 @@ export function ActiveExamManagementPage({
   }
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-[2rem] border border-slate-200 bg-white p-6">
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <section className="shrink-0 rounded-[1.5rem] border border-slate-200 bg-white p-4">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-3xl font-semibold tracking-tight text-slate-900">{data.examLabel}</h2>
+              <h2 className="text-2xl font-semibold tracking-tight text-slate-900">{data.examLabel}</h2>
               <span className="rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-700">실시간</span>
             </div>
-            <p className="mt-3 text-sm text-slate-500">
+            <p className="mt-2 text-sm text-slate-500">
               {exam.date} · 응시자 {exam.applicants}명 · 감지 {exam.alerts}건
             </p>
           </div>
-          <div className="flex flex-wrap gap-6 text-sm text-slate-500">
-            <div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-full bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-500">
+            <span className="text-slate-700">시험 시간 {data.examWindow}</span>
+            <span className="h-4 w-px bg-slate-200" />
+            <span className="inline-flex items-center gap-1.5 text-blue-600">
+              <LuClock3 className="h-4 w-4" />
+              경과 {data.elapsedTime}
+            </span>
+          </div>
+          <div className="hidden">
+            <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
               <p className="font-semibold text-slate-400">시험 시간</p>
-              <p className="mt-1 text-lg font-semibold text-slate-800">{data.examWindow}</p>
+              <p className="mt-1 text-base font-bold text-slate-800">{data.examWindow}</p>
             </div>
-            <div>
-              <p className="font-semibold text-slate-400">경과 시간</p>
-              <p className="mt-1 text-lg font-semibold text-slate-800">{data.elapsedTime}</p>
+            <div className="flex items-center gap-3 rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 shadow-sm">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-blue-600">
+                <LuClock3 className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-blue-500">경과 시간</p>
+                <p className="mt-1 text-base font-extrabold text-blue-700">{data.elapsedTime}</p>
+              </div>
             </div>
           </div>
         </div>
-        <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-          {data.stats.map((stat) => (
-            <article key={stat.label} className="rounded-[1.5rem] border border-slate-200 bg-slate-50 px-5 py-4">
-              <p className="text-sm font-semibold text-slate-500">{stat.label}</p>
-              <p className={`mt-3 text-4xl font-semibold tracking-tight ${statToneMap[stat.tone]}`}>{stat.value}</p>
-            </article>
-          ))}
+        <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+          {data.stats.map((stat) => {
+            const tone = statToneMap[stat.tone];
+            const Icon = tone.icon;
+
+            return (
+              <article key={stat.label} className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                <div className="flex items-center gap-3">
+                  <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${tone.iconBg}`}>
+                    <Icon className={`h-5 w-5 ${tone.iconColor}`} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-500">{stat.label}</p>
+                    <p className={`mt-0.5 text-2xl font-bold tracking-tight ${tone.valueColor}`}>{stat.value}</p>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[1.45fr_0.85fr]">
-        <article className="rounded-[2rem] border border-slate-200 bg-white p-6">
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+      <section className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[1.45fr_0.85fr]">
+        <article className="flex min-h-0 flex-col rounded-[1.5rem] border border-slate-200 bg-white p-4">
+          <div className="flex shrink-0 flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
             <div>
               <h3 className="text-xl font-semibold text-slate-900">응시자 현황</h3>
               <p className="mt-1 text-sm text-slate-500">진행중인 시험의 응시자 상태를 빠르게 확인합니다.</p>
@@ -143,18 +231,18 @@ export function ActiveExamManagementPage({
             </form>
           </div>
 
-          <div className="mt-5 overflow-hidden rounded-[1.5rem] border border-slate-200">
-            <div className="grid grid-cols-[0.6fr_1.5fr_1.4fr_0.8fr] bg-slate-50 px-5 py-4 text-sm font-semibold text-slate-500">
+          <div ref={candidateListRef} className="mt-3 min-h-0 flex-1 overflow-hidden rounded-[1.5rem] border border-slate-200">
+            <div className="grid grid-cols-[0.6fr_1.5fr_1.4fr_0.8fr] bg-slate-50 px-5 py-3 text-sm font-semibold text-slate-500">
               <span>#</span>
               <span>응시자</span>
               <span>상태</span>
               <span>상세</span>
             </div>
             <div className="divide-y divide-slate-200">
-              {filteredCandidates.map((candidate) => (
+              {pagedCandidates.map((candidate) => (
                 <div
                   key={`${candidate.id}-${candidate.name}`}
-                  className="grid grid-cols-[0.6fr_1.5fr_1.4fr_0.8fr] items-center px-5 py-4 text-sm"
+                  className="grid grid-cols-[0.6fr_1.5fr_1.4fr_0.8fr] items-center px-5 py-2.5 text-sm"
                 >
                   <span className="font-semibold text-slate-500">{candidate.id}</span>
                   <div className="flex items-center gap-3">
@@ -185,11 +273,32 @@ export function ActiveExamManagementPage({
             </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between px-1 text-sm text-slate-500">
-            <p>
+          <div className="mt-3 flex shrink-0 items-center justify-center gap-2 px-1 text-sm font-semibold text-slate-500">
+            <button
+              type="button"
+              onClick={() => setCandidatePage((page) => Math.max(1, page - 1))}
+              disabled={safeCandidatePage === 1}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              aria-label="이전 페이지"
+            >
+              <BsArrowLeftShort className="h-5 w-5" />
+            </button>
+            <button type="button" className="flex h-9 min-w-9 items-center justify-center rounded-xl bg-blue-600 px-3 text-sm font-black text-white">
+              {safeCandidatePage}
+            </button>
+            <button
+              type="button"
+              onClick={() => setCandidatePage((page) => Math.min(candidatePageCount, page + 1))}
+              disabled={safeCandidatePage === candidatePageCount}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              aria-label="다음 페이지"
+            >
+              <BsArrowRightShort className="h-5 w-5" />
+            </button>
+            <p className="hidden">
               1 / 7 페이지 | {data.stats[0]?.value ?? data.candidates.length}명 중 {filteredCandidates.length}명 표시
             </p>
-            <div className="flex gap-2">
+            <div className="hidden">
               <button type="button" className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500">
                 ‹
               </button>
@@ -200,14 +309,14 @@ export function ActiveExamManagementPage({
           </div>
         </article>
 
-        <article className="rounded-[2rem] border border-slate-200 bg-white p-6">
-          <div>
+        <article className="flex min-h-0 flex-col rounded-[1.5rem] border border-slate-200 bg-white p-4">
+          <div className="shrink-0">
             <h3 className="text-xl font-semibold text-slate-900">실시간 알림</h3>
             <p className="mt-1 text-sm text-slate-500">부정행위 의심 장면을 확인하고 확정 또는 반려 처리합니다.</p>
           </div>
-          <div className="mt-5 space-y-3">
+          <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
             {visibleAlerts.map((alert) => (
-              <div key={alert.id} className={`rounded-[1.5rem] border p-4 ${alertToneMap[alert.tone]}`}>
+              <div key={alert.id} className={`rounded-[1.25rem] border p-3 ${alertToneMap[alert.tone]}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold text-slate-500">{alert.category} · {alert.time}</p>
@@ -215,12 +324,12 @@ export function ActiveExamManagementPage({
                   </div>
                   <span className="shrink-0 rounded-full bg-white/70 px-2.5 py-1 text-xs font-semibold text-slate-600">{alert.confidenceText}</span>
                 </div>
-                <div className="mt-3 flex gap-4">
-                  <div className="flex h-24 w-32 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white/70 text-xs font-semibold text-slate-400">
+                <div className="mt-2 flex gap-3">
+                  <div className="flex h-20 w-28 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white/70 text-xs font-semibold text-slate-400">
                     이미지 없음
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="line-clamp-3 text-sm leading-6 text-slate-600">{alert.reason}</p>
+                    <p className="line-clamp-2 text-sm leading-6 text-slate-600">{alert.reason}</p>
                     <button
                       type="button"
                       onClick={() => setSelectedAlert(alert)}

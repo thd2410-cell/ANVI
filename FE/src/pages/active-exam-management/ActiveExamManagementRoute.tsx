@@ -1,7 +1,8 @@
 import { ActiveExamManagementPage, getActiveExamManagementData } from '@features/active-exam-management';
+import { LuChevronRight } from 'react-icons/lu';
 import type { ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
-import { AdminShell, SecondaryButton } from '@shared/ui/admin-mock';
+import { AdminShell } from '@shared/ui/admin-mock';
 
 export function ActiveExamManagementRoute({
   exam,
@@ -10,7 +11,6 @@ export function ActiveExamManagementRoute({
   userOrganization,
   onLogout,
   onProfileRefresh,
-  onBack,
   onOpenCandidateReport,
   onOpenDashboard,
   onOpenExamList
@@ -33,12 +33,21 @@ export function ActiveExamManagementRoute({
       userName={userName}
       userEmail={userEmail}
       userOrganization={userOrganization}
+      contentClassName="mx-auto flex h-[calc(100vh-56px)] max-w-7xl flex-col overflow-hidden px-5 py-4 md:px-8"
       onLogout={onLogout}
       onProfileRefresh={onProfileRefresh}
-      actions={<SecondaryButton onClick={onBack}>대시보드로</SecondaryButton>}
       onOpenDashboard={onOpenDashboard}
       onOpenExamList={onOpenExamList}
     >
+      <div className="mb-3 flex shrink-0 items-center gap-2 text-sm font-semibold">
+        <button type="button" onClick={onOpenDashboard} className="text-slate-500 transition hover:text-blue-600">
+          감독관 홈
+        </button>
+        <LuChevronRight className="h-4 w-4 text-slate-300" />
+        <button type="button" className="text-blue-600">
+          진행중시험
+        </button>
+      </div>
       <ActiveExamManagementPage exam={exam} data={getActiveExamManagementData(exam?.id)} onOpenCandidateReport={onOpenCandidateReport} />
     </AdminShell>
   );
