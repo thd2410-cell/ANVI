@@ -62,7 +62,8 @@ public interface ExamineeControllerDocs {
             description = """
                     응시자 상세 페이지(실시간 시험 리포트) 의 헤더/통계/시나리오 분포 영역에 필요한 데이터를
                     한 번에 반환합니다. 감지 타임라인 본체는 별도 GET /detection-log?examineeId=... 호출 유지.
-                    deviceConnectionStatus 는 device 도메인 미구현 — 항상 null.
+                    deviceConnectionStatus는 device의 latest 상태 (CONNECTED/DISCONNECTED/COMPLETED).
+                    응시자에게 device가 없거나 status 이력이 0건이면 null.
                     """
     )
     @ApiResponses(value = {

@@ -8,6 +8,7 @@ import com.ssafy.anvi.web.domain.exam.type.ExamStatusCode;
 import com.ssafy.anvi.web.domain.exam.repository.ExamRepository;
 import com.ssafy.anvi.web.domain.exam.repository.ExamStatusRepository;
 import com.ssafy.anvi.web.domain.detection.repository.DetectionLogRepository;
+import com.ssafy.anvi.web.domain.device.service.DeviceService;
 import com.ssafy.anvi.web.domain.examinee.entity.Examinee;
 import com.ssafy.anvi.web.domain.examinee.repository.ExamineeRepository;
 import com.ssafy.anvi.web.domain.examinee.repository.ExamineeStatusRepository;
@@ -57,6 +58,7 @@ class ExamServiceTest {
     @Mock private ExamineeRepository examineeRepository;
     @Mock private ExamineeStatusRepository examineeStatusRepository;
     @Mock private DetectionLogRepository detectionLogRepository;
+    @Mock private DeviceService deviceService;
     @Mock private ExamineeService examineeService;
 
     @InjectMocks
@@ -599,6 +601,9 @@ class ExamServiceTest {
         given(detectionLogRepository.countByVerdictForExam(EXAM_ID))
                 .willReturn(new Object[]{5L, 1L, 1L});
 
+        // device DEV_DIS 카운트 — 2명 연결 끊김
+        given(deviceService.countDisconnectedByExamId(EXAM_ID)).willReturn(2L);
+
         // When
         ExamResponseDto.Dashboard resp = examService.dashboard(PROCTOR_ID, EXAM_ID);
 
@@ -610,8 +615,8 @@ class ExamServiceTest {
         assertThat(resp.getExamineeCounts().getConnected()).isEqualTo(45L);
         assertThat(resp.getExamineeCounts().getCompleted()).isEqualTo(0L);
         assertThat(resp.getExamineeCounts().getAbsent()).isEqualTo(0L);
-        // device 도메인 미구현 — 항상 0 stub
-        assertThat(resp.getExamineeCounts().getDisconnected()).isEqualTo(0L);
+        // device 도메인 연동 — DEV_DIS 실값
+        assertThat(resp.getExamineeCounts().getDisconnected()).isEqualTo(2L);
         assertThat(resp.getDetectionCounts().getTotal()).isEqualTo(7L);
         assertThat(resp.getDetectionCounts().getCheating()).isEqualTo(3L);
         assertThat(resp.getDetectionCounts().getSuspicious()).isEqualTo(4L);

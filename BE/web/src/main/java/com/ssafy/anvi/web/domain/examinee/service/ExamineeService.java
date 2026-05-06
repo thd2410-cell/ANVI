@@ -2,6 +2,8 @@ package com.ssafy.anvi.web.domain.examinee.service;
 
 import com.ssafy.anvi.web.domain.detection.repository.DetectionLogRepository;
 import com.ssafy.anvi.web.domain.detection.type.DetectionType;
+import com.ssafy.anvi.web.domain.device.dto.DeviceResponseDto;
+import com.ssafy.anvi.web.domain.device.service.DeviceService;
 import com.ssafy.anvi.web.domain.exam.entity.Exam;
 import com.ssafy.anvi.web.domain.exam.entity.ExamStatus;
 import com.ssafy.anvi.web.domain.exam.repository.ExamRepository;
@@ -54,6 +56,7 @@ public class ExamineeService {
     private final ExamRepository examRepository;
     private final ExamStatusRepository examStatusRepository;
     private final DetectionLogRepository detectionLogRepository;
+    private final DeviceService deviceService;
     private final PinGenerator pinGenerator;
     private final MailDispatcher mailDispatcher;
 
@@ -256,8 +259,12 @@ public class ExamineeService {
                 aggregateVlmScenarioCounts(examinee.getId());
         long total = byType.total();
 
+        // device 연결 상태 (없거나 이력 0건이면 null)
+        String deviceConnectionStatus = deviceService.resolveDeviceConnectionStatus(examinee.getId());
+
         ExamineeResponseDto.ExamineeSnapshot examineeSnapshot =
-                ExamineeResponseDto.ExamineeSnapshot.of(examinee, examineeCurrentStatus, connectedAt);
+                ExamineeResponseDto.ExamineeSnapshot.of(
+                        examinee, examineeCurrentStatus, connectedAt, deviceConnectionStatus);
         ExamineeResponseDto.ExamSnapshot examSnapshot =
                 ExamineeResponseDto.ExamSnapshot.of(exam, examCurrentStatus);
         ExamineeResponseDto.DetectionStats stats =
@@ -268,12 +275,32 @@ public class ExamineeService {
 
     /**
      * 응시자 상세 조회.
-     * 소유권을 검증한 뒤 최신 상태와 함께 상세 정보를 반환한다. device/precheck 는 도메인 미구현이라 null stub.
+     * 소유권을 검증한 뒤 최신 상태와 device 정보(없으면 null)를 함께 반환한다.
+     * precheck는 도메인 미구현이라 null stub.
      */
     public ExamineeResponseDto.Detail detail(Integer proctorId, Integer examineeId) {
         Examinee examinee = loadExamineeOwned(proctorId, examineeId);
         String currentStatus = currentStatusValue(examinee.getId());
-        return ExamineeResponseDto.Detail.from(examinee, currentStatus, null, null);
+        ExamineeResponseDto.DeviceInfo device = mapToExamineeDeviceInfo(
+                deviceService.resolveDeviceInfoOrNull(examinee.getId())
+        );
+        return ExamineeResponseDto.Detail.from(examinee, currentStatus, device, null);
+    }
+
+    /**
+     * device 도메인 DTO → 응시자 도메인 DTO 매핑.
+     * 도메인 결합도 회피 위해 매핑 1단계 유지.
+     */
+    private ExamineeResponseDto.DeviceInfo mapToExamineeDeviceInfo(DeviceResponseDto.Info src) {
+        if (src == null) return null;
+        return ExamineeResponseDto.DeviceInfo.builder()
+                .deviceModel(src.getDeviceModel())
+                .osVersion(src.getOsVersion())
+                .appVersion(src.getAppVersion())
+                .aiDelegate(src.getAiDelegate() == null ? null : src.getAiDelegate().name())
+                .deviceInfo(src.getDeviceInfo())
+                .lastHeartbeat(src.getLastHeartbeat())
+                .build();
     }
 
     /**

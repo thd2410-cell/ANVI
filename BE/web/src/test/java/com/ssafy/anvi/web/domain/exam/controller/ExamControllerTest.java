@@ -455,7 +455,7 @@ class ExamControllerTest {
                 .currentStatus("IN_PROGRESS")
                 .build();
         ExamResponseDto.ExamineeCounts examineeCounts = ExamResponseDto.ExamineeCounts.of(
-                48L, 1L, 45L, 0L, 0L);
+                48L, 1L, 45L, 0L, 0L, 2L);
         ExamResponseDto.DetectionCounts detectionCounts = ExamResponseDto.DetectionCounts.of(
                 3L, 4L, 5L, 1L, 1L);
         when(examService.dashboard(PROCTOR_ID, 10)).thenReturn(
@@ -467,7 +467,7 @@ class ExamControllerTest {
                 .andExpect(jsonPath("$.data.exam.examId").value(10))
                 .andExpect(jsonPath("$.data.examineeCounts.total").value(48))
                 .andExpect(jsonPath("$.data.examineeCounts.connected").value(45))
-                .andExpect(jsonPath("$.data.examineeCounts.disconnected").value(0))
+                .andExpect(jsonPath("$.data.examineeCounts.disconnected").value(2))
                 .andExpect(jsonPath("$.data.detectionCounts.total").value(7))
                 .andExpect(jsonPath("$.data.detectionCounts.pending").value(5));
     }
