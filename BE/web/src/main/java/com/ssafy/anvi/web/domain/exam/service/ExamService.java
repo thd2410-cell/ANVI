@@ -28,6 +28,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
@@ -88,7 +89,7 @@ public class ExamService {
      * 시험 + 초기 상태 이력만 한 트랜잭션으로 저장.
      * facade(createExam) 가 응시자 등록을 시작하기 전에 시험이 commit 되어야 응시자 등록의 외래 키가 가시화된다.
      */
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Exam createExamCore(Integer proctorId, ExamRequestDto.Create request) {
         Proctor proctor = proctorRepository.findByIdAndDeletedFalse(proctorId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PROCTOR_NOT_FOUND));
