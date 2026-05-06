@@ -11,52 +11,71 @@ import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
+import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
 /**
- * 시험 프레임의 응시자 얼굴을 픽셀화하여 비식별화하는 엔진.
+ * 시험 프레임의 응시자 얼굴/머리를 픽셀화하여 비식별화하는 엔진.
  *
  * 호출만으로 새 [Bitmap]을 반환한다. 원본은 변경하지 않는다.
  *
- * **블러 정책 (negative filter)**
- * - extra_person YOLO bbox 안의 얼굴 → 클리어 유지 (감독관이 식별 가능해야 함)
- * - 그 외 모든 얼굴 (examinee 포함, 미분류 포함) → 픽셀화
- * - extraPersonBoxes 가 비어있으면 모든 얼굴 픽셀화 (privacy-first 안전 기본값)
+ * **검출 다층 구조 (옆/뒷모습 대응)**
+ * 1. PoseLandmarker — 코·눈·귀·어깨 키포인트로 머리 영역 추정. 옆모습·뒷모습 강함.
+ * 2. FaceLandmarker — 정면 얼굴 정밀 bbox. Pose가 놓치는 작은 정면을 보강.
+ * 3. 두 결과를 union 으로 모아 픽셀화 영역 산출.
  *
- * **모델**: 기존 `face_landmarker.task` 재사용 (assets에 이미 존재).
- * FaceAnalysisEngine 과 별도 인스턴스(IMAGE 모드, 멀티 페이스)이므로 동시 사용 가능.
+ * **블러 정책 (negative filter)**
+ * - extra_person YOLO bbox 안의 머리 → 클리어 유지 (감독관이 식별해야 함)
+ * - 그 외 모든 머리 (examinee 포함, 미분류 포함) → 픽셀화
+ * - extraPersonBoxes 가 비어있으면 모든 머리 픽셀화 (privacy-first 안전 기본값)
+ *
+ * **모델**: 두 .task 모두 assets에 번들되어 있어야 함.
+ * - face_landmarker.task (기존)
+ * - pose_landmarker_lite.task (신규)
  */
 class FaceBlurEngine(
     context: Context,
-    modelPath: String = "face_landmarker.task",
+    faceModelPath: String = "face_landmarker.task",
+    poseModelPath: String = "pose_landmarker_lite.task",
 ) {
-    private val landmarker: FaceLandmarker = run {
-        val baseOptions = BaseOptions.builder()
-            .setModelAssetPath(modelPath)
-            .build()
+    private val faceLandmarker: FaceLandmarker = run {
+        val baseOptions = BaseOptions.builder().setModelAssetPath(faceModelPath).build()
         val options = FaceLandmarker.FaceLandmarkerOptions.builder()
             .setBaseOptions(baseOptions)
             .setRunningMode(RunningMode.IMAGE)
-            .setNumFaces(MAX_FACES)
+            .setNumFaces(MAX_PEOPLE)
             .setOutputFaceBlendshapes(false)
             .build()
         FaceLandmarker.createFromOptions(context, options)
     }
 
+    private val poseLandmarker: PoseLandmarker = run {
+        val baseOptions = BaseOptions.builder().setModelAssetPath(poseModelPath).build()
+        val options = PoseLandmarker.PoseLandmarkerOptions.builder()
+            .setBaseOptions(baseOptions)
+            .setRunningMode(RunningMode.IMAGE)
+            .setNumPoses(MAX_PEOPLE)
+            .build()
+        PoseLandmarker.createFromOptions(context, options)
+    }
+
     /**
      * @param input 원본 프레임
      * @param extraPersonBoxes 정규화 (0~1) 좌표의 extra_person bbox.
-     *                         비어있으면 모든 얼굴 블러.
+     *                         비어있으면 모든 머리 블러.
      * @return 픽셀화된 새 Bitmap (원본 유지)
      */
     suspend fun blurFaces(
         input: Bitmap,
         extraPersonBoxes: List<RectF> = emptyList(),
     ): Bitmap = withContext(Dispatchers.Default) {
-        val faces = detectFaceBoxes(input)
-        val toBlur = faces.filterNot { face ->
-            isInsideAny(face.centerX(), face.centerY(), extraPersonBoxes)
+        val poseHeads = detectHeadsViaPose(input)
+        val faceHeads = detectFaceBoxes(input)
+        val allHeads = poseHeads + faceHeads
+        val toBlur = allHeads.filterNot { head ->
+            isInsideAny(head.centerX(), head.centerY(), extraPersonBoxes)
         }
         if (toBlur.isEmpty()) {
             input.copy(input.config ?: Bitmap.Config.ARGB_8888, true)
@@ -66,16 +85,15 @@ class FaceBlurEngine(
     }
 
     fun close() {
-        landmarker.close()
+        faceLandmarker.close()
+        poseLandmarker.close()
     }
 
-    // 얼굴 478개 랜드마크의 min/max로 bbox 계산 후 padding으로 머리·턱까지 포함
+    // FaceLandmarker — 정면 얼굴이 잡혔을 때만 결과 반환 (478 랜드마크 min/max + padding)
     private fun detectFaceBoxes(bitmap: Bitmap): List<RectF> {
         val mpImage = BitmapImageBuilder(bitmap).build()
-        val result = landmarker.detect(mpImage)
-        return result.faceLandmarks().map { landmarks ->
-            faceBoxFromLandmarks(landmarks)
-        }
+        val result = faceLandmarker.detect(mpImage)
+        return result.faceLandmarks().map { faceBoxFromLandmarks(it) }
     }
 
     private fun faceBoxFromLandmarks(landmarks: List<NormalizedLandmark>): RectF {
@@ -86,16 +104,69 @@ class FaceBlurEngine(
             if (lm.x() > maxX) maxX = lm.x()
             if (lm.y() > maxY) maxY = lm.y()
         }
-        // 랜드마크는 얼굴 윤곽만 잡으므로 머리 위·턱 아래까지 포함하도록 확장
-        val padX = (maxX - minX) * BBOX_PADDING_RATIO
-        val padY = (maxY - minY) * BBOX_PADDING_RATIO
-        return RectF(
-            (minX - padX).coerceIn(0f, 1f),
-            (minY - padY).coerceIn(0f, 1f),
-            (maxX + padX).coerceIn(0f, 1f),
-            (maxY + padY).coerceIn(0f, 1f),
-        )
+        return expandBox(minX, minY, maxX, maxY, FACE_PADDING_RATIO)
     }
+
+    // PoseLandmarker — 머리 키포인트(코·눈·귀·입)와 어깨로 머리 영역 추정.
+    // 옆모습·뒷모습에서도 귀·어깨가 잡히면 머리 위치 산출 가능.
+    private fun detectHeadsViaPose(bitmap: Bitmap): List<RectF> {
+        val mpImage = BitmapImageBuilder(bitmap).build()
+        val result = poseLandmarker.detect(mpImage)
+        return result.landmarks().mapNotNull { person -> headBoxFromPose(person) }
+    }
+
+    private fun headBoxFromPose(person: List<NormalizedLandmark>): RectF? {
+        if (person.size < POSE_LEFT_SHOULDER + 1) return null
+
+        // 머리 키포인트 (얼굴 윤곽 + 귀)
+        val headIdxs = intArrayOf(
+            POSE_NOSE, POSE_LEFT_EYE, POSE_RIGHT_EYE, POSE_LEFT_EAR, POSE_RIGHT_EAR,
+            POSE_MOUTH_LEFT, POSE_MOUTH_RIGHT,
+        )
+        val visibleHead = headIdxs.map { person[it] }.filter { isVisible(it) }
+        if (visibleHead.isEmpty()) return null
+
+        var minX = 1f; var minY = 1f; var maxX = 0f; var maxY = 0f
+        for (lm in visibleHead) {
+            if (lm.x() < minX) minX = lm.x()
+            if (lm.y() < minY) minY = lm.y()
+            if (lm.x() > maxX) maxX = lm.x()
+            if (lm.y() > maxY) maxY = lm.y()
+        }
+
+        // 어깨 너비를 padding 기준으로 사용 (사람 크기에 비례한 머리 영역 확장)
+        val ls = person[POSE_LEFT_SHOULDER]
+        val rs = person[POSE_RIGHT_SHOULDER]
+        val shoulderSpan = if (isVisible(ls) && isVisible(rs)) abs(ls.x() - rs.x()) else (maxX - minX)
+        val pad = (shoulderSpan * POSE_HEAD_PADDING_RATIO).coerceAtLeast(0.02f)
+
+        return expandBox(minX, minY, maxX, maxY, paddingX = pad, paddingY = pad * 1.4f)
+    }
+
+    private fun isVisible(lm: NormalizedLandmark): Boolean {
+        val v = lm.visibility().orElse(0f)
+        val p = lm.presence().orElse(0f)
+        return v >= MIN_VISIBILITY && p >= MIN_PRESENCE
+    }
+
+    private fun expandBox(
+        minX: Float, minY: Float, maxX: Float, maxY: Float,
+        ratio: Float,
+    ): RectF {
+        val padX = (maxX - minX) * ratio
+        val padY = (maxY - minY) * ratio
+        return expandBox(minX, minY, maxX, maxY, padX, padY)
+    }
+
+    private fun expandBox(
+        minX: Float, minY: Float, maxX: Float, maxY: Float,
+        paddingX: Float, paddingY: Float,
+    ): RectF = RectF(
+        (minX - paddingX).coerceIn(0f, 1f),
+        (minY - paddingY).coerceIn(0f, 1f),
+        (maxX + paddingX).coerceIn(0f, 1f),
+        (maxY + paddingY).coerceIn(0f, 1f),
+    )
 
     private fun isInsideAny(cx: Float, cy: Float, boxes: List<RectF>): Boolean {
         for (b in boxes) if (b.contains(cx, cy)) return true
@@ -106,7 +177,7 @@ class FaceBlurEngine(
     private fun applyPixelation(src: Bitmap, regionsNormalized: List<RectF>): Bitmap {
         val output = src.copy(src.config ?: Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(output)
-        val paint = Paint().apply { isFilterBitmap = false } // NEAREST = 모자이크 보장
+        val paint = Paint().apply { isFilterBitmap = false }
         val w = src.width
         val h = src.height
         for (r in regionsNormalized) {
@@ -133,8 +204,22 @@ class FaceBlurEngine(
     }
 
     private companion object {
-        const val MAX_FACES = 5
-        const val BBOX_PADDING_RATIO = 0.15f
+        const val MAX_PEOPLE = 5
+        const val FACE_PADDING_RATIO = 0.15f
+        const val POSE_HEAD_PADDING_RATIO = 0.45f
         const val MOSAIC_BLOCK = 16
+        const val MIN_VISIBILITY = 0.5f
+        const val MIN_PRESENCE = 0.5f
+
+        // MediaPipe Pose 33-keypoint indices
+        const val POSE_NOSE = 0
+        const val POSE_LEFT_EYE = 2
+        const val POSE_RIGHT_EYE = 5
+        const val POSE_LEFT_EAR = 7
+        const val POSE_RIGHT_EAR = 8
+        const val POSE_MOUTH_LEFT = 9
+        const val POSE_MOUTH_RIGHT = 10
+        const val POSE_LEFT_SHOULDER = 11
+        const val POSE_RIGHT_SHOULDER = 12
     }
 }
