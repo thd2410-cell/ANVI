@@ -129,7 +129,7 @@ fun CameraSettingScreen(
                 )
             } else {
                 EnvironmentWarningCard(
-                    message = "자세를 교정해주세요.",
+                    message = uiState.guideMessage?.text ?: "자세를 교정해주세요.",
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .padding(end = CameraSettingLayout.statusEndPadding)

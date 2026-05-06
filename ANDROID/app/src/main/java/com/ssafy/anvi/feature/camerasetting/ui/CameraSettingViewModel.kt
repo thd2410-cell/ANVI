@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.ssafy.anvi.core.ai.posture.PostureGuide
 import com.ssafy.anvi.core.ai.posture.PostureValidator
 import com.ssafy.anvi.core.ai.posture.StabilityCounter
 import com.ssafy.anvi.feature.monitoring.data.ObjectDetector
@@ -83,6 +84,7 @@ class CameraSettingViewModel(
 
     private fun applyValidation(result: PostureValidator.Result) {
         val snapshot = stabilityCounter.update(allPassed = result.allPassed)
+        val guide = PostureGuide.pick(result)
         _uiState.update {
             it.copy(
                 passedGates = result.passedGates,
@@ -92,6 +94,7 @@ class CameraSettingViewModel(
                 stabilityProgress = snapshot.progress,
                 stabilitySeconds = snapshot.progress * STABILITY_HOLD_SEC,
                 isReady = snapshot.unlocked,
+                guideMessage = guide,
             )
         }
     }

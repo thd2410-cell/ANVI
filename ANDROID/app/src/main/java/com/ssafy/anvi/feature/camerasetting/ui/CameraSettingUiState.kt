@@ -1,5 +1,6 @@
 package com.ssafy.anvi.feature.camerasetting.ui
 
+import com.ssafy.anvi.core.ai.posture.PostureGuide
 import com.ssafy.anvi.core.ai.posture.PostureValidator
 
 /**
@@ -15,6 +16,8 @@ import com.ssafy.anvi.core.ai.posture.PostureValidator
  * @property stabilitySeconds 0.0 ~ 3.0 초 누적값 (디버그 / 보조 표시용).
  * @property isReady "다음" 버튼 활성화 여부. 한번 true 가 되면 sticky —
  *   사용자가 자리에 앉고 화면을 검토하는 동안 자세가 잠깐 흔들려도 유지된다.
+ * @property guideMessage 매 프레임 우선순위로 결정되는 한 줄 가이드 멘트
+ *   (Story 3 — failureReasons → 사용자 행동 가이드 변환). 모든 게이트 PASS 시 HoldSteady.
  */
 data class CameraSettingUiState(
     val passedGates: Set<PostureValidator.Gate> = emptySet(),
@@ -24,6 +27,7 @@ data class CameraSettingUiState(
     val stabilityProgress: Float = 0f,
     val stabilitySeconds: Float = 0f,
     val isReady: Boolean = false,
+    val guideMessage: PostureGuide.Message? = null,
 ) {
     /** 직전 프레임에서 5 개 게이트가 모두 PASS 였는지. */
     val allGatesPassed: Boolean
