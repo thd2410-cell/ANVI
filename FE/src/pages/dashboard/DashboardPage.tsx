@@ -12,7 +12,8 @@ type ExamListFilter = 'all' | AppExam['status'];
 const examListFilters: Array<{ label: string; value: ExamListFilter }> = [
   { label: '전체', value: 'all' },
   { label: '진행중', value: 'in-progress' },
-  { label: '예정', value: 'scheduled' }
+  { label: '예정', value: 'scheduled' },
+  { label: '종료', value: 'finished' }
 ];
 
 const weekdayLabels = ['일', '월', '화', '수', '목', '금', '토'];
@@ -278,11 +279,11 @@ export function DashboardPage({
 
         <div className="mt-6 grid min-h-0 flex-1 gap-6 overflow-hidden lg:grid-cols-[1.08fr_0.92fr]">
           <article className="flex min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.04)]">
-            <div className="order-2 mt-3 flex items-center justify-between">
+            <div className="flex items-center justify-between">
               <button type="button" onClick={() => moveMonth(-1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50" aria-label="이전 달">
                 <BsArrowLeftShort className="h-5 w-5" />
               </button>
-              <h2 className="text-lg font-bold text-slate-950">
+              <h2 className="text-xl font-bold text-slate-950">
                 {year}년 {month + 1}월
               </h2>
               <button type="button" onClick={() => moveMonth(1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50" aria-label="다음 달">
@@ -290,40 +291,7 @@ export function DashboardPage({
               </button>
             </div>
 
-            <section className="order-1 shrink-0 rounded-2xl border border-slate-100 bg-slate-50/70 px-5 py-5">
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="text-base font-bold text-blue-600">{selectedDateLabel}</p>
-                  <h3 className="mt-2 truncate text-xl font-extrabold text-slate-950">{selectedExam ? selectedExam.title : '예정된 시험 없음'}</h3>
-                  <p className="mt-2 text-base font-semibold text-slate-500">
-                    {selectedExam ? `${getExamTimeRange(selectedExam)} · 응시자 ${selectedExam.applicants}명` : '시험이 있는 날짜를 선택하면 상세 정보가 표시됩니다.'}
-                  </p>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-2">
-                  {selectedExams.length > 1 ? (
-                    <>
-                      <span className="text-sm font-semibold text-slate-500">
-                        {activeSelectedExamIndex + 1} / {selectedExams.length}
-                      </span>
-                      <button type="button" onClick={() => moveSelectedExam(-1)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-white" aria-label="이전 시험">
-                        <BsArrowLeftShort className="h-5 w-5" />
-                      </button>
-                      <button type="button" onClick={() => moveSelectedExam(1)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-white" aria-label="다음 시험">
-                        <BsArrowRightShort className="h-5 w-5" />
-                      </button>
-                    </>
-                  ) : null}
-                  {selectedExam ? (
-                    <button type="button" onClick={() => handleOpenExam(selectedExam)} className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700">
-                      {getActionLabel(selectedExam.status)}
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            </section>
-
-            <div className="order-3 mt-3 grid min-h-0 flex-1 grid-cols-7 content-between gap-y-1 text-center">
+            <div className="mt-5 grid min-h-0 flex-1 grid-cols-7 content-between gap-y-2 text-center">
               {weekdayLabels.map((label) => (
                 <div key={label} className="pb-1 text-sm font-bold text-slate-400">
                   {label}
@@ -342,7 +310,7 @@ export function DashboardPage({
                     key={dateKey}
                     type="button"
                     onClick={() => handleSelectDate(dateKey)}
-                    className={`mx-auto flex h-10 w-10 flex-col items-center justify-center rounded-xl text-base font-semibold transition xl:h-12 xl:w-12 ${
+                    className={`mx-auto flex h-12 w-12 flex-col items-center justify-center rounded-xl text-base font-semibold transition xl:h-14 xl:w-14 ${
                       isSelected
                         ? 'bg-blue-600 text-white shadow-[0_8px_18px_rgba(37,99,235,0.18)]'
                         : isToday
@@ -363,7 +331,7 @@ export function DashboardPage({
               })}
             </div>
 
-            <section className="hidden">
+            <section className="mt-4 shrink-0 rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-3">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-blue-600">{selectedDateLabel}</p>
@@ -396,7 +364,7 @@ export function DashboardPage({
               </div>
             </section>
 
-            <div className="order-4 mt-3 flex shrink-0 flex-wrap gap-4 border-t border-slate-100 pt-3 text-xs font-semibold text-slate-500">
+            <div className="mt-3 flex shrink-0 flex-wrap gap-4 border-t border-slate-100 pt-3 text-xs font-semibold text-slate-500">
               <span className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-emerald-500" />
                 진행중
