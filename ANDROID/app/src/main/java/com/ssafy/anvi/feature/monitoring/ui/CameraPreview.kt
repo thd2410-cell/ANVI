@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import android.graphics.Bitmap
 import com.ssafy.anvi.core.ai.FaceAnalysisEngine
 import com.ssafy.anvi.core.ai.GazeDetector
 import com.ssafy.anvi.feature.monitoring.data.DetectionResult
@@ -47,7 +48,7 @@ private const val TAG = "CameraPreview"
 @Composable
 fun CameraPreview(
     modifier: Modifier = Modifier,
-    onCheatingDetected: ((DetectionResult, String) -> Boolean)? = null
+    onCheatingDetected: ((Bitmap, DetectionResult, String) -> Boolean)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -56,6 +57,9 @@ fun CameraPreview(
     var threatStartTime by remember { mutableStateOf<Long?>(null) }
     var isThreatActive by remember { mutableStateOf(false) }
     var triggeredThreats by remember { mutableStateOf(setOf<String>()) }
+
+    // 분석기 스레드에서 가장 최근 frame 을 onDetections 콜백이 읽을 수 있도록 보관
+    val latestFrameHolder = remember { arrayOfNulls<Bitmap>(1) }
 
     val objectDetector = remember {
         ObjectDetector(context).apply {
@@ -78,7 +82,10 @@ fun CameraPreview(
                         if (newThreatClasses.isNotEmpty()) {
                             val targetClass = newThreatClasses.first()
                             val targetResult = currentThreats.first { it.className == targetClass }
-                            val isAccepted = onCheatingDetected?.invoke(targetResult, currentGaze) ?: false
+                            val frame = latestFrameHolder[0]
+                            val isAccepted = if (frame != null && onCheatingDetected != null) {
+                                onCheatingDetected.invoke(frame, targetResult, currentGaze)
+                            } else false
                             if (isAccepted) {
                                 triggeredThreats = triggeredThreats + targetClass
                             }
@@ -137,6 +144,8 @@ fun CameraPreview(
                             val rotationDegrees = imageProxy.imageInfo.rotationDegrees
                             val timestamp = imageProxy.imageInfo.timestamp
 
+                            // onDetections 가 직후 동기 발화하므로 그 시점에 사용할 frame 보관
+                            latestFrameHolder[0] = bitmap
                             objectDetector.detect(bitmap, rotationDegrees)
                             faceEngine.analyze(bitmap, rotationDegrees, timestamp)
 

@@ -58,6 +58,7 @@ import com.ssafy.anvi.feature.monitoring.ui.MonitoringScreen
 import com.ssafy.anvi.feature.entry.ui.AnviPinInputScreen
 import com.ssafy.anvi.feature.entry.ui.QrRegistrationScreen
 import com.ssafy.anvi.feature.entry.ui.UrlDirectInputScreen
+import com.ssafy.anvi.feature.monitoring.ui.ProctoringPipelineTestScreen
 import com.ssafy.anvi.feature.monitoring.vlm_test.VlmTestScreen
 import com.ssafy.anvi.feature.privacy.ui.FaceBlurTestScreen
 import kotlinx.coroutines.launch
@@ -94,6 +95,7 @@ private enum class TestDestination {
     Monitoring,
     VlmTest,
     FaceBlurTest,
+    ProctoringPipelineTest,
 }
 
 @Composable
@@ -153,6 +155,7 @@ private fun MainEntryPoint() {
             TestDestination.Monitoring -> destination = TestDestination.Launcher
             TestDestination.VlmTest -> destination = TestDestination.Launcher
             TestDestination.FaceBlurTest -> destination = TestDestination.Launcher
+            TestDestination.ProctoringPipelineTest -> destination = TestDestination.Launcher
             TestDestination.Launcher -> Unit
         }
     }
@@ -173,6 +176,7 @@ private fun MainEntryPoint() {
                         onMonitoringClick = { destination = TestDestination.MonitoringGate },
                         onVlmTestClick = { destination = TestDestination.VlmTest },
                         onFaceBlurTestClick = { destination = TestDestination.FaceBlurTest },
+                        onProctoringPipelineTestClick = { destination = TestDestination.ProctoringPipelineTest },
                         onIdentityTestClick = {
                             resetIdentityFlow()
                             destination = TestDestination.IdentityCapture
@@ -363,6 +367,12 @@ private fun MainEntryPoint() {
                         onBack = { destination = TestDestination.Launcher },
                     )
                 }
+
+                TestDestination.ProctoringPipelineTest -> {
+                    ProctoringPipelineTestScreen(
+                        onBack = { destination = TestDestination.Launcher },
+                    )
+                }
             }
         }
     }
@@ -440,6 +450,7 @@ private fun LauncherScreen(
     onMonitoringClick: () -> Unit,
     onVlmTestClick: () -> Unit,
     onFaceBlurTestClick: () -> Unit,
+    onProctoringPipelineTestClick: () -> Unit,
     onIdentityTestClick: () -> Unit,
 ) {
     Column(
@@ -502,6 +513,13 @@ private fun LauncherScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("FaceBlurTestScreen")
+                }
+                Spacer(modifier = Modifier.height(AppSpacing.md))
+                Button(
+                    onClick = onProctoringPipelineTestClick,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("ProctoringPipelineTestScreen")
                 }
                 Spacer(modifier = Modifier.height(AppSpacing.md))
 

@@ -4,25 +4,29 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.ssafy.anvi.feature.monitoring.vlm_test.VlmViewModel
-import com.ssafy.anvi.core.ai.AnviQueryGenerator
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ssafy.anvi.core.ai.AnviQueryGenerator
+import com.ssafy.anvi.core.ai.FaceBlurEngine
+import com.ssafy.anvi.feature.monitoring.data.LocalFileEvidenceSink
+import com.ssafy.anvi.feature.monitoring.data.ProctoringPipeline
+import com.ssafy.anvi.feature.monitoring.ui.component.ProctoringDebugOverlay
+import com.ssafy.anvi.feature.monitoring.vlm_test.VlmViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 fun MonitoringScreen(
@@ -45,57 +49,68 @@ fun MonitoringScreen(
         }
     )
 
-    // VLM 통합: ViewModel 생성 및 Query Generator 주입
     val vlmViewModel: VlmViewModel = viewModel()
     val queryGenerator = remember { AnviQueryGenerator() }
+    val blurEngine = remember { FaceBlurEngine(context) }
+    val sink = remember { LocalFileEvidenceSink(context) }
+    val pipeline = remember(vlmViewModel) {
+        ProctoringPipeline(
+            vlmEngine = vlmViewModel.vlmEngine,
+            queryGenerator = queryGenerator,
+            blurEngine = blurEngine,
+            sink = sink,
+        )
+    }
+    val pipelineState by pipeline.state.collectAsState()
+    val coroutineScope = rememberCoroutineScope()
 
-    LaunchedEffect(key1 = true) {
+    LaunchedEffect(Unit) {
         if (!hasCameraPermission) {
             launcher.launch(Manifest.permission.CAMERA)
         }
-        // 화면에 진입하자마자 백그라운드에서 2.5GB Gemma 모델을 GPU 메모리로 로딩 시작
+        // 진입 즉시 백그라운드에서 VLM (~2.5GB Gemma) GPU 로딩 시작
         vlmViewModel.initializeVlm()
+    }
+
+    DisposableEffect(blurEngine) {
+        onDispose { blurEngine.close() }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
         if (hasCameraPermission) {
             CameraPreview(
                 modifier = Modifier.fillMaxSize(),
-                onCheatingDetected = { detection, gaze ->
-                    // VLM이 이미 이전 사진을 보고 생각 중(진행 중)이라면 무시하여 엔진 중복 에러(Session Exists) 방지
-                    if (vlmViewModel.isThinking) {
-                        return@CameraPreview false // VLM이 바쁘므로 요청 거절 (다음 프레임 재시도 유도)
+                onCheatingDetected = { frame, detection, gaze ->
+                    // VLM 초기화 안 됐거나 파이프라인 진행 중이면 거절 (다음 프레임 재시도)
+                    if (!vlmViewModel.vlmEngine.isReady) return@CameraPreview false
+                    if (pipelineState.stage != com.ssafy.anvi.feature.monitoring.data.Stage.IDLE) return@CameraPreview false
+
+                    coroutineScope.launch {
+                        pipeline.process(
+                            frame = frame,
+                            detection = detection,
+                            gazeDirection = gaze,
+                        )
                     }
-
-                    // 1. 객체의 중심 좌표 계산 (0.0~1.0)
-                    val centerX = (detection.xmin + detection.xmax) / 2f
-                    val centerY = (detection.ymin + detection.ymax) / 2f
-                    
-                    // 2. AnviQueryGenerator로 동적 질문 생성 (실시간 시선 정보 연동)
-                    val prompt = queryGenerator.generate(
-                        objectName = detection.className,
-                        x = centerX,
-                        y = centerY,
-                        gazeDir = gaze, 
-                        duration = 1 
-                    )
-                    
-                    // 3. 생성된 프롬프트를 VLM에 던져 판독 요청
-                    vlmViewModel.checkProctoring(prompt)
-
-                    true // 요청 성공적 수락
+                    true
                 }
             )
-            
-            // 앞으로 여기에 YOLO 바운딩 박스를 그릴 OverlayView가 들어갈 예정입니다.
+
             Text(
                 text = if (vlmViewModel.isInitializing) "Gemma VLM 로딩 중..." else "Monitoring Active",
                 modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
                 color = Color.White
             )
-            
-            // VLM 분석 중 이거나 분석이 끝난 경우 결과를 하단에 표시
-            if (vlmViewModel.isThinking || (vlmViewModel.vlmResponse != "VLM 답변이 여기에 표시됩니다." && vlmViewModel.vlmResponse.isNotEmpty())) {
+
+            ProctoringDebugOverlay(
+                state = pipelineState,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = 36.dp, start = 8.dp, end = 8.dp),
+            )
+
+            // 마지막 evidence 의 VLM 응답 전체를 하단에 표시 (디버깅용)
+            pipelineState.lastEvidence?.let { ev ->
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -105,13 +120,13 @@ fun MonitoringScreen(
                         .padding(16.dp)
                 ) {
                     Text(
-                        text = if (vlmViewModel.isThinking) "🤖 Gemma가 상황을 판독하고 있습니다..." else "📝 VLM 분석 결과:\n${vlmViewModel.vlmResponse}",
+                        text = "📝 VLM 분석 결과 (${ev.vlmProbability ?: "?"}%):\n${ev.vlmRawResponse}",
                         color = Color.White,
                         fontSize = 14.sp
                     )
                 }
             }
-            
+
         } else {
             Button(
                 onClick = { launcher.launch(Manifest.permission.CAMERA) },
