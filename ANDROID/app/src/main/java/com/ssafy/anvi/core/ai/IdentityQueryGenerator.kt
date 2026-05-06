@@ -1,7 +1,7 @@
 package com.ssafy.anvi.core.ai
 
 /**
- * 신분증 정보 추출을 위해 Gemma VLM에 전달할 쿼리를 생성하는 클래스.
+ * 신분증 OCR 결과에서 이름·생년월일을 정규식으로 파싱하는 클래스.
  */
 class IdentityQueryGenerator {
 
@@ -10,37 +10,10 @@ class IdentityQueryGenerator {
         private const val UNKNOWN_BIRTH = "000000"
     }
 
-    fun generateOcrQuery(rawText: String): String {
-        val source = """
-            [입력: OCR 텍스트]
-            ${rawText}
-        """.trimIndent()
-        return buildPrompt(source)
-    }
-
-    private fun buildPrompt(source: String): String {
-        return "<start_of_turn>user\n" + """
-            아래 입력에서 [이름]과 [생년월일 6자리]를 추출해.
-
-            $source
-
-            [필수 지침]
-            1. 이름: 한글 2~4자만 추출. (한자/영문/괄호 내용 절대 제외)
-            2. 생년월일: 주민등록번호 패턴(######-#######)을 찾아 그 앞의 **6자리 숫자만** 추출해.
-            3. **주의**: '발급일자'(예: XXXX.XX.XX)나 '면허번호'(예: XX-XX-XXXXXX-XX)는 생년월일이 아니므로 무시해.
-            4. **힌트**: 생년월일은 90% 이상 이름 바로 아래 또는 이름 근처에 있어.
-            5. **중요**: 아무런 설명 없이 오직 아래 형식으로 딱 두 줄만 답변해. 생년월일은 반드시 6자리여야 해.
-
-            [출력 형식]
-            이름: [한글이름]
-            생년월일: [6자리숫자]
-        """.trimIndent() + "\n<end_of_turn>\n<start_of_turn>model\n"
-    }
-
     /**
-     * 답변 문자열에서 정보를 파싱합니다.
-     * - VLM 응답: "이름: 홍길동" / "생년월일: 991028" 라벨 우선
-     * - OCR 원문: 라벨이 없으면 주민번호 라인 주변 한글 라인 탐색
+     * OCR 원문에서 이름·생년월일을 파싱한다.
+     * - 라벨이 있으면 우선 매칭 ("이름: 홍길동" / "생년월일: 991028")
+     * - 없으면 주민번호 라인 주변에서 한글 라인 탐색
      */
     fun parseResponse(text: String, backupText: String = ""): Pair<String, String> {
         val labeledNameRegex = Regex("""(?:이름|성명|Name)\s*[:=]\s*([가-힣]{2,4})""")

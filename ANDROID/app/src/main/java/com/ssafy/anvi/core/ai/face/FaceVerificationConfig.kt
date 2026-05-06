@@ -2,12 +2,12 @@ package com.ssafy.anvi.core.ai.face
 
 object FaceVerificationConfig {
     const val DETECTOR_ASSET = "face_detector.tflite"
-    const val EMBEDDER_ASSET = "mobile_face_net.tflite"
+    const val EMBEDDER_ASSET = "w600k_r50_fp16.tflite"  // ArcFace ResNet-50, FP16 양자화
 
     const val DETECT_SCORE_TH = 0.5f
 
     const val EMBED_INPUT_SIZE = 112
-    const val EMBED_DIM = 192
+    const val EMBED_DIM = 512   // ArcFace ResNet-50 출력 차원
 
     val EYE_DST = floatArrayOf(38.29f, 51.69f, 73.53f, 51.50f)
 
@@ -29,20 +29,24 @@ object FaceVerificationConfig {
     const val STATIC_LUMA_MAX = 245f
     const val STATIC_BLUR_VAR_MIN = 20f
 
-    // 실측 분포 (2026-05-04):
-    //   본인 vs 본인  median 0.33~0.38, min 0.17~0.33
-    //   타인 vs 본인  median 0.258, min 0.219
-    // → 본인 최저 0.33 / 타인 최고 0.26. 분리 마진을 양쪽으로 균등 분배해 0.30 부근으로 잡음.
-    //   - SEQ_MEDIAN_TH = 0.30 : 본인은 0.33로 통과, 타인은 0.258로 차단
-    //   - SEQ_MIN_TH    = 0.22 : 타인 min 0.219 바로 위
-    //   - 마진이 좁으니(±0.04) 타인 케이스 추가 수집해 재조정 필요 (M5)
+    // 실측 분포 (2026-05-06, w600k_r50_fp16.tflite + 2점 정렬 + 신분증 면적 ~27%):
+    //   본인 vs 본인  median 0.36 ± 0.01, min 0.29~0.34
+    // ArcFace 표준 분포(본인 0.6+)보다 낮은 이유: 신분증 안 작은 얼굴 + 2점(눈) 정렬 한계 +
+    // 인쇄물 vs 라이브 도메인 갭. 임계값을 실측 분포에 맞춰 조정.
+    // 타인 분포 측정 후 재조정 필요 (보안 마진 좁을 수 있음).
     const val SEQ_TARGET = 5
-    const val SEQ_MEDIAN_TH = 0.30f
-    const val SEQ_MIN_TH = 0.22f
-    const val SEQ_COUNT_TH = 0.28f
+    const val SEQ_MEDIAN_TH = 0.32f
+    const val SEQ_MIN_TH = 0.25f
+    const val SEQ_COUNT_TH = 0.30f
     const val SEQ_COUNT_RATIO = 0.6f
     const val SEQ_STD_MAX = 0.15f
 
     const val SAMPLE_INTERVAL_NS = 500_000_000L
     const val MAX_DURATION_MS = 8_000L
+
+    // 라이브니스 (눈 깜빡임 챌린지) — ML Kit eyeOpenProbability 기준 (0=감음, 1=뜸)
+    const val BLINK_CLOSED_TH = 0.30f      // 평균 < 0.30 = 눈 감은 상태
+    const val BLINK_OPEN_TH = 0.70f        // 평균 > 0.70 = 눈 뜬 상태
+    const val BLINK_REQUIRED = 1           // 시퀀스 동안 깜빡임 N회 필요
+    const val BLINK_DEADLINE_MS = 10_000L  // 진입 후 N초 안에 깜빡여야 함
 }

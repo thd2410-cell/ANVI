@@ -51,7 +51,6 @@ import com.ssafy.anvi.feature.identity.ui.face.FaceVerificationRoute
 import com.ssafy.anvi.feature.identity.ui.face.FaceVerificationSuccessScreen
 import com.ssafy.anvi.feature.identity.ui.ocr.OcrResultRoute
 import com.ssafy.anvi.feature.identity.ui.IdentityVerificationRoute
-import com.ssafy.anvi.feature.identity.model.IdentityTestMode
 import com.ssafy.anvi.feature.identity.viewmodel.IdentityVerificationViewModel
 import com.ssafy.anvi.feature.monitoring.ui.ExamEndScreen
 import com.ssafy.anvi.feature.monitoring.ui.ExamMainScreen
@@ -174,8 +173,7 @@ private fun MainEntryPoint() {
                         onMonitoringClick = { destination = TestDestination.MonitoringGate },
                         onVlmTestClick = { destination = TestDestination.VlmTest },
                         onFaceBlurTestClick = { destination = TestDestination.FaceBlurTest },
-                        onIdentityTestClick = { mode ->
-                            identityViewModel.setTestMode(mode)
+                        onIdentityTestClick = {
                             resetIdentityFlow()
                             destination = TestDestination.IdentityCapture
                         }
@@ -442,7 +440,7 @@ private fun LauncherScreen(
     onMonitoringClick: () -> Unit,
     onVlmTestClick: () -> Unit,
     onFaceBlurTestClick: () -> Unit,
-    onIdentityTestClick: (IdentityTestMode) -> Unit,
+    onIdentityTestClick: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -507,19 +505,12 @@ private fun LauncherScreen(
                 }
                 Spacer(modifier = Modifier.height(AppSpacing.md))
 
-                // --- 신분증 인식 테스트 모드 버튼들 ---
+                // --- 신분증 인식 테스트 (OCR Only) ---
                 Button(
-                    onClick = { onIdentityTestClick(IdentityTestMode.OCR_ONLY) },
+                    onClick = { onIdentityTestClick() },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("OCR Only 테스트 (Regex)")
-                }
-                Spacer(modifier = Modifier.height(AppSpacing.sm))
-                Button(
-                    onClick = { onIdentityTestClick(IdentityTestMode.OCR_VLM_MIX) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("OCR + VLM 테스트 (Mixed)")
+                    Text("ID-CARD OCR")
                 }
             }
         }

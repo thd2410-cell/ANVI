@@ -2,17 +2,16 @@ package com.ssafy.anvi.feature.identity.viewmodel
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ssafy.anvi.core.ai.IdCardDetector
 import com.ssafy.anvi.core.ai.IdentityQueryGenerator
 import com.ssafy.anvi.core.ai.OcrAnalysisEngine
-import com.ssafy.anvi.core.ai.VlmInferenceEngine
 import com.ssafy.anvi.core.ai.face.FaceReferenceStore
 import com.ssafy.anvi.core.ai.face.FaceVerificationPipeline
 import com.ssafy.anvi.core.ai.rotateToUpright
-import com.ssafy.anvi.feature.identity.model.IdentityTestMode
 import com.ssafy.anvi.feature.identity.model.IdentityUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -26,7 +25,6 @@ import kotlinx.coroutines.withContext
 class IdentityVerificationViewModel(application: Application) : AndroidViewModel(application) {
 
     private val ocrEngine = OcrAnalysisEngine()
-    private val vlmEngine = VlmInferenceEngine(application)
     private val queryGenerator = IdentityQueryGenerator()
     private val detector = IdCardDetector()
     private val facePipeline: FaceVerificationPipeline? = try {
@@ -40,17 +38,14 @@ class IdentityVerificationViewModel(application: Application) : AndroidViewModel
     val uiState: StateFlow<IdentityUiState> = _uiState.asStateFlow()
 
     private var lastIdCardBitmap: Bitmap? = null
+    private var lastIdCardFaceBbox: Rect? = null
 
     init {
-        detector.setOnDetectionResultListener { isDetected ->
+        detector.setOnDetectionResultListener { isDetected, bbox ->
             if (isDetected != _uiState.value.isFacePhotoDetected) {
                 _uiState.update { it.copy(isFacePhotoDetected = isDetected) }
             }
-        }
-        // VLM 선제적 초기화 시작
-        viewModelScope.launch {
-            Log.e("IdentityVM", "VLM 엔진 선제적 초기화 시작...")
-            vlmEngine.initialize()
+            if (bbox != null) lastIdCardFaceBbox = bbox
         }
     }
 
@@ -64,7 +59,7 @@ class IdentityVerificationViewModel(application: Application) : AndroidViewModel
         Log.e("IdentityVM", "#############################################")
         Log.e("IdentityVM", "!!! SHUTTER CLICKED: processIdWithVlm !!!")
         Log.e("IdentityVM", "#############################################")
-        
+
         val bitmap = lastIdCardBitmap
         if (bitmap == null) {
             Log.e("IdentityVM", "에러: 캡처된 이미지가 없습니다.")
@@ -73,28 +68,17 @@ class IdentityVerificationViewModel(application: Application) : AndroidViewModel
 
         val startTime = System.currentTimeMillis()
         viewModelScope.launch {
-            // 엔진이 아직 로드되지 않았다면 추론 직전에 다시 시도
-            if (!vlmEngine.isReady) {
-                Log.e("IdentityVM", "VLM 엔진이 준비되지 않아 재초기화를 시도합니다...")
-                vlmEngine.initialize()
-            }
-
             _uiState.update { it.copy(isRefreshing = true, isProcessing = true) }
 
             try {
-                val currentMode = _uiState.value.testMode
-                Log.e("IdentityVM", "현재 모드: ${currentMode.name}")
-                
-                var finalName = ""
-                var finalBirth = ""
-
+                val referenceInput = lastIdCardFaceBbox?.let { cropAroundBbox(bitmap, it) } ?: bitmap
                 val referenceJob = async(Dispatchers.Default) {
                     val pipeline = facePipeline
                     if (pipeline == null) {
                         FaceReferenceStore.markFailure("얼굴 인증 자산이 로드되지 않았습니다 (assets 누락)")
                         null
                     } else {
-                        runCatching { pipeline.computeReference(bitmap) }
+                        runCatching { pipeline.computeReference(referenceInput) }
                             .onFailure {
                                 Log.e("IdentityVM", "reference 임베딩 추출 실패: ${it.message}")
                                 FaceReferenceStore.markFailure("임베딩 추출 중 오류: ${it.message ?: "unknown"}")
@@ -103,26 +87,9 @@ class IdentityVerificationViewModel(application: Application) : AndroidViewModel
                     }
                 }
 
-                when (currentMode) {
-                    IdentityTestMode.OCR_ONLY -> {
-                        val rawText = ocrEngine.extractText(bitmap, 0)
-                        Log.e("IdentityVM", "OCR 원문: [$rawText]")
-                        val (name, birth) = queryGenerator.parseResponse(rawText)
-                        finalName = name
-                        finalBirth = birth
-                    }
-                    IdentityTestMode.OCR_VLM_MIX -> {
-                        val rawText = ocrEngine.extractText(bitmap, 0)
-                        Log.e("IdentityVM", "MIX 모드 OCR 결과: [$rawText]")
-                        val response = vlmEngine.generateResponse(
-                            prompt = queryGenerator.generateOcrQuery(rawText)
-                        )
-                        Log.e("IdentityVM", "MIX 모드 VLM 결과: [$response]")
-                        val (name, birth) = queryGenerator.parseResponse(response, rawText)
-                        finalName = name
-                        finalBirth = birth
-                    }
-                }
+                val rawText = ocrEngine.extractText(bitmap, 0)
+                Log.e("IdentityVM", "OCR 원문: [$rawText]")
+                val (finalName, finalBirth) = queryGenerator.parseResponse(rawText)
 
                 val referenceEmbedding = withContext(Dispatchers.Default) { referenceJob.await() }
                 FaceReferenceStore.embedding = referenceEmbedding
@@ -133,14 +100,14 @@ class IdentityVerificationViewModel(application: Application) : AndroidViewModel
 
                 Log.e("IdentityVM", "최종 추출 결과 -> 이름: $finalName, 생년월일: $finalBirth")
 
-                _uiState.update { 
+                _uiState.update {
                     it.copy(
-                        isRefreshing = false, 
+                        isRefreshing = false,
                         isProcessing = false,
                         ocrName = finalName,
                         ocrResidentIdMasked = finalBirth,
                         latencyMs = System.currentTimeMillis() - startTime
-                    ) 
+                    )
                 }
                 onDone()
             } catch (e: Exception) {
@@ -148,10 +115,6 @@ class IdentityVerificationViewModel(application: Application) : AndroidViewModel
                 _uiState.update { it.copy(isRefreshing = false, isProcessing = false) }
             }
         }
-    }
-
-    fun setTestMode(mode: IdentityTestMode) {
-        _uiState.update { it.copy(testMode = mode) }
     }
 
     fun resetOcr() {
@@ -168,5 +131,19 @@ class IdentityVerificationViewModel(application: Application) : AndroidViewModel
     override fun onCleared() {
         super.onCleared()
         facePipeline?.close()
+    }
+
+    // ML Kit이 잡은 신분증 안 얼굴 bbox 주변을 1.5x로 padding 해 crop.
+    // 카메라 전체 프레임 안에 작은 신분증, 그 안에 더 작은 얼굴 사진(면적 ~3%)이라 BlazeFace short-range가 검출 못 하는 문제 회피.
+    private fun cropAroundBbox(src: Bitmap, bbox: Rect): Bitmap {
+        val padW = bbox.width() / 2
+        val padH = bbox.height() / 2
+        val left = (bbox.left - padW).coerceAtLeast(0)
+        val top = (bbox.top - padH).coerceAtLeast(0)
+        val right = (bbox.right + padW).coerceAtMost(src.width)
+        val bottom = (bbox.bottom + padH).coerceAtMost(src.height)
+        val w = (right - left).coerceAtLeast(1)
+        val h = (bottom - top).coerceAtLeast(1)
+        return Bitmap.createBitmap(src, left, top, w, h)
     }
 }
