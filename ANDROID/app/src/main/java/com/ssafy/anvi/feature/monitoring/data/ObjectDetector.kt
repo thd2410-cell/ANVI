@@ -21,13 +21,13 @@ data class DetectionResult(
 )
 
 /**
- * YOLOv8 LiteRT(TFLite) 추론을 담당하는 안드로이드 순수 엔진 클래스
- * 멘토 제공 .litert 배포 파일 전용
+ * YOLOv8 LiteRT(TFLite) 추론을 담당하는 안드로이드 순수 엔진 클래스.
+ * 멘토 제공 ANVI 부정행위 탐지 파인튜닝 모델 전용 (yolo26n_int8.tflite, 8 클래스).
  */
 class ObjectDetector(
     private val context: Context,
     private val modelPath: String = "yolo26n_int8.tflite",
-    private val classNames: Array<String> = COCO_CLASSES,
+    private val classNames: Array<String> = ANVI_CLASSES,
 ) {
     private var interpreter: Interpreter? = null
     var onDetections: ((List<DetectionResult>) -> Unit)? = null
@@ -37,19 +37,6 @@ class ObjectDetector(
     }
 
     companion object {
-        /** YOLOv8 기본 80 클래스 — 기존 monitoring 모듈 호환용. */
-        val COCO_CLASSES = arrayOf(
-            "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat", "traffic light",
-            "fire hydrant", "stop sign", "parking meter", "bench", "bird", "cat", "dog", "horse", "sheep", "cow",
-            "elephant", "bear", "zebra", "giraffe", "backpack", "umbrella", "handbag", "tie", "suitcase", "frisbee",
-            "skis", "snowboard", "sports ball", "kite", "baseball bat", "baseball glove", "skateboard", "surfboard",
-            "tennis racket", "bottle", "wine glass", "cup", "fork", "knife", "spoon", "bowl", "banana", "apple",
-            "sandwich", "orange", "broccoli", "carrot", "hot dog", "pizza", "donut", "cake", "chair", "couch",
-            "potted plant", "bed", "dining table", "toilet", "tv", "laptop", "mouse", "remote", "keyboard", "cell phone",
-            "microwave", "oven", "toaster", "sink", "refrigerator", "book", "clock", "vase", "scissors", "teddy bear",
-            "hair drier", "toothbrush"
-        )
-
         /**
          * ANVI 부정행위 탐지 모델의 8 클래스. 인덱스 = YOLO 모델 출력 classId.
          * docs/class_schema.md 와 동기화 필수.
