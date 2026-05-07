@@ -4,6 +4,8 @@ import com.ssafy.anvi.web.domain.detection.repository.DetectionLogRepository;
 import com.ssafy.anvi.web.domain.detection.type.DetectionType;
 import com.ssafy.anvi.web.domain.device.dto.DeviceResponseDto;
 import com.ssafy.anvi.web.domain.device.service.DeviceService;
+import com.ssafy.anvi.web.domain.precheck.dto.PrecheckResponseDto;
+import com.ssafy.anvi.web.domain.precheck.service.PrecheckService;
 import com.ssafy.anvi.web.domain.exam.entity.Exam;
 import com.ssafy.anvi.web.domain.exam.entity.ExamStatus;
 import com.ssafy.anvi.web.domain.exam.repository.ExamRepository;
@@ -57,6 +59,7 @@ public class ExamineeService {
     private final ExamStatusRepository examStatusRepository;
     private final DetectionLogRepository detectionLogRepository;
     private final DeviceService deviceService;
+    private final PrecheckService precheckService;
     private final PinGenerator pinGenerator;
     private final MailDispatcher mailDispatcher;
 
@@ -211,12 +214,14 @@ public class ExamineeService {
         Map<Integer, String> latest = fetchLatestStatusCodes(examineeIds);
         Map<Integer, ExamineeResponseDto.DetectionTypeCount> statsMap =
                 aggregateByExamineeIds(examineeIds);
+        Map<Integer, Boolean> precheckDoneMap =
+                precheckService.resolvePrecheckDoneByExamineeIds(examineeIds);
 
         List<ExamineeResponseDto.ExamineeInfo> items = result.getContent().stream()
                 .map(e -> ExamineeResponseDto.ExamineeInfo.from(
                         e,
                         toResponseStatus(latest.get(e.getId())),
-                        false,   // TODO: precheck 도메인 추가 시 실제 값으로 교체
+                        precheckDoneMap.getOrDefault(e.getId(), false),
                         statsMap.getOrDefault(e.getId(), ExamineeResponseDto.DetectionTypeCount.zero())
                 ))
                 .toList();
@@ -275,8 +280,10 @@ public class ExamineeService {
 
     /**
      * 응시자 상세 조회.
-     * 소유권을 검증한 뒤 최신 상태와 device 정보(없으면 null)를 함께 반환한다.
-     * precheck는 도메인 미구현이라 null stub.
+     * 소유권을 검증한 뒤 최신 상태와 device/precheck 정보를 함께 반환한다.
+     * - device가 없으면 device = null
+     * - device는 있는데 precheck가 없으면 precheck = null
+     * - device가 없으면 precheck도 자동으로 null
      */
     public ExamineeResponseDto.Detail detail(Integer proctorId, Integer examineeId) {
         Examinee examinee = loadExamineeOwned(proctorId, examineeId);
@@ -284,7 +291,10 @@ public class ExamineeService {
         ExamineeResponseDto.DeviceInfo device = mapToExamineeDeviceInfo(
                 deviceService.resolveDeviceInfoOrNull(examinee.getId())
         );
-        return ExamineeResponseDto.Detail.from(examinee, currentStatus, device, null);
+        ExamineeResponseDto.PrecheckInfo precheck = mapToExamineePrecheckInfo(
+                precheckService.resolvePrecheckOrNull(examinee.getId())
+        );
+        return ExamineeResponseDto.Detail.from(examinee, currentStatus, device, precheck);
     }
 
     /**
@@ -300,6 +310,21 @@ public class ExamineeService {
                 .aiDelegate(src.getAiDelegate() == null ? null : src.getAiDelegate().name())
                 .deviceInfo(src.getDeviceInfo())
                 .lastHeartbeat(src.getLastHeartbeat())
+                .build();
+    }
+
+    /**
+     * precheck 도메인 DTO → 응시자 도메인 DTO 매핑.
+     * 도메인 결합도 회피 위해 매핑 1단계 유지. deviceId/deviceStatus/completedAt은 응시자 응답에 미노출.
+     */
+    private ExamineeResponseDto.PrecheckInfo mapToExamineePrecheckInfo(PrecheckResponseDto.Result src) {
+        if (src == null) return null;
+        return ExamineeResponseDto.PrecheckInfo.builder()
+                .identityVerified(src.getIdentityVerified())
+                .environmentVerified(src.getEnvironmentVerified())
+                .cameraPositionVerified(src.getCameraPositionVerified())
+                .batteryOptimizationOff(src.getBatteryOptimizationOff())
+                .allPassed(src.getAllPassed())
                 .build();
     }
 

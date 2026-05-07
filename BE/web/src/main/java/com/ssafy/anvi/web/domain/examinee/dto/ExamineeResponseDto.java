@@ -99,8 +99,8 @@ public class ExamineeResponseDto {
                 example = "REGISTERED")
         private String currentStatus;
 
-        @Schema(description = "사전 점검 완료 여부 (precheck 도메인 미구현 — 현재 항상 false)",
-                example = "false")
+        @Schema(description = "사전 점검 완료 여부. device가 없거나 precheck가 없으면 false.",
+                example = "true")
         private Boolean precheckDone;
 
         @Schema(description = "응시자별 감지 통계 (CHEATING / SUSPICIOUS 카운트)")
@@ -188,6 +188,9 @@ public class ExamineeResponseDto {
 
         @Schema(description = "배터리 최적화 해제 여부", example = "true", nullable = true)
         private Boolean batteryOptimizationOff;
+
+        @Schema(description = "전체 통과 여부", example = "true", nullable = true)
+        private Boolean allPassed;
     }
 
     @Schema(name = "ExamineeDetailResponse")
@@ -210,7 +213,8 @@ public class ExamineeResponseDto {
         @Schema(description = "기기 정보. 응시자에게 등록된 device가 없으면 null.", nullable = true)
         private DeviceInfo device;
 
-        @Schema(description = "사전 점검 (precheck 도메인 미구현 — 현재 항상 null)", nullable = true)
+        @Schema(description = "사전 점검 결과. device 또는 precheck 가 없으면 null.",
+                nullable = true)
         private PrecheckInfo precheck;
 
         public static Detail from(Examinee examinee, String currentStatus,

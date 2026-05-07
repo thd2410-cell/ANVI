@@ -75,7 +75,9 @@ public interface ExamineeControllerDocs {
             @Parameter(hidden = true) CustomUserPrincipal principal,
             Integer examineeId);
 
-    @Operation(summary = "응시자 상세 조회", description = "응시자 기본 정보 + 현재 상태를 반환합니다. (device/precheck 는 도메인 미구현으로 null)")
+    @Operation(summary = "응시자 상세 조회",
+            description = "응시자 기본 정보 + 현재 상태 + device + precheck 결과를 반환합니다. " +
+                    "응시자에게 device가 없으면 device와 precheck 모두 null, device는 있는데 precheck가 없으면 precheck만 null.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "성공"),
             @ApiResponse(responseCode = "401", description = AUTH_401_DESC),
