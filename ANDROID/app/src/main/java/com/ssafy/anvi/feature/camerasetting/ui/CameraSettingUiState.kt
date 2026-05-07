@@ -32,4 +32,28 @@ data class CameraSettingUiState(
     /** 직전 프레임에서 5 개 게이트가 모두 PASS 였는지. */
     val allGatesPassed: Boolean
         get() = passedGates.size == PostureValidator.Gate.values().size
+
+    /**
+     * 화면 체크리스트의 "응시자 상체" 항목.
+     * 응시자 검출 + 상체 충분 + 머리 안 잘림 모두 통과 시 ✅
+     */
+    val isExamineeUpperOk: Boolean
+        get() = PostureValidator.Gate.EXAMINEE_DETECTED in passedGates &&
+            PostureValidator.Gate.EXAMINEE_HEIGHT in passedGates &&
+            PostureValidator.Gate.EXAMINEE_HEAD_VISIBLE in passedGates
+
+    /**
+     * 화면 체크리스트의 "노트북" 항목.
+     * 노트북 검출 + 노트북 면적 적절 모두 통과 시 ✅
+     */
+    val isLaptopOk: Boolean
+        get() = PostureValidator.Gate.LAPTOP_DETECTED in passedGates &&
+            PostureValidator.Gate.LAPTOP_AREA in passedGates
+
+    /**
+     * 화면 체크리스트의 "안정성" 항목.
+     * 카운터가 3 초에 도달 (progress >= 1.0) 했을 때 ✅
+     */
+    val isStabilityOk: Boolean
+        get() = stabilityProgress >= 1f
 }

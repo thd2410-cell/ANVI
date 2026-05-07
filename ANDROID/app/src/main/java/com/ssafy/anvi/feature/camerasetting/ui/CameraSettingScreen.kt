@@ -1,14 +1,12 @@
 package com.ssafy.anvi.feature.camerasetting.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,8 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -32,15 +28,14 @@ import com.ssafy.anvi.R
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
-import com.ssafy.anvi.feature.surroundings.ui.component.EnvironmentSuccessCard
-import com.ssafy.anvi.feature.surroundings.ui.component.EnvironmentWarningCard
+import com.ssafy.anvi.feature.camerasetting.ui.component.PostureAssessmentPanel
 import com.ssafy.anvi.feature.identity.ui.component.IdentityCameraPreview
 import com.ssafy.anvi.feature.identity.ui.component.IdentityFlowTopBar
 
 /**
  * 화면이 진행되는 단계.
  *  - Guide: 자세 안내 + "AI 자세 교정 시작하기" 버튼 노출 (VM 추론 미가동)
- *  - Detecting: 추론 가동 중 — VM 의 isReady 가 화면 상태(경고/성공)를 결정
+ *  - Detecting: 추론 가동 중 — PostureAssessmentPanel 이 화면에 노출되며 다음 버튼 활성화 여부를 결정
  */
 private enum class CameraSettingPhase {
     Guide,
@@ -48,9 +43,10 @@ private enum class CameraSettingPhase {
 }
 
 private object CameraSettingLayout {
-    val statusEndPadding = 18.dp
-    val statusOffsetX = (-32).dp
-    val statusOffsetY = 6.dp
+    val panelEndPadding = 18.dp
+    val panelOffsetX = (-32).dp
+    val panelOffsetY = 6.dp
+    val panelWidth = 320.dp
 }
 
 @Composable
@@ -77,9 +73,10 @@ fun CameraSettingScreen(
             },
         )
 
+        // 정석 자세 참고 이미지 — Story 4 AC: 항상 화면에 표시 (Guide / Detecting 두 phase 모두 노출).
         Image(
-            painter = painterResource(R.drawable.camera_setting_pose_overlay),
-            contentDescription = "카메라 세팅 자세 가이드",
+            painter = painterResource(R.drawable.posture_reference),
+            contentDescription = "정석 자세 참고 이미지",
             contentScale = ContentScale.FillWidth,
             modifier = Modifier
                 .align(Alignment.Center)
@@ -114,73 +111,28 @@ fun CameraSettingScreen(
         }
 
         if (phase == CameraSettingPhase.Detecting) {
-            if (uiState.isReady) {
-                EnvironmentSuccessCard(
-                    message = "카메라 세팅이 잘 되었습니다.",
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = CameraSettingLayout.statusEndPadding)
-                        .offset(
-                            x = CameraSettingLayout.statusOffsetX,
-                            y = CameraSettingLayout.statusOffsetY,
-                        )
-                        .graphicsLayer { rotationZ = 90f }
-                        .width(260.dp),
-                )
-            } else {
-                EnvironmentWarningCard(
-                    message = uiState.guideMessage?.text ?: "자세를 교정해주세요.",
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = CameraSettingLayout.statusEndPadding)
-                        .offset(
-                            x = CameraSettingLayout.statusOffsetX,
-                            y = CameraSettingLayout.statusOffsetY,
-                        )
-                        .graphicsLayer { rotationZ = 90f }
-                        .width(260.dp),
-                )
-            }
-
-            // Story 2 검증용 디버그 오버레이 — Story 4 에서 정식 체크리스트/프로그레스 바로 교체된다.
-            DebugStabilityOverlay(
-                progress = uiState.stabilityProgress,
-                seconds = uiState.stabilitySeconds,
-                isReady = uiState.isReady,
+            PostureAssessmentPanel(
+                state = uiState,
+                onNextClick = onCompletedHomeClick,
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 32.dp),
+                    .align(Alignment.CenterEnd)
+                    .padding(end = CameraSettingLayout.panelEndPadding)
+                    .offset(
+                        x = CameraSettingLayout.panelOffsetX,
+                        y = CameraSettingLayout.panelOffsetY,
+                    )
+                    .graphicsLayer { rotationZ = 90f }
+                    .width(CameraSettingLayout.panelWidth),
             )
         }
 
         IdentityFlowTopBar(
             onBackClick = null,
-            onHomeClick = if (uiState.isReady) onCompletedHomeClick else onHomeClick,
+            onHomeClick = onHomeClick,
             rotateButtons = true,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = AppSpacing.xlPlus),
-        )
-    }
-}
-
-@Composable
-private fun DebugStabilityOverlay(
-    progress: Float,
-    seconds: Float,
-    isReady: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0x99000000))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-    ) {
-        Text(
-            text = "안정성 ${"%.1f".format(seconds)} / 3.0s · ${"%.0f".format(progress * 100)}% · isReady=$isReady",
-            color = Color.White,
-            style = AppTypographyTokens.bodyStrong,
         )
     }
 }
