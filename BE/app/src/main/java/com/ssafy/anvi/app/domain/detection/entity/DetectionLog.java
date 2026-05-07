@@ -39,7 +39,7 @@ public class DetectionLog extends BaseEntity {
     private String vlmScenario;
 
     @Column(name = "confidence", precision = 5, scale = 4)
-    private Double confidence;
+    private BigDecimal confidence;
 
     @Column(name = "image_url", length = 300)
     private String imageUrl;
@@ -53,7 +53,7 @@ public class DetectionLog extends BaseEntity {
 
     public static DetectionLog create(Integer examineeId, LocalDateTime detectedAt,
                                       String detectionType, String vlmResult,
-                                      String vlmScenario, Double confidence,
+                                      String vlmScenario, BigDecimal confidence,
                                       Map<String, Object> rawInference) {
         DetectionLog log = new DetectionLog();
         log.examineeId = examineeId;
