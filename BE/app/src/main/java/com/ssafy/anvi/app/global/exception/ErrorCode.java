@@ -37,6 +37,7 @@ public enum ErrorCode {
     DETECTION_INVALID_IMAGE(HttpStatus.BAD_REQUEST, "DETECTION-002", "지원하지 않는 이미지 형식입니다."),
     DETECTION_IMAGE_TOO_LARGE(HttpStatus.BAD_REQUEST, "DETECTION-003", "이미지 파일의 크기가 너무 큽니다."),
     DETECTION_S3_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "DETECTION-004", "이미지 업로드에 실패하였습니다."),
+    DETECTION_INVALID_STATUS_CODE(HttpStatus.BAD_REQUEST, "DETECTION-005", "허용되지 않는 감지 상태 코드입니다."),
 
     // Device
     DEVICE_NOT_FOUND(HttpStatus.NOT_FOUND, "DEVICE-001", "해당 기기를 찾을 수 없습니다."),
