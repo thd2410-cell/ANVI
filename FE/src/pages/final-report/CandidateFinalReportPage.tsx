@@ -105,7 +105,7 @@ export function CandidateFinalReportPage({
     return (
       <main className="min-h-screen bg-[#f5f8ff] text-slate-950">
         <AdminTopNav userName={userName} userEmail={userEmail} userOrganization={userOrganization} onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} onLogout={onLogout} onProfileRefresh={onProfileRefresh} />
-        <div className="mx-auto mt-8 max-w-7xl px-6">
+        <div className="mx-auto mt-8 max-w-[1360px] px-6">
           <div className="rounded-[1.8rem] border border-slate-200 bg-white p-8 shadow-[0_16px_44px_rgba(15,23,42,0.05)]">
             <button
               type="button"
@@ -125,7 +125,7 @@ export function CandidateFinalReportPage({
   return (
     <main className="min-h-screen bg-[#f5f8ff] text-slate-950">
       <AdminTopNav userName={userName} userEmail={userEmail} userOrganization={userOrganization} onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} onLogout={onLogout} onProfileRefresh={onProfileRefresh} />
-      <div className="mx-auto mt-8 max-w-7xl px-6">
+      <div className="mx-auto mt-8 max-w-[1360px] px-6">
         <button
           type="button"
           onClick={onBackToHistory}

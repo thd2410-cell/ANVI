@@ -1,7 +1,8 @@
 import { ActiveExamManagementPage, getActiveExamManagementData } from '@features/active-exam-management';
+import { LuChevronRight } from 'react-icons/lu';
 import type { ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
-import { AdminShell, SecondaryButton } from '@shared/ui/admin-mock';
+import { AdminTopNav } from '@shared/ui/admin-mock';
 
 export function ActiveExamManagementRoute({
   exam,
@@ -10,7 +11,6 @@ export function ActiveExamManagementRoute({
   userOrganization,
   onLogout,
   onProfileRefresh,
-  onBack,
   onOpenCandidateReport,
   onOpenDashboard,
   onOpenExamList
@@ -27,19 +27,29 @@ export function ActiveExamManagementRoute({
   onOpenExamList?: () => void;
 }) {
   return (
-    <AdminShell
-      title="진행중인 시험 관리"
-      subtitle={exam ? `${exam.title}의 응시자 상태와 실시간 알림을 확인합니다.` : '현재 선택된 진행중 시험이 없습니다.'}
-      userName={userName}
-      userEmail={userEmail}
-      userOrganization={userOrganization}
-      onLogout={onLogout}
-      onProfileRefresh={onProfileRefresh}
-      actions={<SecondaryButton onClick={onBack}>대시보드로</SecondaryButton>}
-      onOpenDashboard={onOpenDashboard}
-      onOpenExamList={onOpenExamList}
-    >
-      <ActiveExamManagementPage exam={exam} data={getActiveExamManagementData(exam?.id)} onOpenCandidateReport={onOpenCandidateReport} />
-    </AdminShell>
+    <main className="flex h-screen flex-col overflow-hidden bg-[#f4f8fc] text-slate-900">
+      <AdminTopNav
+        userName={userName}
+        userEmail={userEmail}
+        userOrganization={userOrganization}
+        onLogout={onLogout}
+        onProfileRefresh={onProfileRefresh}
+        onOpenDashboard={onOpenDashboard}
+        onOpenExamList={onOpenExamList}
+      />
+
+      <div className="mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 flex-col overflow-hidden px-6 py-4">
+        <div className="mb-3 flex h-5 shrink-0 items-center gap-2 text-sm font-semibold leading-none">
+          <button type="button" onClick={onOpenDashboard} className="text-slate-500 transition hover:text-blue-600">
+            감독관 홈
+          </button>
+          <LuChevronRight className="h-4 w-4 text-slate-300" />
+          <button type="button" className="text-blue-600">
+            진행중시험
+          </button>
+        </div>
+        <ActiveExamManagementPage exam={exam} data={getActiveExamManagementData(exam?.id)} onOpenCandidateReport={onOpenCandidateReport} />
+      </div>
+    </main>
   );
 }

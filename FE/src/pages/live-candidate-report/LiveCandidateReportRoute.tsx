@@ -1,7 +1,8 @@
 import { CandidateLiveReportPage, getCandidateLiveReport } from '@features/live-candidate-report';
+import { LuChevronRight } from 'react-icons/lu';
 import type { ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
-import { AdminShell, SecondaryButton } from '@shared/ui/admin-mock';
+import { AdminTopNav } from '@shared/ui/admin-mock';
 
 export function LiveCandidateReportRoute({
   exam,
@@ -27,22 +28,31 @@ export function LiveCandidateReportRoute({
   onOpenExamList?: () => void;
 }) {
   return (
-    <AdminShell
-      title="실시간 시험 리포트"
-      subtitle={exam.title}
-      userName={userName}
-      userEmail={userEmail}
-      userOrganization={userOrganization}
-      onLogout={onLogout}
-      onProfileRefresh={onProfileRefresh}
-      actions={<SecondaryButton onClick={onBack}>진행중인 시험 관리로</SecondaryButton>}
-      onOpenDashboard={onOpenDashboard}
-      onOpenExamList={onOpenExamList}
-    >
-      <button type="button" onClick={onBack} className="mb-5 text-sm font-semibold text-sky-600 transition hover:text-sky-500">
-        진행중인 시험 관리로
-      </button>
-      <CandidateLiveReportPage exam={exam} candidateReport={getCandidateLiveReport(exam.id, candidateId)} />
-    </AdminShell>
+    <main className="flex h-screen flex-col overflow-hidden bg-[#f4f8fc] text-slate-900">
+      <AdminTopNav
+        userName={userName}
+        userEmail={userEmail}
+        userOrganization={userOrganization}
+        onLogout={onLogout}
+        onProfileRefresh={onProfileRefresh}
+        onOpenDashboard={onOpenDashboard}
+        onOpenExamList={onOpenExamList}
+      />
+
+      <div className="mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 flex-col overflow-hidden px-6 py-4">
+        <div className="mb-3 flex h-5 shrink-0 items-center gap-2 text-sm font-semibold leading-none">
+          <button type="button" onClick={onOpenDashboard} className="text-slate-500 transition hover:text-blue-600">
+            감독관 홈
+          </button>
+          <LuChevronRight className="h-4 w-4 text-slate-300" />
+          <button type="button" onClick={onBack} className="text-slate-500 transition hover:text-blue-600">
+            진행중시험
+          </button>
+          <LuChevronRight className="h-4 w-4 text-slate-300" />
+          <span className="text-blue-600">실시간 리포트</span>
+        </div>
+        <CandidateLiveReportPage exam={exam} candidateReport={getCandidateLiveReport(exam.id, candidateId)} />
+      </div>
+    </main>
   );
 }
