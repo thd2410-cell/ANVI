@@ -119,8 +119,14 @@ fun MonitoringScreen(
                         .background(Color(0xCC000000))
                         .padding(16.dp)
                 ) {
+                    val j = ev.judgement
+                    val header = if (j != null) {
+                        "📝 ${j.category} · ${j.title} (${j.confidence}% ${j.confidenceLabel})\n${j.description}"
+                    } else {
+                        "⚠️ JSON 파싱 실패 — 원문:\n${ev.vlmRawResponse}"
+                    }
                     Text(
-                        text = "📝 VLM 분석 결과 (${ev.vlmProbability ?: "?"}%):\n${ev.vlmRawResponse}",
+                        text = header,
                         color = Color.White,
                         fontSize = 14.sp
                     )

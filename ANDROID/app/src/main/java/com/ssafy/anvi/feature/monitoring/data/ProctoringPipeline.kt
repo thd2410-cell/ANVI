@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 
 /**
@@ -42,8 +43,7 @@ class ProctoringPipeline(
     /**
      * @param frame 부정 의심 시점의 카메라 프레임 (원본). 호출자가 회전 보정 후 전달 권장.
      * @param detection YOLO 감지 결과 1건
-     * @param gazeDirection 시선 방향 (디버깅·VLM 프롬프트용)
-     * @param durationSec 감지 지속 시간 (초)
+     * @param gazeDirection 시선 텍스트 (evidence 메타·디버그 표시용. 현재 VLM 프롬프트엔 미사용)
      * @param extraPersonBoxes 비식별화 시 클리어 유지할 extra_person bbox (정규화 좌표)
      * @return 처리된 evidence. 다른 처리 진행 중이면 null.
      */
@@ -51,7 +51,6 @@ class ProctoringPipeline(
         frame: Bitmap,
         detection: DetectionResult,
         gazeDirection: String,
-        durationSec: Int = 1,
         extraPersonBoxes: List<RectF> = emptyList(),
     ): ProctoringEvidence? = withContext(Dispatchers.Default) {
         if (!mutex.tryLock()) {
@@ -78,8 +77,6 @@ class ProctoringPipeline(
                 objectName = detection.className,
                 x = centerX,
                 y = centerY,
-                gazeDir = gazeDirection,
-                duration = durationSec,
             )
 
             // VLM 과 Blur 를 병렬 실행 — 둘은 서로 독립
@@ -121,7 +118,7 @@ class ProctoringPipeline(
                     detection = detection,
                     gaze = gazeDirection,
                     vlmRawResponse = vlmResponse,
-                    vlmProbability = parseProbability(vlmResponse),
+                    judgement = parseJudgement(vlmResponse),
                     blurredImageJpeg = jpeg,
                     vlmLatencyMs = vlmMs,
                     blurLatencyMs = blurMs,
@@ -129,13 +126,15 @@ class ProctoringPipeline(
             }
 
             _state.update { it.copy(stage = Stage.SENDING, lastEvidence = evidence) }
-            runCatching { sink.send(evidence) }
-                .onFailure { e -> Log.e(TAG, "Sink failed", e) }
-            _state.update {
-                it.copy(
-                    stage = Stage.IDLE,
-                    sentCount = it.sentCount + 1,
-                )
+            // "부정 아님" 판정은 감독관에게 보낼 evidence 가 아님 → sink 스킵
+            val shouldSend = evidence.judgement?.isCheating ?: true
+            if (shouldSend) {
+                runCatching { sink.send(evidence) }
+                    .onFailure { e -> Log.e(TAG, "Sink failed", e) }
+                _state.update { it.copy(stage = Stage.IDLE, sentCount = it.sentCount + 1) }
+            } else {
+                Log.d(TAG, "skip sink — judgement=부정 아님 (confidence=${evidence.judgement.confidence})")
+                _state.update { it.copy(stage = Stage.IDLE, skippedNotCheating = it.skippedNotCheating + 1) }
             }
             evidence
         } finally {
@@ -143,16 +142,30 @@ class ProctoringPipeline(
         }
     }
 
-    // VLM 응답 끝부분의 "92%" 같은 패턴을 정수로 추출. 없으면 null.
-    private fun parseProbability(response: String): Int? {
-        val m = PROBABILITY_REGEX.find(response) ?: return null
-        return m.groupValues[1].toIntOrNull()?.coerceIn(0, 100)
+    /**
+     * VLM 원문에서 첫 번째 JSON 객체 블록을 찾아 [VlmJudgement] 로 매핑.
+     * 코드펜스(```json ... ```) 가 섞여 있어도 첫 `{` ~ 마지막 `}` 구간을 시도.
+     * 필수 필드 누락이나 타입 불일치 시 null 반환.
+     */
+    private fun parseJudgement(response: String): VlmJudgement? {
+        val start = response.indexOf('{')
+        val end = response.lastIndexOf('}')
+        if (start < 0 || end <= start) return null
+        return runCatching {
+            val obj = JSONObject(response.substring(start, end + 1))
+            VlmJudgement(
+                category = obj.getString("category"),
+                title = obj.getString("title"),
+                description = obj.getString("description"),
+                confidence = obj.getInt("confidence").coerceIn(0, 100),
+                confidenceLabel = obj.getString("confidenceLabel"),
+            )
+        }.onFailure { Log.w(TAG, "VLM JSON parse failed: ${it.message}") }.getOrNull()
     }
 
     private companion object {
         const val TAG = "ProctoringPipeline"
         const val JPEG_QUALITY = 80
-        val PROBABILITY_REGEX = Regex("""(\d{1,3})\s*%""")
     }
 }
 
@@ -170,6 +183,7 @@ data class ProctoringPipelineState(
     val lastEvidence: ProctoringEvidence? = null,
     val sentCount: Int = 0,
     val skippedDueToBusy: Int = 0,
+    val skippedNotCheating: Int = 0,
 )
 
 enum class Stage { IDLE, PROCESSING, SENDING }

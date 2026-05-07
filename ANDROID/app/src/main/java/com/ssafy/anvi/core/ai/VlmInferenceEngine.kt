@@ -3,9 +3,11 @@ package com.ssafy.anvi.core.ai
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
+import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Content
+import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
-import com.google.ai.edge.litertlm.InputData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -41,7 +43,14 @@ class VlmInferenceEngine(private val context: Context) {
                 
                 Log.e(TAG, "모델 파일 발견. 크기: ${modelFile.length()} bytes. 로딩 시작...")
 
-                val config = EngineConfig(modelPath = modelFile.absolutePath)
+                // visionBackend 가 EngineConfig 에 명시되어야 이미지 입력 처리 가능.
+                // backend (텍스트 디코더) 와 별도 필드 — 누락 시 이미지 input 에서 SIGSEGV.
+                val config = EngineConfig(
+                    modelPath = modelFile.absolutePath,
+                    backend = Backend.CPU(),
+                    visionBackend = Backend.GPU(),
+                    cacheDir = context.cacheDir.absolutePath,
+                )
                 val engineInstance = Engine(config)
                 engineInstance.initialize()
                 
@@ -55,41 +64,33 @@ class VlmInferenceEngine(private val context: Context) {
 
     /**
      * VLM 모델에 텍스트 프롬프트와 이미지를 함께 전달하여 결과를 받아옵니다.
+     *
+     * SDK v0.11+ Conversation API 사용 — 이미지 preprocess 가 자동으로 처리됨.
+     * 매 호출마다 단발성 conversation 을 만들고 닫음 (대화 컨텍스트 유지 안 함).
      */
     suspend fun generateResponse(prompt: String, image: Bitmap? = null): String {
         return withContext(Dispatchers.IO) {
             val vlm = engine ?: return@withContext "Error: 엔진 초기화 안됨. 모델 로딩 중이거나 파일이 없습니다."
-            
+
             Log.d(TAG, "VLM 추론 요청 (이미지: ${image != null})")
             try {
-                val session = vlm.createSession()
-                try {
-                    val inputData = mutableListOf<InputData>()
-                    
-                    image?.let {
-                        // VLM은 너무 큰 이미지를 처리하지 못할 수 있으므로 리사이징 (보통 448x448 또는 512x512)
+                vlm.createConversation().use { conversation ->
+                    val contents = if (image != null) {
+                        // VLM 입력 크기 표준 (448x448) 으로 리사이즈 후 JPEG 인코딩
                         val targetSize = 448
-                        val scaledBitmap = Bitmap.createScaledBitmap(it, targetSize, targetSize, true)
-                        
-                        // Bitmap을 ByteArray(JPEG)로 변환
+                        val scaledBitmap = Bitmap.createScaledBitmap(image, targetSize, targetSize, true)
                         val stream = ByteArrayOutputStream()
                         scaledBitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream)
                         val byteArray = stream.toByteArray()
-                        
-                        inputData.add(InputData.Image(byteArray))
-                        
-                        // 사용 후 스케일링된 비트맵 메모리 해제
-                        if (scaledBitmap != it) {
-                            scaledBitmap.recycle()
-                        }
+                        if (scaledBitmap != image) scaledBitmap.recycle()
+                        Contents.of(Content.ImageBytes(byteArray), Content.Text(prompt))
+                    } else {
+                        Contents.of(Content.Text(prompt))
                     }
-                    inputData.add(InputData.Text(prompt))
-                    
-                    val result = session.generateContent(inputData)
+
+                    val result = conversation.sendMessage(contents).toString()
                     Log.d(TAG, "VLM 응답 완료: \n$result")
                     result
-                } finally {
-                    session.close()
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "VLM 에러: ${e.message}")

@@ -40,7 +40,8 @@ class LocalFileEvidenceSink(
             jsonFile.writeText(evidence.toJson(blurredImageRef = imgFile.name))
             Log.d(
                 TAG,
-                "saved evidence_$ts (${evidence.detection.className}, prob=${evidence.vlmProbability}) " +
+                "saved evidence_$ts (${evidence.detection.className}, " +
+                    "judgement=${evidence.judgement?.category ?: "?"}/${evidence.judgement?.confidence ?: "?"}%) " +
                     "→ ${jsonFile.absolutePath} + ${imgFile.length() / 1024}KB jpg",
             )
         }
