@@ -4,9 +4,18 @@ spring:
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: create-drop
     show-sql: true
   data:
     redis:
       host: localhost
       port: 6379
+
+aws:
+  s3:
+    bucket-name: anvi-s3-bucket-220438080952-ap-northeast-2-an
+    region: ap-northeast-2
+
+
+server:
+  port: 9090
