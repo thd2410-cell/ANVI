@@ -160,7 +160,7 @@ fun ExamMainScreen(
                     .background(AppColors.controlSuccess, CircleShape)
             )
             Text(
-                text = "AI 판독중",
+                text = "AI 모니터링 중",
                 color = Color.White,
                 style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Bold)
             )
@@ -204,7 +204,7 @@ private fun PermissionFallback(
         verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
     ) {
         Text(
-            text = "카메라 권한이 필요합니다.",
+            text = "카메라 권한이 필요합니다",
             color = Color.White,
             style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Bold)
         )

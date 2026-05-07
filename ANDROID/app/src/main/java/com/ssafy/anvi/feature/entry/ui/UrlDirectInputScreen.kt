@@ -72,7 +72,7 @@ fun UrlDirectInputScreen(
             )
 
             Text(
-                text = "URL 吏곸젒 ?낅젰",
+                text = "URL 직접 입력",
                 color = AppColors.textPrimary,
                 style = AppTypographyTokens.screenTitle,
                 modifier = Modifier.padding(start = AppSpacing.lg)
@@ -82,7 +82,7 @@ fun UrlDirectInputScreen(
         Spacer(modifier = Modifier.height(AppSpacing.section))
 
         Text(
-            text = "?묒냽??URL???낅젰??二쇱꽭??",
+            text = "접속할 URL을 입력해 주세요",
             color = AppColors.textPrimary,
             style = AppTypographyTokens.sectionTitle
         )
@@ -93,7 +93,7 @@ fun UrlDirectInputScreen(
             style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Normal)
         )
         Text(
-            text = "?뺥솗?섍쾶 ?낅젰??二쇱꽭??",
+            text = "정확하게 입력해 주세요",
             color = AppColors.textSecondary,
             style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Normal)
         )
@@ -121,7 +121,7 @@ fun UrlDirectInputScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "횞",
+                            text = "X",
                             color = Color.White,
                             style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Bold)
                         )
@@ -140,7 +140,7 @@ fun UrlDirectInputScreen(
 
         Spacer(modifier = Modifier.height(AppSpacing.md))
         Text(
-            text = "URL? http:// ?먮뒗 https:// 濡??쒖옉?댁빞 ?⑸땲??",
+            text = "URL은 http:// 또는 https:// 로 시작해야 합니다.",
             color = AppColors.textSecondary,
             style = AppTypographyTokens.bodySmall
         )
@@ -160,7 +160,7 @@ fun UrlDirectInputScreen(
             colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
         ) {
             Text(
-                text = "?묒냽?섍린",
+                text = "접속하기",
                 color = AppColors.textInverse,
                 style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Bold)
             )
@@ -180,7 +180,7 @@ fun UrlDirectInputScreen(
             )
         ) {
             Text(
-                text = "QR 肄붾뱶濡??깅줉?섍린",
+                text = "QR 코드로 등록하기",
                 style = AppTypographyTokens.bodyMedium
             )
         }
@@ -191,12 +191,12 @@ fun UrlDirectInputScreen(
             horizontalArrangement = Arrangement.Center
         ) {
             Text(
-                text = "?꾩????꾩슂?섏떊媛?? ",
+                text = "도움이 필요하신가요? ",
                 color = AppColors.textSecondary,
                 style = AppTypographyTokens.bodySmall
             )
             Text(
-                text = "臾몄쓽?섍린",
+                text = "문의하기",
                 color = AppColors.textSecondary,
                 style = AppTypographyTokens.bodySmall.copy(fontWeight = FontWeight.Bold)
             )
