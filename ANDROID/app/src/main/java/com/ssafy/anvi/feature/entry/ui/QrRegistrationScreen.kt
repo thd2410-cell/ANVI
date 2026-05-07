@@ -147,7 +147,7 @@ fun QrRegistrationScreen(
             )
 
             Text(
-                text = "QR 肄붾뱶 ?깅줉",
+                text = "QR 코드 등록",
                 color = AppColors.textPrimary,
                 style = AppTypographyTokens.screenTitle,
                 modifier = Modifier.padding(start = AppSpacing.lg)
@@ -222,7 +222,7 @@ fun QrRegistrationScreen(
             colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary)
         ) {
             Text(
-                text = if (torchEnabled) "?뚮옒???꾧린" else "?뚮옒??耳쒓린",
+                text = if (torchEnabled) "플래시 끄기" else "플래시 켜기",
                 color = AppColors.textInverse,
                 style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Bold)
             )
@@ -246,7 +246,7 @@ fun QrRegistrationScreen(
             )
         ) {
             Text(
-                text = "URL 吏곸젒 ?낅젰",
+                text = "URL 직접 입력",
                 style = AppTypographyTokens.bodyMedium
             )
         }
