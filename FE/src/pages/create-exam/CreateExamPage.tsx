@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import * as XLSX from 'xlsx';
 
-import type { ProctorMeResponse } from '@shared/api';
+import type { CreateExamExamineeFailure, CreateExamResponse, ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
 import { AdminTopNav } from '@shared/ui/admin-mock';
 
@@ -13,16 +13,34 @@ type Candidate = {
 
 export type CreateExamPayload = {
   title: string;
+  description: string | null;
   date: string;
   time: string;
   endTime: string;
-  applicants: number;
+  admissionLeadMinutes: 30 | 15 | 0;
+  admissionStartAt: string;
+  scheduledStart: string;
+  scheduledEnd: string;
+  durationMinutes: number;
+  maxExaminees: number;
+  examinees: Array<{
+    name: string;
+    email: string;
+  }>;
 };
 
-const accessUrl = 'https://exam.anvi.io/a3xk92';
+export type CreateExamSubmitResult = {
+  createdExam?: CreateExamResponse;
+};
+
 const weekdayLabels = ['일', '월', '화', '수', '목', '금', '토'];
 const hourOptions = Array.from({ length: 24 }, (_, index) => `${index}`.padStart(2, '0'));
 const minuteOptions = Array.from({ length: 6 }, (_, index) => `${index * 10}`.padStart(2, '0'));
+const admissionOptions: Array<{ value: 30 | 15 | 0; label: string }> = [
+  { value: 30, label: '시작 30분 전' },
+  { value: 15, label: '시작 15분 전' },
+  { value: 0, label: '시작 시간부터' }
+];
 const CANDIDATE_PAGE_SIZE = 5;
 
 function makeCandidate(name: string, email: string): Candidate {
@@ -101,6 +119,33 @@ function normalizeCell(value: unknown) {
   return String(value ?? '').trim();
 }
 
+function normalizeEmail(value: string) {
+  return value.trim().toLowerCase();
+}
+
+function isValidEmail(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+function toLocalDateTimeString(date: Date) {
+  const year = date.getFullYear();
+  const month = `${date.getMonth() + 1}`.padStart(2, '0');
+  const day = `${date.getDate()}`.padStart(2, '0');
+  const hour = `${date.getHours()}`.padStart(2, '0');
+  const minute = `${date.getMinutes()}`.padStart(2, '0');
+  return `${year}-${month}-${day}T${hour}:${minute}:00`;
+}
+
+function formatResultDateTime(value: string) {
+  return new Intl.DateTimeFormat('ko-KR', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(new Date(value));
+}
+
 function findColumnIndex(headers: string[], aliases: string[]) {
   return headers.findIndex((header) => aliases.some((alias) => header.toLowerCase() === alias.toLowerCase()));
 }
@@ -122,9 +167,9 @@ function parseCandidateRows(rows: unknown[][]) {
   return dataRows
     .map((row) => ({
       name: normalizeCell(row[nameIndex]),
-      email: normalizeCell(row[emailIndex])
+      email: normalizeEmail(normalizeCell(row[emailIndex]))
     }))
-    .filter(({ name, email }) => name && email)
+    .filter(({ name, email }) => name && email && isValidEmail(email))
     .map(({ name, email }) => makeCandidate(name, email));
 }
 
@@ -147,7 +192,7 @@ export function CreateExamPage({
   onBack: () => void;
   onOpenDashboard?: () => void;
   onOpenExamList?: () => void;
-  onSubmit: (payload: CreateExamPayload) => void;
+  onSubmit: (payload: CreateExamPayload) => Promise<CreateExamSubmitResult | void> | CreateExamSubmitResult | void;
   onLogout?: () => Promise<void> | void;
   onProfileRefresh?: () => Promise<ProctorMeResponse>;
 }) {
@@ -159,6 +204,7 @@ export function CreateExamPage({
   const [endTime, setEndTime] = useState(initialExam?.endTime ?? defaultSchedule.endTime);
   const [description, setDescription] = useState('');
   const [validationError, setValidationError] = useState('');
+  const [titleError, setTitleError] = useState('');
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [visibleMonth, setVisibleMonth] = useState(() => {
     const base = makeExamDateTime(initialExam?.date ?? defaultSchedule.date, '00:00');
@@ -170,6 +216,9 @@ export function CreateExamPage({
   const [candidateSearchQuery, setCandidateSearchQuery] = useState('');
   const [candidatePage, setCandidatePage] = useState(1);
   const [uploadedFileName, setUploadedFileName] = useState('');
+  const [admissionLeadMinutes, setAdmissionLeadMinutes] = useState<30 | 15 | 0>(30);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitResult, setSubmitResult] = useState<CreateExamResponse | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>(
     initialExam
       ? makeInitialCandidates(initialExam.applicants)
@@ -195,6 +244,10 @@ export function CreateExamPage({
   const candidatePageCount = Math.max(1, Math.ceil(filteredCandidates.length / CANDIDATE_PAGE_SIZE));
   const safeCandidatePage = Math.min(candidatePage, candidatePageCount);
   const visibleCandidates = filteredCandidates.slice((safeCandidatePage - 1) * CANDIDATE_PAGE_SIZE, safeCandidatePage * CANDIDATE_PAGE_SIZE);
+  const shouldShowSubmitResult =
+    !isEditMode &&
+    submitResult !== null &&
+    (candidates.length === 0 || (submitResult.examineeFailures?.length ?? 0) > 0);
 
   useEffect(() => {
     if (candidatePage !== safeCandidatePage) {
@@ -215,9 +268,13 @@ export function CreateExamPage({
 
   const addCandidate = () => {
     const nextName = candidateName.trim();
-    const nextEmail = candidateEmail.trim();
+    const nextEmail = normalizeEmail(candidateEmail);
 
     if (!nextName || !nextEmail) {
+      return;
+    }
+
+    if (!isValidEmail(nextEmail)) {
       return;
     }
 
@@ -265,25 +322,80 @@ export function CreateExamPage({
   };
 
   const copyAccessUrl = () => {
-    void navigator.clipboard?.writeText(accessUrl);
+    if (!submitResult?.accessUrl) {
+      return;
+    }
+
+    void navigator.clipboard?.writeText(submitResult.accessUrl);
   };
 
-  const submitExam = () => {
+  // 화면 입력값을 시험 생성 API payload로 묶어 상위 onSubmit으로 전달한다.
+  const submitExam = async () => {
     const examStartDateTime = makeExamDateTime(date, startTime);
+    const examEndDateTime = makeExamDateTime(date, endTime);
+
+    setValidationError('');
+    setTitleError('');
+    setSubmitResult(null);
+
+    if (!title.trim()) {
+      setTitleError('시험 제목을 입력해주세요.');
+      setValidationError('시험 제목을 확인해주세요.');
+      return;
+    }
 
     if (examStartDateTime.getTime() < Date.now()) {
       setValidationError('현재 시간보다 이전인 시험은 생성할 수 없습니다.');
       return;
     }
 
-    setValidationError('');
-    onSubmit({
-      title: title || '제목 없는 시험',
-      date,
-      time: startTime,
-      endTime,
-      applicants: candidates.length
-    });
+    if (examEndDateTime.getTime() <= examStartDateTime.getTime()) {
+      setValidationError('종료 시간은 시작 시간보다 늦어야 합니다.');
+      return;
+    }
+
+    const admissionStartDateTime = new Date(examStartDateTime);
+    admissionStartDateTime.setMinutes(admissionStartDateTime.getMinutes() - admissionLeadMinutes);
+    const durationMinutes = Math.max(1, Math.round((examEndDateTime.getTime() - examStartDateTime.getTime()) / 60000));
+
+    setIsSubmitting(true);
+    try {
+      const result = await onSubmit({
+        title: title.trim(),
+        description: description.trim() ? description.trim() : null,
+        date,
+        time: startTime,
+        endTime,
+        admissionLeadMinutes,
+        admissionStartAt: toLocalDateTimeString(admissionStartDateTime),
+        scheduledStart: toLocalDateTimeString(examStartDateTime),
+        scheduledEnd: toLocalDateTimeString(examEndDateTime),
+        durationMinutes,
+        maxExaminees: Math.max(candidates.length, 1),
+        examinees: candidates.map((candidate) => ({
+          name: candidate.name.trim(),
+          email: normalizeEmail(candidate.email)
+        }))
+      });
+
+      // 생성 성공 후 예외가 없으면 홈으로 이동하고, 예외가 있으면 결과 박스를 보여준다.
+      if (!isEditMode && result?.createdExam) {
+        const hasNoCandidates = candidates.length === 0;
+        const hasFailures = (result.createdExam.examineeFailures?.length ?? 0) > 0;
+
+        if (hasNoCandidates || hasFailures) {
+          setSubmitResult(result.createdExam);
+          return;
+        }
+
+        onOpenDashboard?.();
+        return;
+      }
+    } catch (error) {
+      setValidationError(error instanceof Error ? error.message : '시험 생성에 실패했습니다.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const moveVisibleMonth = (offset: number) => {
@@ -310,24 +422,42 @@ export function CreateExamPage({
 
   return (
     <main className="min-h-screen bg-[#f5f8ff] pb-7 text-slate-950">
-      <AdminTopNav userName={userName} userEmail={userEmail} userOrganization={userOrganization} onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} onLogout={onLogout} onProfileRefresh={onProfileRefresh} />
-
-      <div className="mx-auto mt-6 max-w-7xl px-6">
-        <button type="button" onClick={onBack} className="text-sm font-black text-blue-600">
-          ← 시험 관리로 돌아가기
-        </button>
-
-        <div className="mt-7 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div>
-            <h1 className="text-3xl font-black tracking-tight">{isEditMode ? '시험 정보 수정' : '새 시험 생성'}</h1>
-            <p className="mt-3 text-sm font-semibold text-slate-500">시험 정보를 입력하고 응시자를 등록합니다.</p>
-          </div>
-          <div className="flex gap-3">
-            <button type="button" onClick={onBack} className="rounded-xl border border-slate-200 bg-white px-8 py-4 text-sm font-black text-slate-700">
+      <AdminTopNav
+        userName={userName}
+        userEmail={userEmail}
+        userOrganization={userOrganization}
+        onOpenDashboard={onOpenDashboard}
+        onOpenExamList={onOpenExamList}
+        onLogout={onLogout}
+        onProfileRefresh={onProfileRefresh}
+        headerActions={
+          <div className="hidden items-center gap-3 md:flex">
+            <button type="button" onClick={onBack} className="rounded-xl border border-slate-200 bg-white px-6 py-2.5 text-sm font-black text-slate-700">
               취소
             </button>
-            <button type="button" onClick={submitExam} className="rounded-xl bg-blue-600 px-8 py-4 text-sm font-black text-white">
-              {isEditMode ? '수정 완료' : '시험 생성'}
+            <button type="button" onClick={() => void submitExam()} disabled={isSubmitting} className="rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-60">
+              {isSubmitting ? '생성 중...' : isEditMode ? '수정 완료' : '시험 생성'}
+            </button>
+          </div>
+        }
+      />
+
+      <div className="mx-auto mt-6 max-w-7xl px-6">
+        <div className="mb-4 flex items-center gap-2 text-sm font-black text-slate-500">
+          <button type="button" onClick={onOpenDashboard ?? onBack} className="text-slate-500 transition hover:text-slate-700">
+            감독관 홈
+          </button>
+          <span className="text-slate-300">{'>'}</span>
+          <span className="text-slate-900">{isEditMode ? '시험 정보 수정' : '새 시험 생성'}</span>
+        </div>
+
+        <div className="flex justify-end md:hidden">
+          <div className="flex gap-3">
+            <button type="button" onClick={onBack} className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-slate-700">
+              취소
+            </button>
+            <button type="button" onClick={() => void submitExam()} disabled={isSubmitting} className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-60">
+              {isSubmitting ? '생성 중...' : isEditMode ? '수정 완료' : '시험 생성'}
             </button>
           </div>
         </div>
@@ -336,7 +466,57 @@ export function CreateExamPage({
           <p className="mt-4 rounded-xl border border-rose-100 bg-rose-50 px-5 py-3 text-sm font-black text-rose-600">{validationError}</p>
         ) : null}
 
-        <div className="mt-8 grid gap-6 md:grid-cols-[1.15fr_0.85fr]">
+        {shouldShowSubmitResult ? (
+          <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="space-y-4">
+              {(submitResult.examineeFailures?.length ?? 0) > 0 ? (
+                <div className="rounded-xl px-4 py-3 text-sm font-black text-amber-700">
+                  시험은 생성되었지만 일부 응시자 등록은 실패했습니다.
+                </div>
+              ) : null}
+              {candidates.length === 0 ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-black text-amber-800">
+                  응시자가 없는 상태로 시험이 생성되었습니다. 감독관 홈에서 응시자 등록 여부를 다시 확인해주세요.
+                </div>
+              ) : null}
+              <div className="grid gap-2 text-sm font-semibold text-slate-700">
+                <p><span className="font-black text-slate-900">시험명</span> {submitResult.title}</p>
+                <p><span className="font-black text-slate-900">생성 시각</span> {formatResultDateTime(submitResult.createdAt)}</p>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <p className="min-w-0 flex-1 truncate"><span className="font-black text-slate-900">접속 URL</span> {submitResult.accessUrl}</p>
+                  <button type="button" onClick={copyAccessUrl} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-black text-blue-600">
+                    URL 복사
+                  </button>
+                </div>
+              </div>
+              {(submitResult.examineeFailures?.length ?? 0) > 0 ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+                  <p className="text-sm font-black text-amber-800">실패한 응시자 목록</p>
+                  <div className="mt-3 space-y-2">
+                    {submitResult.examineeFailures?.map((failure: CreateExamExamineeFailure) => (
+                      <div key={`${failure.index}-${failure.email}`} className="rounded-lg bg-white/80 px-3 py-2 text-sm text-amber-900">
+                        <p className="font-black">{failure.name}</p>
+                        <p>{failure.email}</p>
+                        <p>{failure.message}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={onOpenDashboard ?? onBack}
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-black text-white"
+                >
+                  감독관 홈으로
+                </button>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        <div className="mt-8 grid gap-6 md:grid-cols-2">
           <section className="rounded-[1.8rem] border border-slate-200 bg-white p-7 shadow-[0_18px_54px_rgba(15,23,42,0.06)]">
             <h2 className="text-2xl font-black">기본 정보</h2>
 
@@ -344,14 +524,18 @@ export function CreateExamPage({
               <span className="text-sm font-black">시험명</span>
               <input
                 value={title}
-                onChange={(event) => setTitle(event.target.value)}
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                  setTitleError('');
+                }}
                 className="mt-3 h-14 w-full rounded-xl border border-slate-200 px-5 text-sm font-semibold outline-none transition focus:border-blue-400"
-                placeholder="예: SSAFY 알고리즘 테스트"
+                placeholder="예: SSAFY 알고리즘 역량 테스트"
               />
+              {titleError ? <p className="mt-2 text-sm font-bold text-rose-600">{titleError}</p> : null}
             </label>
 
-            <div className="mt-7 space-y-5">
-              <label className="block max-w-xl">
+            <div className="mt-7 grid gap-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]">
+              <label className="block">
                 <span className="text-sm font-black">시험 날짜</span>
                 <div className="relative mt-3">
                   <button
@@ -360,7 +544,7 @@ export function CreateExamPage({
                     className="flex h-14 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-5 text-left text-sm font-semibold text-slate-700 outline-none transition hover:border-blue-200 focus:border-blue-400"
                   >
                     <span>{formatDateLabel(date)}</span>
-                    <span className="text-blue-600">달력</span>
+                    <span className="text-blue-600">입력</span>
                   </button>
 
                   {isDatePickerOpen ? (
@@ -429,111 +613,93 @@ export function CreateExamPage({
                 </div>
               </label>
 
-              <div className="grid gap-4 md:grid-cols-2">
-                <label className="block">
-                  <span className="text-sm font-black">시작 시간</span>
-                  <div className="mt-3 grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2">
-                    <select
-                      value={getTimePart(startTime, 'hour')}
-                      onChange={(event) => {
-                        setStartTime((current) => setTimePart(current, 'hour', event.target.value));
-                        setValidationError('');
-                      }}
-                      className="h-14 rounded-xl border border-slate-200 px-3 text-sm font-semibold outline-none transition focus:border-blue-400"
-                    >
-                      {hourOptions.map((hour) => (
-                        <option key={hour} value={hour}>
-                          {hour}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="text-sm font-black text-slate-600">시</span>
-                    <select
-                      value={getTimePart(startTime, 'minute')}
-                      onChange={(event) => {
-                        setStartTime((current) => setTimePart(current, 'minute', event.target.value));
-                        setValidationError('');
-                      }}
-                      className="h-14 rounded-xl border border-slate-200 px-3 text-sm font-semibold outline-none transition focus:border-blue-400"
-                    >
-                      {minuteOptions.map((minute) => (
-                        <option key={minute} value={minute}>
-                          {minute}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="text-sm font-black text-slate-600">분</span>
-                  </div>
-                </label>
+              <label className="block">
+                <span className="text-sm font-black">입장 허용 시간</span>
+                <select value={String(admissionLeadMinutes)} onChange={(event) => setAdmissionLeadMinutes(Number(event.target.value) as 30 | 15 | 0)} className="mt-3 h-14 w-full rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold outline-none transition focus:border-blue-400">
+                  {admissionOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
 
-                <label className="block">
-                  <span className="text-sm font-black">종료 시간</span>
-                  <div className="mt-3 grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2">
-                    <select
-                      value={getTimePart(endTime, 'hour')}
-                      onChange={(event) => setEndTime((current) => setTimePart(current, 'hour', event.target.value))}
-                      className="h-14 rounded-xl border border-slate-200 px-3 text-sm font-semibold outline-none transition focus:border-blue-400"
-                    >
-                      {hourOptions.map((hour) => (
-                        <option key={hour} value={hour}>
-                          {hour}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="text-sm font-black text-slate-600">시</span>
-                    <select
-                      value={getTimePart(endTime, 'minute')}
-                      onChange={(event) => setEndTime((current) => setTimePart(current, 'minute', event.target.value))}
-                      className="h-14 rounded-xl border border-slate-200 px-3 text-sm font-semibold outline-none transition focus:border-blue-400"
-                    >
-                      {minuteOptions.map((minute) => (
-                        <option key={minute} value={minute}>
-                          {minute}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="text-sm font-black text-slate-600">분</span>
-                  </div>
-                </label>
-              </div>
+            <div className="mt-7 grid gap-4 md:grid-cols-2">
+              <label className="block">
+                <span className="text-sm font-black">시작 시간</span>
+                <div className="mt-3 grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2">
+                  <select
+                    value={getTimePart(startTime, 'hour')}
+                    onChange={(event) => {
+                      setStartTime((current) => setTimePart(current, 'hour', event.target.value));
+                      setValidationError('');
+                    }}
+                    className="h-14 rounded-xl border border-slate-200 px-3 text-sm font-semibold outline-none transition focus:border-blue-400"
+                  >
+                    {hourOptions.map((hour) => (
+                      <option key={hour} value={hour}>
+                        {hour}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-sm font-black text-slate-600">시</span>
+                  <select
+                    value={getTimePart(startTime, 'minute')}
+                    onChange={(event) => {
+                      setStartTime((current) => setTimePart(current, 'minute', event.target.value));
+                      setValidationError('');
+                    }}
+                    className="h-14 rounded-xl border border-slate-200 px-3 text-sm font-semibold outline-none transition focus:border-blue-400"
+                  >
+                    {minuteOptions.map((minute) => (
+                      <option key={minute} value={minute}>
+                        {minute}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-sm font-black text-slate-600">분</span>
+                </div>
+              </label>
+
+              <label className="block">
+                <span className="text-sm font-black">종료 시간</span>
+                <div className="mt-3 grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2">
+                  <select
+                    value={getTimePart(endTime, 'hour')}
+                    onChange={(event) => setEndTime((current) => setTimePart(current, 'hour', event.target.value))}
+                    className="h-14 rounded-xl border border-slate-200 px-3 text-sm font-semibold outline-none transition focus:border-blue-400"
+                  >
+                    {hourOptions.map((hour) => (
+                      <option key={hour} value={hour}>
+                        {hour}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-sm font-black text-slate-600">시</span>
+                  <select
+                    value={getTimePart(endTime, 'minute')}
+                    onChange={(event) => setEndTime((current) => setTimePart(current, 'minute', event.target.value))}
+                    className="h-14 rounded-xl border border-slate-200 px-3 text-sm font-semibold outline-none transition focus:border-blue-400"
+                  >
+                    {minuteOptions.map((minute) => (
+                      <option key={minute} value={minute}>
+                        {minute}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-sm font-black text-slate-600">분</span>
+                </div>
+              </label>
             </div>
 
             <label className="mt-7 block">
               <span className="text-sm font-black">시험 설명 (선택)</span>
               <div className="relative mt-3">
-                <textarea
-                  value={description}
-                  onChange={(event) => setDescription(event.target.value.slice(0, 500))}
-                  className="h-40 w-full resize-none rounded-xl border border-slate-200 px-5 py-4 text-sm font-semibold outline-none transition focus:border-blue-400"
-                  placeholder="시험에 대한 안내사항을 입력해 주세요."
-                  maxLength={500}
-                />
+                <textarea value={description} onChange={(event) => setDescription(event.target.value.slice(0, 500))} className="h-40 w-full resize-none rounded-xl border border-slate-200 px-5 py-4 text-sm font-semibold outline-none transition focus:border-blue-400" placeholder="시험 안내사항을 입력해주세요." maxLength={500} />
                 <span className="absolute bottom-4 right-5 text-xs font-bold text-slate-400">{description.length} / 500</span>
               </div>
             </label>
-
-            <div className="mt-10 border-t border-slate-100 pt-8">
-              <h3 className="text-2xl font-black">접속 설정</h3>
-
-              <label className="mt-6 block">
-                <span className="text-sm font-black">접속 URL 자동 생성</span>
-                <div className="mt-3 flex overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                  <input value={accessUrl} readOnly className="h-14 min-w-0 flex-1 bg-transparent px-5 text-sm font-black text-slate-600 outline-none" />
-                  <button type="button" onClick={copyAccessUrl} className="w-28 border-l border-slate-200 bg-white text-sm font-black text-blue-600">
-                    복사
-                  </button>
-                </div>
-              </label>
-
-              <label className="mt-6 block max-w-xs">
-                <span className="text-sm font-black">입장 허용 시간</span>
-                <select className="mt-3 h-14 w-full rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold outline-none transition focus:border-blue-400">
-                  <option>시작 30분 전부터</option>
-                  <option>시작 15분 전부터</option>
-                  <option>시작 시각부터</option>
-                </select>
-              </label>
-            </div>
           </section>
 
           <section className="rounded-[1.8rem] border border-slate-200 bg-white p-7 shadow-[0_18px_54px_rgba(15,23,42,0.06)]">
@@ -561,8 +727,9 @@ export function CreateExamPage({
               </button>
             </div>
 
+            <div className="mt-7 min-h-[10.5rem]">
             {registerMode === 'manual' ? (
-              <div className="mt-7">
+              <div>
                 <p className="text-sm font-black">응시자 추가</p>
                 <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
                   <input
@@ -573,11 +740,11 @@ export function CreateExamPage({
                   />
                   <input
                     value={candidateEmail}
-                    onChange={(event) => setCandidateEmail(event.target.value)}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => setCandidateEmail(event.target.value)}
                     className="h-14 rounded-xl border border-slate-200 px-5 text-base font-semibold outline-none"
                     placeholder="이메일 입력"
                   />
-                  <button type="button" onClick={addCandidate} className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-black text-white">
+                  <button type="button" onClick={addCandidate} className="h-14 rounded-xl bg-blue-600 px-5 text-sm font-black text-white">
                     추가
                   </button>
                 </div>
@@ -589,7 +756,7 @@ export function CreateExamPage({
                 onClick={() => fileInputRef.current?.click()}
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={handleDrop}
-                className="mt-7 flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-blue-400 bg-blue-50/50 px-5 text-center"
+                className="flex min-h-[10.5rem] w-full cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-blue-400 bg-blue-50/50 px-5 text-center"
               >
                 <input
                   ref={fileInputRef}
@@ -607,6 +774,7 @@ export function CreateExamPage({
                 <p className="mt-2 text-xs font-semibold text-slate-500">{uploadedFileName || 'xlsx, xls, csv 파일 지원'}</p>
               </div>
             )}
+            </div>
 
             <div className="mt-6 flex items-center justify-between">
               <p className="text-sm font-black">등록된 응시자 ({candidates.length}명)</p>

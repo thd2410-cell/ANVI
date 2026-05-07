@@ -91,10 +91,10 @@ export function SecondaryButton({ children, onClick }: { children: ReactNode; on
 export function StatusBadge({ status }: { status: AppExam['status'] }) {
   const tone =
     status === 'in-progress'
-      ? 'bg-emerald-50 text-emerald-700'
+      ? 'bg-emerald-50 text-emerald-600'
       : status === 'finished'
-        ? 'bg-slate-100 text-slate-700'
-        : 'bg-sky-50 text-sky-700';
+        ? 'bg-slate-100 text-slate-500'
+        : 'bg-blue-50 text-blue-600';
 
   const label = status === 'in-progress' ? '진행중' : status === 'finished' ? '종료' : '예정';
 
