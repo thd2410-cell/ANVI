@@ -13,7 +13,7 @@ spring:
 
 aws:
   s3:
-    bucket-name: anvi-s3-bucket-220438080952-ap-northeast-2-an
+    bucket-name: my-bucket-name
     region: ap-northeast-2
 
 
