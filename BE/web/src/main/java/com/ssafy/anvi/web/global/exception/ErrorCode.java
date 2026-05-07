@@ -60,6 +60,9 @@ public enum ErrorCode {
     DEVICE_NOT_FOUND(HttpStatus.NOT_FOUND, "DEVICE-001", "해당 기기를 찾을 수 없습니다."),
     DEVICE_NOT_REGISTERED(HttpStatus.NOT_FOUND, "DEVICE-002", "응시자에게 등록된 기기가 없습니다."),
 
+    // Precheck
+    PRECHECK_NOT_PERFORMED(HttpStatus.NOT_FOUND, "PRECHECK-001", "응시자가 아직 사전 점검을 수행하지 않았습니다."),
+
     // Example Domain
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON-004", "요청한 리소스를 찾을 수 없습니다.");
 

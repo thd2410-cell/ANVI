@@ -16,6 +16,8 @@ import com.ssafy.anvi.web.domain.examinee.entity.ExamineeStatus;
 import com.ssafy.anvi.web.domain.examinee.repository.ExamineeRepository;
 import com.ssafy.anvi.web.domain.examinee.repository.ExamineeStatusRepository;
 import com.ssafy.anvi.web.domain.examinee.type.ExamineeStatusCode;
+import com.ssafy.anvi.web.domain.precheck.dto.PrecheckResponseDto;
+import com.ssafy.anvi.web.domain.precheck.service.PrecheckService;
 import com.ssafy.anvi.web.domain.proctor.entity.Proctor;
 import com.ssafy.anvi.web.global.exception.BusinessException;
 import com.ssafy.anvi.web.global.exception.ErrorCode;
@@ -36,6 +38,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -57,6 +60,7 @@ class ExamineeServiceTest {
     @Mock private ExamStatusRepository examStatusRepository;
     @Mock private DetectionLogRepository detectionLogRepository;
     @Mock private DeviceService deviceService;
+    @Mock private PrecheckService precheckService;
     @Mock private PinGenerator pinGenerator;
     @Mock private MailDispatcher mailDispatcher;
 
@@ -453,7 +457,7 @@ class ExamineeServiceTest {
     // ============================================================ 4.4 목록
 
     @Test
-    @DisplayName("목록 조회 시 권한 검증 후 currentStatus 매핑 + precheckDone=false + detectionStats batch 집계 (N+1 회피).")
+    @DisplayName("목록 조회 시 권한 검증 후 currentStatus 매핑 + precheckDone batch 결과 + detectionStats batch 집계 (N+1 회피).")
     void list_Success() {
         Exam exam = examWithProctor(PROCTOR_ID);
         given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
@@ -474,15 +478,20 @@ class ExamineeServiceTest {
         );
         given(detectionLogRepository.countByExamineeIdsGroupByType(anyList())).willReturn(detRows);
 
+        // precheck batch: 101 → 모두 통과(true), 102 → 누락 (Map 미포함 → getOrDefault(false))
+        given(precheckService.resolvePrecheckDoneByExamineeIds(anyList()))
+                .willReturn(Map.of(101, true));
+
         ExamineeResponseDto.ExamineeList resp = examineeService.list(PROCTOR_ID, EXAM_ID, 0, 20);
 
         assertThat(resp.getTotalElements()).isEqualTo(2);
         assertThat(resp.getExaminees()).hasSize(2);
         assertThat(resp.getExaminees().get(0).getCurrentStatus()).isEqualTo("CONNECTED");
-        assertThat(resp.getExaminees().get(0).getPrecheckDone()).isFalse();
+        assertThat(resp.getExaminees().get(0).getPrecheckDone()).isTrue();
         assertThat(resp.getExaminees().get(0).getDetectionStats().getCheating()).isEqualTo(2L);
         assertThat(resp.getExaminees().get(0).getDetectionStats().getSuspicious()).isEqualTo(3L);
         assertThat(resp.getExaminees().get(1).getCurrentStatus()).isEqualTo("REGISTERED");
+        assertThat(resp.getExaminees().get(1).getPrecheckDone()).isFalse();
         // 102 — 통계 없음 → zero()
         assertThat(resp.getExaminees().get(1).getDetectionStats().getCheating()).isEqualTo(0L);
         assertThat(resp.getExaminees().get(1).getDetectionStats().getSuspicious()).isEqualTo(0L);
@@ -491,13 +500,14 @@ class ExamineeServiceTest {
     // ============================================================ 4.5 상세
 
     @Test
-    @DisplayName("상세 조회 시 device 가 없으면 null, precheck 는 stub null.")
+    @DisplayName("상세 조회 시 device 가 없으면 device/precheck 모두 null.")
     void detail_NoDevice_DeviceAndPrecheckNull() {
         Examinee examinee = examineeWithProctor(PROCTOR_ID, "홍", "h@s.com", "111111");
         given(examineeRepository.findByIdAndDeletedFalse(EXAMINEE_ID)).willReturn(Optional.of(examinee));
         given(examineeStatusRepository.findTopByExamineeIdOrderByChangedAtDescIdDesc(EXAMINEE_ID))
                 .willReturn(Optional.empty()); // 이력 없음 → REGISTERED 디폴트
         given(deviceService.resolveDeviceInfoOrNull(EXAMINEE_ID)).willReturn(null);
+        given(precheckService.resolvePrecheckOrNull(EXAMINEE_ID)).willReturn(null);
 
         ExamineeResponseDto.Detail resp = examineeService.detail(PROCTOR_ID, EXAMINEE_ID);
 
@@ -507,8 +517,8 @@ class ExamineeServiceTest {
     }
 
     @Test
-    @DisplayName("상세 조회 시 device 가 있으면 매핑되어 응답에 포함된다 (deviceInfo 포함).")
-    void detail_WithDevice_MapsToExamineeDeviceInfo() {
+    @DisplayName("상세 조회 시 device 는 있는데 precheck 는 없으면 device 만 매핑되고 precheck 는 null.")
+    void detail_WithDevice_NoPrecheck_PrecheckNull() {
         Examinee examinee = examineeWithProctor(PROCTOR_ID, "홍", "h@s.com", "111111");
         given(examineeRepository.findByIdAndDeletedFalse(EXAMINEE_ID)).willReturn(Optional.of(examinee));
         given(examineeStatusRepository.findTopByExamineeIdOrderByChangedAtDescIdDesc(EXAMINEE_ID))
@@ -525,6 +535,7 @@ class ExamineeServiceTest {
                 .createdAt(LocalDateTime.of(2026, 5, 1, 9, 0))
                 .build();
         given(deviceService.resolveDeviceInfoOrNull(EXAMINEE_ID)).willReturn(src);
+        given(precheckService.resolvePrecheckOrNull(EXAMINEE_ID)).willReturn(null);
 
         ExamineeResponseDto.Detail resp = examineeService.detail(PROCTOR_ID, EXAMINEE_ID);
 
@@ -532,6 +543,45 @@ class ExamineeServiceTest {
         assertThat(resp.getDevice().getDeviceModel()).isEqualTo("Galaxy S24");
         assertThat(resp.getDevice().getAiDelegate()).isEqualTo("NPU");        // enum.name() 매핑
         assertThat(resp.getDevice().getDeviceInfo()).isEqualTo("{\"battery\":85}");
+        assertThat(resp.getPrecheck()).isNull();
+    }
+
+    @Test
+    @DisplayName("상세 조회 시 device 와 precheck 가 모두 있으면 PrecheckInfo 로 매핑된다 (allPassed 포함).")
+    void detail_WithDeviceAndPrecheck_MapsToExamineePrecheckInfo() {
+        Examinee examinee = examineeWithProctor(PROCTOR_ID, "홍", "h@s.com", "111111");
+        given(examineeRepository.findByIdAndDeletedFalse(EXAMINEE_ID)).willReturn(Optional.of(examinee));
+        given(examineeStatusRepository.findTopByExamineeIdOrderByChangedAtDescIdDesc(EXAMINEE_ID))
+                .willReturn(Optional.empty());
+        DeviceResponseDto.Info deviceSrc = DeviceResponseDto.Info.builder()
+                .deviceId(500).deviceModel("Galaxy S24").osVersion("Android 14")
+                .appVersion("1.2.3").aiDelegate(AiDelegate.NPU)
+                .deviceInfo("{\"battery\":85}").currentStatus("CONNECTED")
+                .lastHeartbeat(LocalDateTime.of(2026, 5, 1, 10, 0))
+                .createdAt(LocalDateTime.of(2026, 5, 1, 9, 0))
+                .build();
+        given(deviceService.resolveDeviceInfoOrNull(EXAMINEE_ID)).willReturn(deviceSrc);
+
+        PrecheckResponseDto.Result precheckSrc = PrecheckResponseDto.Result.builder()
+                .deviceId(500)
+                .identityVerified(true)
+                .environmentVerified(true)
+                .cameraPositionVerified(true)
+                .batteryOptimizationOff(true)
+                .allPassed(true)
+                .deviceStatus("{\"battery\":85}")
+                .build();
+        given(precheckService.resolvePrecheckOrNull(EXAMINEE_ID)).willReturn(precheckSrc);
+
+        ExamineeResponseDto.Detail resp = examineeService.detail(PROCTOR_ID, EXAMINEE_ID);
+
+        assertThat(resp.getDevice()).isNotNull();
+        assertThat(resp.getPrecheck()).isNotNull();
+        assertThat(resp.getPrecheck().getIdentityVerified()).isTrue();
+        assertThat(resp.getPrecheck().getEnvironmentVerified()).isTrue();
+        assertThat(resp.getPrecheck().getCameraPositionVerified()).isTrue();
+        assertThat(resp.getPrecheck().getBatteryOptimizationOff()).isTrue();
+        assertThat(resp.getPrecheck().getAllPassed()).isTrue();
     }
 
     @Test

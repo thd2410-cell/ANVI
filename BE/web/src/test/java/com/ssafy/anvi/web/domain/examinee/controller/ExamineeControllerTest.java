@@ -134,7 +134,7 @@ class ExamineeControllerTest {
                 .name("홍")
                 .email("h@s.com")
                 .currentStatus("REGISTERED")
-                .precheckDone(false)
+                .precheckDone(true)
                 .build();
         ExamineeResponseDto.ExamineeList resp = ExamineeResponseDto.ExamineeList.builder()
                 .totalElements(1L)
@@ -149,7 +149,7 @@ class ExamineeControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.examinees[0].currentStatus").value("REGISTERED"))
-                .andExpect(jsonPath("$.data.examinees[0].precheckDone").value(false));
+                .andExpect(jsonPath("$.data.examinees[0].precheckDone").value(true));
     }
 
     @Test
@@ -180,6 +180,44 @@ class ExamineeControllerTest {
                 .andExpect(jsonPath("$.data.examineeId").value(100))
                 .andExpect(jsonPath("$.data.device").doesNotExist())
                 .andExpect(jsonPath("$.data.precheck").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("응시자 상세 조회 시 device, precheck 가 모두 채워진 케이스를 200 으로 반환한다.")
+    void detail_Success_DeviceAndPrecheckFilled() throws Exception {
+        ExamineeResponseDto.DeviceInfo device = ExamineeResponseDto.DeviceInfo.builder()
+                .deviceModel("Galaxy S24")
+                .osVersion("Android 14")
+                .appVersion("1.2.3")
+                .aiDelegate("NPU")
+                .deviceInfo("{\"battery\":85}")
+                .lastHeartbeat(LocalDateTime.of(2026, 5, 1, 10, 0))
+                .build();
+        ExamineeResponseDto.PrecheckInfo precheck = ExamineeResponseDto.PrecheckInfo.builder()
+                .identityVerified(true)
+                .environmentVerified(true)
+                .cameraPositionVerified(true)
+                .batteryOptimizationOff(true)
+                .allPassed(true)
+                .build();
+        ExamineeResponseDto.Detail resp = ExamineeResponseDto.Detail.builder()
+                .examineeId(EXAMINEE_ID)
+                .name("홍")
+                .email("h@s.com")
+                .currentStatus("CONNECTED")
+                .device(device)
+                .precheck(precheck)
+                .build();
+        when(examineeService.detail(PROCTOR_ID, EXAMINEE_ID)).thenReturn(resp);
+
+        mockMvc.perform(get("/api/v1/web/examinee/100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.examineeId").value(100))
+                .andExpect(jsonPath("$.data.device.deviceModel").value("Galaxy S24"))
+                .andExpect(jsonPath("$.data.device.aiDelegate").value("NPU"))
+                .andExpect(jsonPath("$.data.precheck.identityVerified").value(true))
+                .andExpect(jsonPath("$.data.precheck.allPassed").value(true));
     }
 
     @Test
