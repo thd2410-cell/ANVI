@@ -167,12 +167,23 @@ fun ProctoringPipelineTestScreen(onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    Text(
-                        "VLM (${ev.vlmLatencyMs}ms, prob=${ev.vlmProbability ?: "?"}%):",
-                        color = Color(0xFFFFD180),
-                        fontSize = 12.sp,
-                    )
-                    Text(ev.vlmRawResponse, color = Color.White, fontSize = 12.sp)
+                    val j = ev.judgement
+                    if (j != null) {
+                        Text(
+                            "VLM (${ev.vlmLatencyMs}ms): ${j.category} · ${j.title} (${j.confidence}% ${j.confidenceLabel})",
+                            color = Color(0xFFFFD180),
+                            fontSize = 12.sp,
+                        )
+                        Text(j.description, color = Color.White, fontSize = 12.sp)
+                    } else {
+                        Text(
+                            "VLM (${ev.vlmLatencyMs}ms): JSON 파싱 실패",
+                            color = Color(0xFFFF8A80),
+                            fontSize = 12.sp,
+                        )
+                    }
+                    Text("VLM 원문:", color = Color(0xFFCFCFCF), fontSize = 11.sp)
+                    Text(ev.vlmRawResponse, color = Color(0xFFAAAAAA), fontSize = 11.sp)
                     Text("Blur: ${ev.blurLatencyMs}ms", color = Color(0xFFCFCFCF), fontSize = 11.sp)
                     Text("JSON 미리보기:", color = Color(0xFFCFCFCF), fontSize = 11.sp)
                     Text(

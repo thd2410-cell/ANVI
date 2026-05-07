@@ -97,7 +97,7 @@ fun VlmTestScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 
                 Button(
-                    onClick = { generatedPrompt = queryGenerator.generate(objName, xPos, yPos, gazeDirection, duration) },
+                    onClick = { generatedPrompt = queryGenerator.generate(objName, xPos, yPos) },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
                 ) {

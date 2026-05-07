@@ -205,8 +205,8 @@ class FaceBlurEngine(
 
     private companion object {
         const val MAX_PEOPLE = 5
-        const val FACE_PADDING_RATIO = 0.15f
-        const val POSE_HEAD_PADDING_RATIO = 0.45f
+        const val FACE_PADDING_RATIO = 0.11f
+        const val POSE_HEAD_PADDING_RATIO = 0.34f
         const val MOSAIC_BLOCK = 16
         const val MIN_VISIBILITY = 0.5f
         const val MIN_PRESENCE = 0.5f

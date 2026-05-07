@@ -25,8 +25,8 @@ import com.ssafy.anvi.feature.monitoring.data.StepStatus
  * - 현재 stage (IDLE / PROCESSING / SENDING)
  * - 마지막 감지된 객체 + 시선
  * - VLM / Blur 단계별 상태와 latency
- * - 누적 전송 / 스킵 카운터
- * - 마지막 evidence 의 VLM 응답 첫 줄과 추출된 확률
+ * - 누적 전송 / busy-skip / 부정-아님-skip 카운터
+ * - 마지막 evidence 의 VLM judgement (category·title·confidence)
  */
 @Composable
 fun ProctoringDebugOverlay(
@@ -48,7 +48,7 @@ fun ProctoringDebugOverlay(
             Text("PIPE", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(state.stage.name, color = stageColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(
-                "sent=${state.sentCount}  skip=${state.skippedDueToBusy}",
+                "sent=${state.sentCount}  busy=${state.skippedDueToBusy}  notCheat=${state.skippedNotCheating}",
                 color = Color(0xFFB0B0B0),
                 fontSize = 11.sp,
             )
@@ -65,17 +65,26 @@ fun ProctoringDebugOverlay(
             Text("BLUR ${stepLabel(state.blurStatus, state.blurLatencyMs)}", color = stepColor(state.blurStatus), fontSize = 11.sp)
         }
         state.lastEvidence?.let { ev ->
-            val firstLine = ev.vlmRawResponse.lineSequence().firstOrNull().orEmpty().take(60)
-            Text(
-                "최근 VLM: $firstLine${if (firstLine.length >= 60) "…" else ""}",
-                color = Color(0xFFCFCFCF),
-                fontSize = 10.sp,
-            )
-            Text(
-                "확률: ${ev.vlmProbability ?: "?"}%",
-                color = Color(0xFFFFD180),
-                fontSize = 11.sp,
-            )
+            val j = ev.judgement
+            if (j != null) {
+                Text(
+                    "${j.category} · ${j.title} (${j.confidence}% ${j.confidenceLabel})",
+                    color = Color(0xFFFFD180),
+                    fontSize = 11.sp,
+                )
+                Text(
+                    j.description.take(80) + if (j.description.length > 80) "…" else "",
+                    color = Color(0xFFCFCFCF),
+                    fontSize = 10.sp,
+                )
+            } else {
+                val firstLine = ev.vlmRawResponse.lineSequence().firstOrNull().orEmpty().take(60)
+                Text(
+                    "JSON 파싱 실패 — 원문: $firstLine${if (firstLine.length >= 60) "…" else ""}",
+                    color = Color(0xFFFF8A80),
+                    fontSize = 10.sp,
+                )
+            }
         }
     }
 }
