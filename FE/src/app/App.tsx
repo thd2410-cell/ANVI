@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from
 
 import { LandingPage } from '@components/landing/LandingPage';
 import { ActiveExamManagementRoute } from '@/pages/active-exam-management/ActiveExamManagementRoute';
-import { CreateExamPage, type CreateExamPayload } from '@/pages/create-exam/CreateExamPage';
+import { CreateExamPage, type CreateExamPayload, type CreateExamSubmitResult } from '@/pages/create-exam/CreateExamPage';
 import { DashboardPage } from '@/pages/dashboard/DashboardPage';
 import { CandidateFinalReportPage, type CandidateFinalReport } from '@/pages/final-report/CandidateFinalReportPage';
 import { DetectionHistoryPage } from '@/pages/history/DetectionHistoryPage';
@@ -13,8 +13,8 @@ import { ManagedExamsPage } from '@/pages/managed-exams/ManagedExamsPage';
 import { MonitoringPage } from '@/pages/monitoring/MonitoringPage';
 import { ReportPage } from '@/pages/report/ReportPage';
 import { SignUpPage } from '@/pages/signup/SignUpPage';
-import { deleteExam, getMe, login, logout, signUp, type ProctorMeResponse } from '@shared/api';
-import { initialExams, initialReports } from '@shared/mocks/adminFlow';
+import { createExam, deleteExam, getExamCursorList, getMe, login, logout, signUp, type ExamInfoResponse, type ProctorMeResponse } from '@shared/api';
+import { initialReports } from '@shared/mocks/adminFlow';
 import type { AppExam, ExamReport } from '@shared/types/admin-mock';
 
 type CurrentUser = {
@@ -48,6 +48,33 @@ function clearStoredAuth() {
 function syncStoredUser(user: CurrentUser) {
   localStorage.setItem('proctorId', String(user.proctorId));
   localStorage.setItem('proctorName', user.name);
+}
+
+function mapExamStatus(status: ExamInfoResponse['currentStatus']): AppExam['status'] {
+  if (status === 'IN_PROGRESS') {
+    return 'in-progress';
+  }
+
+  if (status === 'SCHEDULED') {
+    return 'scheduled';
+  }
+
+  return 'finished';
+}
+
+function mapExamInfoToAppExam(exam: ExamInfoResponse): AppExam {
+  const [date, startTimeWithSeconds] = exam.scheduledStart.split('T');
+  const [, endTimeWithSeconds] = exam.scheduledEnd.split('T');
+  return {
+    id: String(exam.examId),
+    title: exam.title,
+    date,
+    time: startTimeWithSeconds.slice(0, 5),
+    endTime: endTimeWithSeconds.slice(0, 5),
+    status: mapExamStatus(exam.currentStatus),
+    applicants: exam.examineeCount,
+    alerts: 0
+  };
 }
 
 function AuthLoadingScreen() {
@@ -102,7 +129,7 @@ function PublicOnlyRoute({
 }
 
 export function App() {
-  const [exams, setExams] = useState<AppExam[]>(initialExams);
+  const [exams, setExams] = useState<AppExam[]>([]);
   const [, setReports] = useState<Record<string, ExamReport>>(initialReports);
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -117,6 +144,21 @@ export function App() {
     return user;
   };
 
+  const refreshExams = async () => {
+    const loadedExams: AppExam[] = [];
+    let cursor: string | null = null;
+    let pageCount = 0;
+
+    do {
+      const response = await getExamCursorList({ cursor, limit: 50 });
+      loadedExams.push(...response.items.map(mapExamInfoToAppExam));
+      cursor = response.nextCursor;
+      pageCount += 1;
+    } while (cursor && pageCount < 5);
+
+    setExams(loadedExams);
+  };
+
   useEffect(() => {
     const accessToken = localStorage.getItem('accessToken');
 
@@ -128,9 +170,19 @@ export function App() {
     let isMounted = true;
 
     void refreshCurrentUser()
-      .then(() => {
+      .then(async () => {
         if (!isMounted) {
           return;
+        }
+
+        try {
+          await refreshExams();
+        } catch {
+          if (!isMounted) {
+            return;
+          }
+
+          setExams([]);
         }
       })
       .catch(() => {
@@ -154,26 +206,21 @@ export function App() {
     };
   }, []);
 
-  const handleCreateExam = (payload: CreateExamPayload) => {
-    const newExam: AppExam = {
-      id: `exam-${Date.now()}`,
+  const handleCreateExam = async (payload: CreateExamPayload): Promise<CreateExamSubmitResult> => {
+    // CreateExamPage에서 넘긴 폼 값을 백엔드 시험 생성 API 스펙으로 변환한다.
+    const createdExam = await createExam({
       title: payload.title,
-      date: payload.date,
-      time: payload.time,
-      endTime: payload.endTime,
-      status: 'scheduled',
-      applicants: payload.applicants,
-      alerts: 0
-    };
+      description: payload.description,
+      admissionStartAt: payload.admissionStartAt,
+      scheduledStart: payload.scheduledStart,
+      scheduledEnd: payload.scheduledEnd,
+      durationMinutes: payload.durationMinutes,
+      maxExaminees: payload.maxExaminees,
+      examinees: payload.examinees
+    });
+    await refreshExams();
 
-    setExams((current) => [newExam, ...current]);
-    setReports((current) => ({
-      ...current,
-      [newExam.id]: {
-        summary: 'New exam session has been created.',
-        events: [{ time: payload.time, label: 'Exam created', detail: 'The administrator created a new exam session.' }]
-      }
-    }));
+    return { createdExam };
   };
 
   const handleUpdateExam = (examId: string, payload: CreateExamPayload) => {
@@ -186,7 +233,7 @@ export function App() {
               date: payload.date,
               time: payload.time,
               endTime: payload.endTime,
-              applicants: payload.applicants
+              applicants: payload.examinees.length
             }
           : exam
       )
@@ -196,9 +243,8 @@ export function App() {
   const handleDeleteExam = async (examId: string) => {
     if (/^\d+$/.test(examId)) {
       await deleteExam(examId);
+      await refreshExams();
     }
-
-    setExams((current) => current.filter((exam) => exam.id !== examId));
     setReports((current) => {
       const { [examId]: _deletedReport, ...nextReports } = current;
       return nextReports;
@@ -247,7 +293,7 @@ export function App() {
         path="/history"
         element={
           <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
-            <DetectionHistoryRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} />
+            <DetectionHistoryRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={exams} />
           </ProtectedRoute>
         }
       />
@@ -255,6 +301,7 @@ export function App() {
         path="/exams/new"
         element={
           <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
+            {/* 새 시험 생성 페이지에서 onSubmit을 통해 handleCreateExam으로 연결된다. */}
             <CreateExamRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} onCreateExam={handleCreateExam} />
           </ProtectedRoute>
         }
@@ -423,41 +470,62 @@ function DashboardRoute({
 }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const activeExam = useMemo(() => exams.find((exam) => exam.status === 'in-progress') ?? null, [exams]);
 
+  const showToast = (message: string) => {
+    setToastMessage(message);
+    window.setTimeout(() => setToastMessage(null), 2600);
+  };
+
   return (
-    <DashboardPage
-      exams={exams}
-      userName={currentUser?.name}
-      userEmail={currentUser?.email}
-      userOrganization={currentUser?.organization}
-      onLogout={onLogout}
-      onProfileRefresh={onProfileRefresh}
-      selectedDate={searchParams.get('date') ?? undefined}
-      onSelectDate={(selectedDate) => navigate(`/dashboard?date=${selectedDate}`)}
-      onOpenExam={(examId) => {
-        const exam = exams.find((item) => item.id === examId);
+    <>
+      <DashboardPage
+        exams={exams}
+        userName={currentUser?.name}
+        userEmail={currentUser?.email}
+        userOrganization={currentUser?.organization}
+        onLogout={onLogout}
+        onProfileRefresh={onProfileRefresh}
+        selectedDate={searchParams.get('date') ?? undefined}
+        onSelectDate={(selectedDate) => navigate(`/dashboard?date=${selectedDate}`)}
+        onOpenExam={(examId) => {
+          const exam = exams.find((item) => item.id === examId);
 
-        if (exam?.status === 'scheduled') {
-          navigate(`/exams/${examId}/edit`);
-          return;
-        }
+          if (exam?.status === 'scheduled') {
+            navigate(`/exams/${examId}/edit`);
+            return;
+          }
 
-        if (exam?.status === 'finished') {
-          navigate(`/exams/${examId}/report`);
-          return;
-        }
+          if (exam?.status === 'finished') {
+            navigate(`/exams/${examId}/report`);
+            return;
+          }
 
-        navigate(`/exams/${examId}/active-management`);
-      }}
-      onOpenHistoryReport={(examId) => navigate(`/exams/${examId}/report`)}
-      onDeleteExam={onDeleteExam}
-      onGoToCreateExam={() => navigate('/exams/new')}
-      onOpenDashboard={() => navigate('/dashboard')}
-      onOpenExamList={() => navigate('/history')}
-      onOpenManagedExams={() => navigate('/exams')}
-      onOpenActiveExamManagement={() => navigate(activeExam ? `/exams/${activeExam.id}/active-management` : '/exams/active-management')}
-    />
+          navigate(`/exams/${examId}/active-management`);
+        }}
+        onOpenHistoryReport={(examId) => navigate(`/exams/${examId}/report`)}
+        onDeleteExam={onDeleteExam}
+        onGoToCreateExam={() => navigate('/exams/new')}
+        onOpenDashboard={() => navigate('/dashboard')}
+        onOpenExamList={() => navigate('/history')}
+        onOpenManagedExams={() => navigate('/exams')}
+        onOpenActiveExamManagement={() => {
+          if (activeExam) {
+            navigate(`/exams/${activeExam.id}/active-management`);
+            return;
+          }
+
+          showToast('현재 진행중인 시험이 없습니다.');
+        }}
+      />
+
+      {toastMessage ? (
+        <div className="fixed right-6 top-20 z-[90] rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-[0_18px_40px_rgba(15,23,42,0.14)]">
+          {toastMessage}
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -470,7 +538,7 @@ function CreateExamRoute({
   currentUser: CurrentUser | null;
   onLogout: () => Promise<void>;
   onProfileRefresh: () => Promise<ProctorMeResponse>;
-  onCreateExam: (payload: CreateExamPayload) => void;
+  onCreateExam: (payload: CreateExamPayload) => Promise<CreateExamSubmitResult>;
 }) {
   const navigate = useNavigate();
 
@@ -484,10 +552,8 @@ function CreateExamRoute({
       onBack={() => navigate('/dashboard')}
       onOpenDashboard={() => navigate('/dashboard')}
       onOpenExamList={() => navigate('/history')}
-      onSubmit={(payload) => {
-        onCreateExam(payload);
-        navigate(`/dashboard?date=${payload.date}`);
-      }}
+      // 페이지 내부 submitExam()에서 호출하는 실제 시험 생성 핸들러
+      onSubmit={onCreateExam}
     />
   );
 }
@@ -664,27 +730,51 @@ function ManagedExamsRoute({
 function DetectionHistoryRoute({
   currentUser,
   onLogout,
-  onProfileRefresh
+  onProfileRefresh,
+  exams
 }: {
   currentUser: CurrentUser | null;
   onLogout: () => Promise<void>;
   onProfileRefresh: () => Promise<ProctorMeResponse>;
+  exams: AppExam[];
 }) {
   const navigate = useNavigate();
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const activeExam = useMemo(() => exams.find((exam) => exam.status === 'in-progress') ?? null, [exams]);
+
+  const showToast = (message: string) => {
+    setToastMessage(message);
+    window.setTimeout(() => setToastMessage(null), 2600);
+  };
 
   return (
-    <DetectionHistoryPage
-      userName={currentUser?.name}
-      userEmail={currentUser?.email}
-      userOrganization={currentUser?.organization}
-      onLogout={onLogout}
-      onProfileRefresh={onProfileRefresh}
-      onBackHome={() => navigate('/dashboard')}
-      onOpenDashboard={() => navigate('/dashboard')}
-      onOpenExamList={() => navigate('/history')}
-      onOpenDetail={() => undefined}
-      onDownloadExcel={() => undefined}
-    />
+    <>
+      <DetectionHistoryPage
+        userName={currentUser?.name}
+        userEmail={currentUser?.email}
+        userOrganization={currentUser?.organization}
+        onLogout={onLogout}
+        onProfileRefresh={onProfileRefresh}
+        onBackHome={() => navigate('/dashboard')}
+        onOpenDashboard={() => navigate('/dashboard')}
+        onOpenExamList={() => navigate('/history')}
+        onOpenActiveExamManagement={() => {
+          if (activeExam) {
+            navigate(`/exams/${activeExam.id}/active-management`);
+            return;
+          }
+
+          showToast('현재 진행중인 시험이 없습니다.');
+        }}
+        onOpenDetail={() => undefined}
+      />
+
+      {toastMessage ? (
+        <div className="fixed right-6 top-20 z-[90] rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-[0_18px_40px_rgba(15,23,42,0.14)]">
+          {toastMessage}
+        </div>
+      ) : null}
+    </>
   );
 }
 

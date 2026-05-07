@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { LuCalendar, LuChevronDown, LuPlus } from 'react-icons/lu';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { ApiError, changePassword, getMe, sendWithdrawalCode, updateMe, withdraw, type ProctorMeResponse } from '@shared/api';
 
@@ -12,8 +13,13 @@ type AdminTopNavProps = {
   onOpenMonitoring?: () => void;
   onOpenHistory?: () => void;
   onOpenExamList?: () => void;
+  onOpenTodayExams?: () => void;
+  onCreateExam?: () => void;
+  todayExamCount?: number;
   onLogout?: () => Promise<void> | void;
   onProfileRefresh?: () => Promise<ProctorMeResponse>;
+  headerActions?: ReactNode;
+  hideTodayExamCount?: boolean;
 };
 
 type EditableField = 'name' | 'phone' | 'organization' | null;
@@ -57,11 +63,7 @@ function LogoutIcon() {
 }
 
 function ChevronIcon({ open }: { open: boolean }) {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className={`h-4 w-4 transition ${open ? 'rotate-180' : ''}`}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="m5 8 5 5 5-5" />
-    </svg>
-  );
+  return <LuChevronDown className={`h-4 w-4 transition ${open ? 'rotate-180' : ''}`} />;
 }
 
 function toProfileDraft(profile: ProctorMeResponse): ProfileDraft {
@@ -201,15 +203,22 @@ function getWithdrawSubmitErrorMessage(error: unknown) {
 
 
 export function AdminTopNav({
+  activeItem,
   userName = '관리자',
   userEmail,
   userOrganization,
   onOpenDashboard,
   onOpenExamList,
+  onOpenTodayExams,
+  onCreateExam,
+  todayExamCount = 0,
   onLogout,
-  onProfileRefresh
+  onProfileRefresh,
+  headerActions,
+  hideTodayExamCount = false
 }: AdminTopNavProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
@@ -244,6 +253,13 @@ export function AdminTopNav({
     currentPassword: ''
   });
   const menuRef = useRef<HTMLDivElement>(null);
+  const derivedActiveItem =
+    activeItem ??
+    (location.pathname === '/history'
+      ? 'exam-list'
+      : location.pathname.includes('/active-management')
+        ? 'today'
+        : null);
 
   useEffect(() => {
     const handlePointerDown = (event: MouseEvent) => {
@@ -493,38 +509,67 @@ export function AdminTopNav({
 
   return (
     <>
-      <nav className="sticky top-0 z-50 w-full border-b border-slate-200 bg-white shadow-[0_10px_30px_rgba(15,23,42,0.05)]">
-        <div className="flex w-full items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-4">
-            <button type="button" onClick={onOpenDashboard} className="flex items-center gap-0">
-              <img src="/images/anvi_icon.png" alt="ANVI icon" className="h-11 w-auto object-contain" />
-              <img src="/images/anvi_logo.png" alt="ANVI logo" className="h-8 w-auto object-contain" />
+      <nav className="sticky top-0 z-50 w-full border-b border-[#E5EAF2] bg-white shadow-[0_6px_20px_rgba(15,23,42,0.035)]">
+        <div className="flex h-14 w-full items-center justify-between px-6">
+          <div className="flex min-w-0 items-center gap-7">
+            <button type="button" onClick={onOpenDashboard} className="flex shrink-0 items-center gap-0">
+              <img src="/images/anvi_icon.png" alt="ANVI icon" className="h-8 w-auto object-contain" />
+              <img src="/images/anvi_logo.png" alt="ANVI logo" className="h-6 w-auto object-contain" />
             </button>
-            <div className="ml-10 hidden items-center md:flex">
+            <div className="hidden items-center gap-1 md:flex">
+              <button
+                type="button"
+                onClick={onOpenTodayExams ?? onOpenDashboard}
+                className={`relative rounded-lg px-3 py-2 text-base font-semibold transition-colors duration-200 after:absolute after:bottom-0 after:left-3 after:right-3 after:h-0.5 after:rounded-full after:bg-blue-600 after:transition-opacity after:duration-200 hover:text-blue-600 hover:after:opacity-100 ${
+                  derivedActiveItem === 'today' ? 'text-blue-600 after:opacity-100' : 'text-slate-600 after:opacity-0'
+                }`}
+              >
+                진행중시험
+              </button>
               <button
                 type="button"
                 onClick={onOpenExamList}
-                className="rounded-xl bg-white px-4 py-3 text-sm font-bold text-blue-600 transition hover:bg-blue-600 hover:text-white"
+                className={`relative rounded-lg px-3 py-2 text-base font-semibold transition-colors duration-200 after:absolute after:bottom-0 after:left-3 after:right-3 after:h-0.5 after:rounded-full after:bg-blue-600 after:transition-opacity after:duration-200 hover:text-blue-600 hover:after:opacity-100 ${
+                  derivedActiveItem === 'exam-list' ? 'text-blue-600 after:opacity-100' : 'text-slate-600 after:opacity-0'
+                }`}
               >
-                시험 목록
+                종료시험관리
               </button>
             </div>
           </div>
 
-          <div ref={menuRef} className="relative">
+          <div className="flex shrink-0 items-center gap-4">
+            {!hideTodayExamCount ? (
+              <span className="hidden rounded-full bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-500 md:inline-flex">
+                <LuCalendar className="mr-1.5 h-4 w-4 text-slate-400" />
+                오늘 시험 {todayExamCount}건
+              </span>
+            ) : null}
+            {headerActions}
+            {onCreateExam ? (
+              <button
+                type="button"
+                onClick={onCreateExam}
+                className="hidden h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-sm font-semibold text-white shadow-[0_8px_18px_rgba(37,99,235,0.16)] transition hover:bg-blue-700 md:inline-flex"
+              >
+                <LuPlus className="h-4 w-4" />
+                새 시험 만들기
+              </button>
+            ) : null}
+            <div ref={menuRef} className="relative">
             <button
               type="button"
               onClick={() => setIsMenuOpen((current) => !current)}
-              className="flex items-center gap-3 rounded-2xl px-2 py-1.5 transition hover:bg-slate-50"
+              className="flex items-center gap-2 rounded-lg px-2 py-1.5 transition hover:bg-slate-50"
               aria-haspopup="menu"
               aria-expanded={isMenuOpen}
             >
-              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-50 font-bold text-blue-600">{userName.slice(0, 1)}</div>
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-600">{userName.slice(0, 1)}</div>
               <div className="hidden text-left sm:block">
-                <p className="text-sm font-extrabold text-slate-900">{userName}</p>
-                <p className="text-xs font-semibold text-slate-500">관리자</p>
+                <p className="text-base font-semibold text-slate-800">{userName}</p>
+                <p className="hidden text-xs font-semibold text-slate-500">관리자</p>
               </div>
-              <div className="hidden text-blue-400 sm:block">
+              <div className="hidden text-slate-400 sm:block">
                 <ChevronIcon open={isMenuOpen} />
               </div>
             </button>
@@ -557,6 +602,7 @@ export function AdminTopNav({
                 </button>
               </div>
             ) : null}
+            </div>
           </div>
         </div>
       </nav>

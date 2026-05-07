@@ -33,7 +33,7 @@ export class ApiError extends Error {
 
   constructor(status: number, response: ApiErrorResponse) {
     const fieldMessage = response.errors?.find((error) => error.reason)?.reason;
-    super(fieldMessage ?? response.message ?? '?붿껌 泥섎━ 以??ㅻ쪟媛 諛쒖깮?덉뒿?덈떎.');
+    super(fieldMessage ?? response.message ?? '요청 처리 중 오류가 발생했습니다.');
     this.name = 'ApiError';
     this.status = status;
     this.code = response.code;
@@ -300,6 +300,88 @@ export function logout() {
 export type DeleteExamResponse = {
   message: string;
 };
+
+export type ExamStatusValue = 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+
+export type ExamInfoResponse = {
+  examId: number;
+  title: string;
+  scheduledStart: string;
+  scheduledEnd: string;
+  currentStatus: ExamStatusValue;
+  examineeCount: number;
+};
+
+export type ExamCursorListResponse = {
+  items: ExamInfoResponse[];
+  nextCursor: string | null;
+  hasNext: boolean;
+};
+
+export type CreateExamExamineeRequest = {
+  name: string;
+  email: string;
+};
+
+export type CreateExamRequest = {
+  title: string;
+  description: string | null;
+  admissionStartAt: string;
+  scheduledStart: string;
+  scheduledEnd: string;
+  durationMinutes: number;
+  maxExaminees: number;
+  examinees?: CreateExamExamineeRequest[];
+};
+
+export type CreateExamExamineeResponse = {
+  examineeId: number;
+  name: string;
+  pinCode: string;
+  createdAt: string;
+};
+
+export type CreateExamExamineeFailure = {
+  index: number;
+  name: string;
+  email: string;
+  errorCode: string;
+  message: string;
+};
+
+export type CreateExamResponse = {
+  examId: number;
+  title: string;
+  accessUrl: string;
+  createdAt: string;
+  examinees: CreateExamExamineeResponse[] | null;
+  examineeFailures: CreateExamExamineeFailure[] | null;
+};
+
+// POST /api/v1/web/exam: 새 시험 생성 API
+export function createExam(payload: CreateExamRequest) {
+  return postJson<CreateExamResponse, CreateExamRequest>('/api/v1/web/exam', payload);
+}
+
+export function getExamCursorList(params?: {
+  status?: ExamStatusValue[];
+  cursor?: string | null;
+  limit?: number;
+}) {
+  const searchParams = new URLSearchParams();
+  for (const status of params?.status ?? []) {
+    searchParams.append('status', status);
+  }
+  if (params?.cursor) {
+    searchParams.set('cursor', params.cursor);
+  }
+  if (params?.limit) {
+    searchParams.set('limit', String(params.limit));
+  }
+
+  const query = searchParams.toString();
+  return getJson<ExamCursorListResponse>(`/api/v1/web/exam${query ? `?${query}` : ''}`);
+}
 
 export function deleteExam(examId: number | string) {
   return deleteJson<DeleteExamResponse>(`/api/v1/web/exam/${encodeURIComponent(String(examId))}`);
