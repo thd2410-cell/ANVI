@@ -190,7 +190,7 @@ export function CandidateLiveReportPage({
               <h3 className="text-xl font-semibold text-slate-900">감지 타임라인</h3>
               <p className="mt-1 text-sm text-slate-500">감독 중 감지된 이벤트를 시간순으로 검토합니다.</p>
             </div>
-            <div className="flex flex-wrap gap-2 text-xs font-semibold">
+            <div className="hidden">
               <span className="rounded-full bg-sky-50 px-3 py-1 text-sky-700">전체</span>
               <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-500">부정</span>
               <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-500">의심</span>
@@ -285,27 +285,27 @@ export function CandidateLiveReportPage({
             <div className="shrink-0">
               <h3 className="text-xl font-semibold text-slate-900">미확인 이벤트</h3>
             </div>
-            <div className="mt-4 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+            <div className="mt-3 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
               {unconfirmedEvents.map((event) => {
                 const tone = timelineToneMap[event.tone];
 
                 return (
-                  <div key={event.id} className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                    <div className="flex items-start justify-between gap-3">
+                  <div key={event.id} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+                    <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${tone.dot}`} />
+                          <span className={`h-2 w-2 shrink-0 rounded-full ${tone.dot}`} />
                           <p className="truncate text-sm font-bold text-slate-900">{event.title}</p>
                         </div>
-                        <p className="mt-1 text-xs font-semibold text-slate-500">{event.time} · {event.category}</p>
+                        <p className="mt-1 text-[11px] font-semibold text-slate-500">{event.time} · {event.category}</p>
                       </div>
-                      <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-black text-blue-600">{event.confidence}%</span>
+                      <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] font-black text-blue-600">{event.confidence}%</span>
                     </div>
-                    <div className="mt-3 flex justify-end">
+                    <div className="mt-2 flex justify-end">
                       <button
                         type="button"
                         onClick={() => handleFocusTimelineEvent(event.id)}
-                        className="rounded-full bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-blue-500"
+                        className="rounded-full bg-blue-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-blue-500"
                       >
                         확인하기
                       </button>
