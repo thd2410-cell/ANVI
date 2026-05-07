@@ -34,7 +34,7 @@ public class DetectionRequestDto {
             @Schema(description = "AI 신뢰도 (0.0000~1.0000)", example = "0.9345")
             @DecimalMin("0.0")
             @DecimalMax("1.0")
-            Double confidence,
+            BigDecimal confidence,
 
             @Schema(description = "원본 추론 JSON (YOLO 감지 결과)")
             @NotNull
