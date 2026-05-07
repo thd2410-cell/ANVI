@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    기존 camera_setting_pose_overlay (응시자 + 노트북 측면 30~45° 실루엣 PNG) 를 그대로 가리키는 alias drawable.
+    추후 디자이너가 별도 사진을 제공하면 이 파일을 PNG 로 교체하면 된다.
+-->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/camera_setting_pose_overlay" />
