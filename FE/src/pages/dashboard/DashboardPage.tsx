@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { BsArrowLeftShort, BsArrowRightShort } from 'react-icons/bs';
 import { LuCalendar, LuChevronDown, LuChevronRight, LuClock3, LuFileText, LuPlay } from 'react-icons/lu';
 import { RxPeople } from 'react-icons/rx';
 
-import type { ProctorMeResponse } from '@shared/api';
+import type { ExamCalendarItemResponse, ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
 import { AdminTopNav, StatusBadge } from '@shared/ui/admin-mock';
 
@@ -63,6 +63,18 @@ function getStatusDotClass(status: AppExam['status']) {
   return 'bg-blue-500';
 }
 
+function mapCalendarStatus(status: ExamCalendarItemResponse['currentStatus']): AppExam['status'] {
+  if (status === 'IN_PROGRESS') {
+    return 'in-progress';
+  }
+
+  if (status === 'SCHEDULED') {
+    return 'scheduled';
+  }
+
+  return 'finished';
+}
+
 function getActionButtonClass(status: AppExam['status']) {
   if (status === 'in-progress') {
     return 'border-blue-200 bg-white text-blue-600 hover:bg-blue-50 hover:border-blue-300';
@@ -93,11 +105,14 @@ function getExamTimeRange(exam: AppExam) {
 
 export function DashboardPage({
   exams,
+  summaryExams,
+  calendarItems = [],
   userName,
   userEmail,
   userOrganization,
   selectedDate,
   onSelectDate,
+  onVisibleMonthChange,
   onOpenExam,
   onOpenHistoryReport,
   onDeleteExam,
@@ -109,11 +124,14 @@ export function DashboardPage({
   onOpenActiveExamManagement
 }: {
   exams: AppExam[];
+  summaryExams?: AppExam[];
+  calendarItems?: ExamCalendarItemResponse[];
   userName?: string;
   userEmail?: string | null;
   userOrganization?: string | null;
   selectedDate?: string;
   onSelectDate: (date: string) => void;
+  onVisibleMonthChange?: (yearMonth: string) => void;
   onOpenExam: (examId: string) => void;
   onOpenHistoryReport: (examId: string) => void;
   onDeleteExam: (examId: string) => Promise<void>;
@@ -138,44 +156,59 @@ export function DashboardPage({
     return new Date(base.getFullYear(), base.getMonth(), 1);
   });
 
-  const examsByDate = useMemo(() => {
-    return exams.reduce<Record<string, AppExam[]>>((acc, exam) => {
+  useEffect(() => {
+    const base = parseDateKey(activeDate);
+    setVisibleMonth(new Date(base.getFullYear(), base.getMonth(), 1));
+  }, [activeDate]);
+
+  const calendarItemsByDate = useMemo(() => {
+    return calendarItems.reduce<Record<string, ExamCalendarItemResponse[]>>((acc, item) => {
+      acc[item.date] = [...(acc[item.date] ?? []), item];
+      return acc;
+    }, {});
+  }, [calendarItems]);
+
+  const summaryExamsByDate = useMemo(() => {
+    return (summaryExams ?? []).reduce<Record<string, AppExam[]>>((acc, exam) => {
       acc[exam.date] = [...(acc[exam.date] ?? []), exam];
       return acc;
     }, {});
-  }, [exams]);
+  }, [summaryExams]);
 
   const selectedDateLabel = formatKoreanDate(parseDateKey(activeDate));
-  const selectedExams = [...(examsByDate[activeDate] ?? [])].sort((a, b) => a.time.localeCompare(b.time));
+  const selectedDateApiExams = exams.filter((exam) => exam.date === activeDate);
+  const selectedDateFallbackExams = summaryExams?.filter((exam) => exam.date === activeDate) ?? [];
+  const selectedExams = [...(selectedDateApiExams.length > 0 ? selectedDateApiExams : selectedDateFallbackExams)].sort((a, b) => a.time.localeCompare(b.time));
   const activeSelectedExamIndex = selectedExams.length > 0 ? Math.min(selectedExamIndex, selectedExams.length - 1) : 0;
   const selectedExam = selectedExams[activeSelectedExamIndex];
   const selectedFilterLabel = examListFilters.find((filter) => filter.value === examListFilter)?.label ?? '전체';
+  const statExams = summaryExams ?? selectedExams;
+  const activeStatExams = statExams.filter((exam) => exam.status !== 'finished');
   const normalizedExamTitleQuery = examTitleQuery.trim().toLowerCase();
-  const listExams = [...exams]
-    .filter((exam) => exam.status !== 'finished')
+  const listExams = [...activeStatExams]
     .filter((exam) => examListFilter === 'all' || exam.status === examListFilter)
     .filter((exam) => !normalizedExamTitleQuery || exam.title.toLowerCase().includes(normalizedExamTitleQuery))
     .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
 
-  const todayExamCount = examsByDate[todayKey]?.length ?? 0;
+  const todayExamCount = summaryExamsByDate[todayKey]?.length ?? calendarItemsByDate[todayKey]?.length ?? 0;
   const dashboardStats = [
     {
       label: '전체 시험',
-      value: `${exams.length}개`,
+      value: `${activeStatExams.length}개`,
       icon: LuFileText,
       iconBg: 'bg-blue-50',
       iconColor: 'text-blue-600'
     },
     {
       label: '진행중',
-      value: `${exams.filter((exam) => exam.status === 'in-progress').length}개`,
+      value: `${statExams.filter((exam) => exam.status === 'in-progress').length}개`,
       icon: LuPlay,
       iconBg: 'bg-emerald-50',
       iconColor: 'text-emerald-600'
     },
     {
       label: '예정',
-      value: `${exams.filter((exam) => exam.status === 'scheduled').length}개`,
+      value: `${statExams.filter((exam) => exam.status === 'scheduled').length}개`,
       icon: LuClock3,
       iconBg: 'bg-amber-50',
       iconColor: 'text-amber-600'
@@ -193,7 +226,11 @@ export function DashboardPage({
   });
 
   const moveMonth = (offset: number) => {
-    setVisibleMonth((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1));
+    setVisibleMonth((current) => {
+      const nextMonth = new Date(current.getFullYear(), current.getMonth() + offset, 1);
+      onVisibleMonthChange?.(`${nextMonth.getFullYear()}-${`${nextMonth.getMonth() + 1}`.padStart(2, '0')}`);
+      return nextMonth;
+    });
   };
 
   const handleSelectDate = (dateKey: string) => {
@@ -332,7 +369,16 @@ export function DashboardPage({
 
               {calendarDays.map((date) => {
                 const dateKey = toDateKey(date);
-                const dayExams = examsByDate[dateKey] ?? [];
+                const dayExamDots =
+                  summaryExamsByDate[dateKey]?.map((exam) => ({
+                    key: exam.id,
+                    status: exam.status
+                  })) ??
+                  calendarItemsByDate[dateKey]?.map((exam) => ({
+                    key: `${exam.date}-${exam.currentStatus}`,
+                    status: mapCalendarStatus(exam.currentStatus)
+                  })) ??
+                  [];
                 const isCurrentMonth = date.getMonth() === month;
                 const isSelected = dateKey === activeDate;
                 const isToday = dateKey === todayKey;
@@ -353,9 +399,9 @@ export function DashboardPage({
                     }`}
                   >
                     <span className="leading-none">{date.getDate()}</span>
-                    <span className="mt-0.5 flex h-1.5 items-center justify-center gap-0.5">
-                      {dayExams.slice(0, 3).map((exam) => (
-                        <span key={exam.id} className={`h-1.5 w-1.5 rounded-full ${getStatusDotClass(exam.status)}`} />
+                    <span className="mt-0.5 flex min-h-1.5 max-w-9 flex-wrap items-center justify-center gap-0.5">
+                      {dayExamDots.map((exam) => (
+                        <span key={exam.key} className={`h-1.5 w-1.5 rounded-full ${getStatusDotClass(exam.status)}`} />
                       ))}
                     </span>
                   </button>
@@ -469,7 +515,7 @@ export function DashboardPage({
               </div>
             </div>
 
-            <div className="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+            <div className="mt-4 min-h-0 flex-1 scroll-smooth space-y-4 overflow-y-auto pr-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {listExams.length > 0 ? (
                 listExams.map((exam) => (
                   <article key={exam.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-blue-200 hover:shadow-[0_8px_20px_rgba(15,23,42,0.04)]">

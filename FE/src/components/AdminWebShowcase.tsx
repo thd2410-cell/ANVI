@@ -299,7 +299,7 @@ export function AdminWebShowcase() {
           </p>
         </div>
 
-        <div className="mt-12 overflow-x-auto pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="mt-12 scroll-smooth overflow-x-auto pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className="flex min-w-max items-start gap-5 px-1">
             {adminScreens.map((screen) => (
               <article

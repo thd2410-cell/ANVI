@@ -48,7 +48,7 @@ export function ActiveExamManagementRoute({
             진행중시험
           </button>
         </div>
-        <ActiveExamManagementPage exam={exam} data={getActiveExamManagementData(exam?.id)} onOpenCandidateReport={onOpenCandidateReport} />
+        <ActiveExamManagementPage exam={exam} data={getActiveExamManagementData(exam)} onOpenCandidateReport={onOpenCandidateReport} />
       </div>
     </main>
   );
