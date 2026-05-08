@@ -101,7 +101,7 @@ private enum class TestDestination {
 }
 
 // 시험 입장 과 단독 점검의 플로우 구별을 위해 별도 저장.
-// ExamEntry 는 시험 입장/ Standalone 는 단독 점검
+// ExamEntry 는 시험 입장/ Standalone 는 단독 점검,
 private enum class PrecheckFlowMode {
     ExamEntry,
     Standalone,
