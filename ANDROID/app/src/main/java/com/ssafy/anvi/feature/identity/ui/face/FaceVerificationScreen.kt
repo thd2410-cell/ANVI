@@ -119,7 +119,7 @@ fun FaceVerificationScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = AppSpacing.section)
-                .size(58.dp)
+                .size(72.dp)
                 .border(AppStroke.regular, AppColors.surface, CircleShape)
                 .background(Color.Transparent, CircleShape)
                 .clickable(onClick = onCaptureClick),
@@ -127,7 +127,7 @@ fun FaceVerificationScreen(
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(56.dp)
                     .background(AppColors.surface, CircleShape),
             )
         }

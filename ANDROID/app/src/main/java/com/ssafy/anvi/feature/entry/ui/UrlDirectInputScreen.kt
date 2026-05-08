@@ -47,7 +47,7 @@ import com.ssafy.anvi.core.ui.BackCircleButton
 fun UrlDirectInputScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
-    onConnectClick: () -> Unit = {},
+    onConnectClick: (String) -> Unit = {},
     onQrRegistrationClick: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
@@ -148,7 +148,7 @@ fun UrlDirectInputScreen(
         Spacer(modifier = Modifier.weight(1f))
 
         Button(
-            onClick = onConnectClick,
+            onClick = { onConnectClick(url) },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(AppSize.buttonHeight),

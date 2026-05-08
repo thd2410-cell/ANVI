@@ -54,6 +54,7 @@ import com.ssafy.anvi.feature.identity.ui.IdentityVerificationRoute
 import com.ssafy.anvi.feature.identity.viewmodel.IdentityVerificationViewModel
 import com.ssafy.anvi.feature.monitoring.ui.ExamEndScreen
 import com.ssafy.anvi.feature.monitoring.ui.ExamMainScreen
+import com.ssafy.anvi.feature.monitoring.ui.ExamWaitingScreen
 import com.ssafy.anvi.feature.monitoring.ui.MonitoringScreen
 import com.ssafy.anvi.feature.entry.ui.AnviPinInputScreen
 import com.ssafy.anvi.feature.entry.ui.QrRegistrationScreen
@@ -92,16 +93,31 @@ private enum class TestDestination {
     FaceVerificationSuccess,
     EnvironmentCapture,
     CameraSetting,
+    ExamWaiting,
     Monitoring,
     VlmTest,
     FaceBlurTest,
     ProctoringPipelineTest,
 }
 
+// 시험 입장 과 단독 점검의 플로우 구별을 위해 별도 저장.
+// ExamEntry 는 시험 입장/ Standalone 는 단독 점검
+private enum class PrecheckFlowMode {
+    ExamEntry,
+    Standalone,
+}
+
 @Composable
 private fun MainEntryPoint() {
     val context = LocalContext.current
     var destination by rememberSaveable { mutableStateOf(TestDestination.Launcher) }
+    // 사용자가 시험 입장인지 단독 점검을 실행하는지 저장.
+    var precheckFlowMode by rememberSaveable { mutableStateOf(PrecheckFlowMode.Standalone) }
+    var enteredAccessUrl by rememberSaveable { mutableStateOf("") }
+    var enteredPinCode by rememberSaveable { mutableStateOf("") }
+    var deviceCheckPassed by rememberSaveable { mutableStateOf(false) }
+    var identityPassed by rememberSaveable { mutableStateOf(false) }
+    var scheduledStartMillis by rememberSaveable { mutableStateOf(0L) }
     var identityResetSignal by rememberSaveable { mutableStateOf(0) }
     var verifiedName by rememberSaveable { mutableStateOf("Hong Gil Dong") }
     var verifiedBirthDate by rememberSaveable { mutableStateOf("990101") }
@@ -133,12 +149,29 @@ private fun MainEntryPoint() {
         FaceReferenceStore.clear()
     }
 
+    fun resetExamEntryFlow() {
+        enteredAccessUrl = ""
+        enteredPinCode = ""
+        deviceCheckPassed = false
+        identityPassed = false
+        scheduledStartMillis = 0L
+    }
+
     BackHandler(enabled = destination != TestDestination.Launcher) {
         when (destination) {
             TestDestination.Home -> destination = TestDestination.Launcher
-            TestDestination.DeviceCheck -> destination = TestDestination.Home
+            // DeviceCheck 는 시험 시작에서 pin 입력으로 들어가고,
+            // 단독 점검에서는 홈으로 종료되도록
+            TestDestination.DeviceCheck -> {
+                destination = if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
+                    TestDestination.ExamPinInput
+                } else {
+                    TestDestination.Home
+                }
+            }
             TestDestination.IdentityCapture -> {
                 resetIdentityFlow()
+                resetExamEntryFlow()
                 destination = TestDestination.Home
             }
             TestDestination.OcrResult -> destination = TestDestination.IdentityCapture
@@ -146,6 +179,7 @@ private fun MainEntryPoint() {
             TestDestination.FaceVerificationSuccess -> destination = TestDestination.FaceVerification
             TestDestination.EnvironmentCapture -> destination = TestDestination.Home
             TestDestination.CameraSetting -> destination = TestDestination.Home
+            TestDestination.ExamWaiting -> destination = TestDestination.CameraSetting
             TestDestination.ExamQr -> destination = TestDestination.Home
             TestDestination.ExamUrlInput -> destination = TestDestination.ExamQr
             TestDestination.ExamPinInput -> destination = TestDestination.ExamUrlInput
@@ -171,43 +205,85 @@ private fun MainEntryPoint() {
                     val identityViewModel: IdentityVerificationViewModel = viewModel()
                     LauncherScreen(
                         onHomeClick = { destination = TestDestination.Home },
-                        onPinInputClick = { destination = TestDestination.ExamPinInput },
-                        onDeviceCheckClick = { destination = TestDestination.DeviceCheck },
+                        // pin 입력은 시험 시작 플로우 시작으로 잡고 시험 입장 모드로 진입(ExamEntry)
+                        onPinInputClick = {
+                            precheckFlowMode = PrecheckFlowMode.ExamEntry
+                            destination = TestDestination.ExamPinInput
+                        },
+                        // 단독 점검은 단독 점검 모드로 진입(Standalone)
+                        onDeviceCheckClick = {
+                            precheckFlowMode = PrecheckFlowMode.Standalone
+                            destination = TestDestination.DeviceCheck
+                        },
                         onMonitoringClick = { destination = TestDestination.MonitoringGate },
                         onVlmTestClick = { destination = TestDestination.VlmTest },
                         onFaceBlurTestClick = { destination = TestDestination.FaceBlurTest },
                         onProctoringPipelineTestClick = { destination = TestDestination.ProctoringPipelineTest },
+                        // 신분증 테스트 화면은 단독 점검과 같아서 standalone 모드로 진입.
                         onIdentityTestClick = {
+                            precheckFlowMode = PrecheckFlowMode.Standalone
                             resetIdentityFlow()
                             destination = TestDestination.IdentityCapture
                         }
                     )
                 }
 
-                TestDestination.Home -> ScreenContainer(
-                    title = "HomeScreen",
-                    onBack = { destination = TestDestination.Launcher },
-                ) {
+                TestDestination.Home -> {
                     HomeScreen(
                         modifier = Modifier.fillMaxSize(),
-                        onExamStartClick = { destination = TestDestination.ExamQr },
-                        onDeviceCheckClick = { destination = TestDestination.DeviceCheck },
+                        onExamStartClick = {
+                            // 시험 시작하기는 서버 연동이 붙는 공식 입장 플로우의 시작점이다.
+                            // 이후 사전점검 화면들은 이 mode를 보고 연쇄 이동 정책을 분기한다.
+                            precheckFlowMode = PrecheckFlowMode.ExamEntry
+                            resetExamEntryFlow()
+                            destination = TestDestination.ExamQr
+                        },
+                        onDeviceCheckClick = {
+                            precheckFlowMode = PrecheckFlowMode.Standalone
+                            destination = TestDestination.DeviceCheck
+                        },
+                        // 신분증/얼굴 점검을 단독 실행시에는 시험 입장 플로우랑 분리한다.
                         onIdentityCardClick = {
+                            precheckFlowMode = PrecheckFlowMode.Standalone
                             resetIdentityFlow()
                             destination = TestDestination.IdentityCapture
                         },
                         // 홈의 주변 환경 촬영 카드 클릭 시 환경 점검 화면으로 이동한다.
-                        onEnvironmentClick = { destination = TestDestination.EnvironmentCapture },
-                        onCameraSettingClick = { destination = TestDestination.CameraSetting }
+                        onEnvironmentClick = {
+                            precheckFlowMode = PrecheckFlowMode.Standalone
+                            destination = TestDestination.EnvironmentCapture
+                        },
+                        // 카메라 세팅 단독 점검 실행
+                        onCameraSettingClick = {
+                            precheckFlowMode = PrecheckFlowMode.Standalone
+                            destination = TestDestination.CameraSetting
+                        }
                     )
                 }
 
                 TestDestination.DeviceCheck -> {
                     DeviceCheckScreen(
                         modifier = Modifier.fillMaxSize(),
-                        onBack = { destination = TestDestination.Home },
+
+                        // 뒤로가기 버튼이 ExamEntry 는 PIN 입력. Stanclone은 Home으로 이동
+                        onBack = {
+                            destination = if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
+                                TestDestination.ExamPinInput
+                            } else {
+                                TestDestination.Home
+                            }
+                        },
+
+                        // 시험 시작에서는 기기 점검 후 완료시 신분증 인증 페이지로
+                        // 단독 점검시 홈으로 이동
                         onCompleteClick = {
-                            destination = TestDestination.Home
+                            if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
+                                deviceCheckPassed = true
+                                resetIdentityFlow()
+                                destination = TestDestination.IdentityCapture
+                            } else {
+                                destination = TestDestination.Home
+                            }
                         }
                     )
                 }
@@ -215,12 +291,24 @@ private fun MainEntryPoint() {
                 TestDestination.IdentityCapture -> {
                     val identityViewModel: IdentityVerificationViewModel = viewModel()
                     IdentityVerificationRoute(
+
+                        // 신분증 촬영에서 이탈하면 인증 상태 버리기
+                        // 시험 입장시에는 입장 상태까지 초기화.
                         onBackClick = {
                             resetIdentityFlow()
+                            if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
+                                resetExamEntryFlow()
+                            }
                             destination = TestDestination.Home
                         },
+
+                        // 홈으로 나가면 인증 상태 버리기
+                        // 시험 입장 중에는 qr, url 입력상태도 초기화
                         onHomeClick = {
                             resetIdentityFlow()
+                            if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
+                                resetExamEntryFlow()
+                            }
                             destination = TestDestination.Home
                         },
                         onCaptureDone = {
@@ -242,7 +330,15 @@ private fun MainEntryPoint() {
                         ocrBirth = state.ocrResidentIdMasked.ifBlank { verifiedBirthDate },
                         latencyMs = state.latencyMs,
                         onBackClick = { destination = TestDestination.IdentityCapture },
-                        onHomeClick = { destination = TestDestination.Launcher },
+
+                        // 시험 입장일때 홈으로 나가면 입장 플로우부터 시작하기 위해 초기화
+                        onHomeClick = {
+                            resetIdentityFlow()
+                            if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
+                                resetExamEntryFlow()
+                            }
+                            destination = TestDestination.Home
+                        },
                         onRetakeClick = {
                             identityViewModel.resetOcr()
                             destination = TestDestination.IdentityCapture
@@ -254,8 +350,13 @@ private fun MainEntryPoint() {
                 TestDestination.FaceVerification -> {
                     FaceVerificationRoute(
                         onBackClick = { destination = TestDestination.OcrResult },
+
+                        // 얼굴 인식 중 홈으로 나가면 입장 플로우부터 시작하기 위해 초기화
                         onHomeClick = {
                             resetIdentityFlow()
+                            if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
+                                resetExamEntryFlow()
+                            }
                             destination = TestDestination.Home
                         },
                         onSuccess = { isMatched ->
@@ -270,11 +371,31 @@ private fun MainEntryPoint() {
                         name = verifiedName,
                         birthDate = verifiedBirthDate,
                         isMatched = verifiedFaceMatched,
+
+                        // 시험 입장 과정에서 얼굴 인증 성공시 다음 단게, 실패시 재인증 버튼
+                        // 단독 점검에서는 홈으로 이동
+                        actionButtonText = if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
+                            if (verifiedFaceMatched) "다음 단계로" else "다시 인증하기"
+                        } else {
+                            "홈으로"
+                        },
                         onBackClick = { destination = TestDestination.FaceVerification },
+
+                        // 신분증 - 얼굴 인증 성공 후 mode 에 따라 동작 다름
+                        // 시험 입장시에는 환경 점검으로
+                        // 단독 점검에서는 홈으로 이동
                         onHomeClick = {
-                            // 얼굴 인증 성공 화면에서 홈으로 복귀하면 신원 확인 단계를 완료 처리한다.
-                            resetIdentityFlow()
-                            destination = TestDestination.Home
+                            if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
+                                if (verifiedFaceMatched) {
+                                    identityPassed = true
+                                    destination = TestDestination.EnvironmentCapture
+                                } else {
+                                    destination = TestDestination.FaceVerification
+                                }
+                            } else {
+                                resetIdentityFlow()
+                                destination = TestDestination.Home
+                            }
                         },
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -282,18 +403,64 @@ private fun MainEntryPoint() {
 
                 TestDestination.EnvironmentCapture -> {
                     EnvironmentCaptureRoute(
-                        // 환경 점검 화면의 홈 버튼으로 메인 홈 화면에 복귀한다.
-                        onHomeClick = { destination = TestDestination.Home },
-                        onCompletedHomeClick = {
+
+                        // 시험 입장 중 환경 점검 중단시 시험 입장 상태 초기화
+                        // 단독 점검 종료시는 그냥 홈으로 이동.
+                        onHomeClick = {
+                            resetIdentityFlow()
+                            if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
+                                resetExamEntryFlow()
+                            }
                             destination = TestDestination.Home
+                        },
+
+                        // 환경 점검 완료
+                        // 시험 입장 : 카메라 세팅으로 이동
+                        // 단독 검사 : 홈으로 이동
+                        onCompletedHomeClick = {
+                            destination = if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
+                                TestDestination.CameraSetting
+                            } else {
+                                TestDestination.Home
+                            }
                         }
                     )
                 }
 
                 TestDestination.CameraSetting -> {
                     CameraSettingRoute(
-                        onHomeClick = { destination = TestDestination.Home },
+
+                        // 시험 입장 중 카메라 세팅에서 나가면 입장 관련 상태 초기화
+                        // 단독 점검 종료시는 그냥 홈으로 이동
+                        onHomeClick = {
+                            resetIdentityFlow()
+                            if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
+                                resetExamEntryFlow()
+                            }
+                            destination = TestDestination.Home
+                        },
+
+                        //  시험 입장 : 시험 입장 대기 화면으로 이동
+                        //  단독 점검 : 홈으로 이동
                         onCompletedHomeClick = {
+                            if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
+                                scheduledStartMillis = System.currentTimeMillis() + 10_000L
+                                destination = TestDestination.ExamWaiting
+                            } else {
+                                destination = TestDestination.Home
+                            }
+                        }
+                    )
+                }
+
+                TestDestination.ExamWaiting -> {
+                    ExamWaitingScreen(
+                        modifier = Modifier.fillMaxSize(),
+                        scheduledStartMillis = scheduledStartMillis,
+                        onEnterExamClick = { destination = TestDestination.ExamMain },
+                        onHomeClick = {
+                            resetIdentityFlow()
+                            resetExamEntryFlow()
                             destination = TestDestination.Home
                         }
                     )
@@ -311,7 +478,10 @@ private fun MainEntryPoint() {
                     UrlDirectInputScreen(
                         modifier = Modifier.fillMaxSize(),
                         onBack = { destination = TestDestination.ExamQr },
-                        onConnectClick = { destination = TestDestination.ExamPinInput },
+                        onConnectClick = { accessUrl ->
+                            enteredAccessUrl = accessUrl
+                            destination = TestDestination.ExamPinInput
+                        },
                         onQrRegistrationClick = { destination = TestDestination.ExamQr }
                     )
                 }
@@ -320,7 +490,10 @@ private fun MainEntryPoint() {
                     AnviPinInputScreen(
                         modifier = Modifier.fillMaxSize(),
                         onBack = { destination = TestDestination.ExamUrlInput },
-                        onEnterExamClick = { destination = TestDestination.ExamMain }
+                        onEnterExamClick = { pinCode ->
+                            enteredPinCode = pinCode
+                            destination = TestDestination.DeviceCheck
+                        }
                     )
                 }
 

@@ -43,7 +43,7 @@ import com.ssafy.anvi.core.ui.BackCircleButton
 fun AnviPinInputScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
-    onEnterExamClick: () -> Unit = {}
+    onEnterExamClick: (String) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -114,7 +114,7 @@ fun AnviPinInputScreen(
             Spacer(modifier = Modifier.height(AppSpacing.xlPlus))
 
             Button(
-                onClick = onEnterExamClick,
+                onClick = { onEnterExamClick(pin) },
                 enabled = pin.length == 6,
                 modifier = Modifier
                     .fillMaxWidth()
