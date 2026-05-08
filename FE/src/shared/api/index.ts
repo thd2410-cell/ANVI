@@ -301,6 +301,8 @@ export type DeleteExamResponse = {
   message: string;
 };
 
+export type DetectionTypeValue = 'SUSPICIOUS' | 'CHEATING';
+
 export type ExamStatusValue = 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 
 export type ExamInfoResponse = {
@@ -318,9 +320,74 @@ export type ExamCursorListResponse = {
   hasNext: boolean;
 };
 
+export type ExamCalendarItemResponse = {
+  date: string;
+  currentStatus: ExamStatusValue;
+};
+
+export type ExamCalendarResponse = {
+  yearMonth: string;
+  items: ExamCalendarItemResponse[];
+};
+
+export type ExamListResponse = {
+  totalElements: number;
+  totalPages: number;
+  isLast: boolean;
+  exams: ExamInfoResponse[];
+};
+
+export type ExamDetailResponse = {
+  examId: number;
+  title: string;
+  description: string | null;
+  accessUrl: string | null;
+  admissionStartAt: string | null;
+  scheduledStart: string;
+  scheduledEnd: string;
+  durationMinutes: number;
+  maxExaminees: number;
+  currentStatus: ExamStatusValue;
+  createdAt: string;
+  updatedAt: string | null;
+};
+
 export type CreateExamExamineeRequest = {
   name: string;
   email: string;
+};
+
+export type ExamExamineeInfoResponse = {
+  examineeId: number;
+  name: string;
+  email: string;
+  currentStatus: string;
+  precheckDone: boolean;
+  detectionStats: {
+    cheating: number;
+    suspicious: number;
+  };
+};
+
+export type ExamExamineeListResponse = {
+  totalElements: number;
+  totalPages: number;
+  isLast: boolean;
+  examinees: ExamExamineeInfoResponse[];
+};
+
+export type UpdateExamExamineeRequest = {
+  name: string;
+  email: string;
+};
+
+export type UpdateExamExamineeResponse = {
+  examineeId: number;
+  modifiedAt: string;
+};
+
+export type DeleteExamExamineeResponse = {
+  message: string;
 };
 
 export type CreateExamRequest = {
@@ -363,6 +430,53 @@ export function createExam(payload: CreateExamRequest) {
   return postJson<CreateExamResponse, CreateExamRequest>('/api/v1/web/exam', payload);
 }
 
+export type UpdateExamRequest = {
+  title: string;
+  description: string | null;
+  scheduledStart: string;
+  scheduledEnd: string;
+  durationMinutes: number;
+  maxExaminees: number;
+};
+
+export type UpdateExamResponse = {
+  examId: number;
+  modifiedAt: string;
+};
+
+export function updateExam(examId: number | string, payload: UpdateExamRequest) {
+  return patchJson<UpdateExamResponse, UpdateExamRequest>(`/api/v1/web/exam/${encodeURIComponent(String(examId))}`, payload);
+}
+
+export function getExamDetail(examId: number | string) {
+  return getJson<ExamDetailResponse>(`/api/v1/web/exam/${encodeURIComponent(String(examId))}`);
+}
+
+export function getExamExaminees(examId: number | string, params?: { page?: number; size?: number }) {
+  const searchParams = new URLSearchParams();
+  if (params?.page !== undefined) {
+    searchParams.set('page', String(params.page));
+  }
+  if (params?.size !== undefined) {
+    searchParams.set('size', String(params.size));
+  }
+
+  const query = searchParams.toString();
+  return getJson<ExamExamineeListResponse>(`/api/v1/web/exam/${encodeURIComponent(String(examId))}/examinee${query ? `?${query}` : ''}`);
+}
+
+export function registerExamExaminee(examId: number | string, payload: CreateExamExamineeRequest) {
+  return postJson<CreateExamExamineeResponse, CreateExamExamineeRequest>(`/api/v1/web/exam/${encodeURIComponent(String(examId))}/examinee`, payload);
+}
+
+export function updateExamExaminee(examineeId: number | string, payload: UpdateExamExamineeRequest) {
+  return patchJson<UpdateExamExamineeResponse, UpdateExamExamineeRequest>(`/api/v1/web/examinee/${encodeURIComponent(String(examineeId))}`, payload);
+}
+
+export function deleteExamExaminee(examineeId: number | string) {
+  return deleteJson<DeleteExamExamineeResponse>(`/api/v1/web/examinee/${encodeURIComponent(String(examineeId))}`);
+}
+
 export function getExamCursorList(params?: {
   status?: ExamStatusValue[];
   cursor?: string | null;
@@ -383,6 +497,108 @@ export function getExamCursorList(params?: {
   return getJson<ExamCursorListResponse>(`/api/v1/web/exam${query ? `?${query}` : ''}`);
 }
 
+export function getExamCalendar(yearMonth: string) {
+  const searchParams = new URLSearchParams({ yearMonth });
+  return getJson<ExamCalendarResponse>(`/api/v1/web/exam/calendar?${searchParams.toString()}`);
+}
+
+export function getExamsByDate(params: { date: string; page?: number; size?: number }) {
+  const searchParams = new URLSearchParams({ date: params.date });
+  if (params.page !== undefined) {
+    searchParams.set('page', String(params.page));
+  }
+  if (params.size !== undefined) {
+    searchParams.set('size', String(params.size));
+  }
+
+  return getJson<ExamListResponse>(`/api/v1/web/exam/by-date?${searchParams.toString()}`);
+}
+
 export function deleteExam(examId: number | string) {
   return deleteJson<DeleteExamResponse>(`/api/v1/web/exam/${encodeURIComponent(String(examId))}`);
+}
+
+export type DetectionLogInfoResponse = {
+  logId: number;
+  examineeId: number;
+  detectedAt: string;
+  detectionType: DetectionTypeValue;
+  vlmScenario: string;
+  confidence: number | string | null;
+  imageUrl: string | null;
+  verdict: boolean | null;
+};
+
+export type DetectionLogListResponse = {
+  totalElements: number;
+  totalPages: number;
+  isLast?: boolean;
+  last?: boolean;
+  logs: DetectionLogInfoResponse[];
+};
+
+export type DetectionLogDetailResponse = DetectionLogInfoResponse & {
+  vlmResult: string | null;
+  rawInference: string | null;
+  createdAt: string;
+};
+
+export type DetectionLogVerdictUpdatedResponse = {
+  logId: number;
+  verdict: boolean;
+  modifiedAt: string;
+};
+
+export type DetectionLogStatusHistoryItemResponse = {
+  detectionStatusId: number;
+  code: string;
+  changedAt: string;
+};
+
+export type DetectionLogStatusHistoryResponse = {
+  statusHistory: DetectionLogStatusHistoryItemResponse[];
+};
+
+export function getDetectionLogs(params?: {
+  examineeId?: number | string;
+  examId?: number | string;
+  detectionType?: DetectionTypeValue;
+  verdict?: 'pending' | 'confirmed' | 'falsePositive';
+  page?: number;
+  size?: number;
+}) {
+  const searchParams = new URLSearchParams();
+  if (params?.examineeId !== undefined) {
+    searchParams.set('examineeId', String(params.examineeId));
+  }
+  if (params?.examId !== undefined) {
+    searchParams.set('examId', String(params.examId));
+  }
+  if (params?.detectionType !== undefined) {
+    searchParams.set('detectionType', params.detectionType);
+  }
+  if (params?.verdict !== undefined) {
+    searchParams.set('verdict', String(params.verdict));
+  }
+  if (params?.page !== undefined) {
+    searchParams.set('page', String(params.page));
+  }
+  if (params?.size !== undefined) {
+    searchParams.set('size', String(params.size));
+  }
+
+  const query = searchParams.toString();
+  return getJson<DetectionLogListResponse>(`/api/v1/web/detection-log${query ? `?${query}` : ''}`);
+}
+
+export function getDetectionLogDetail(logId: number | string) {
+  return getJson<DetectionLogDetailResponse>(`/api/v1/web/detection-log/${encodeURIComponent(String(logId))}`);
+}
+
+export function updateDetectionLogVerdict(logId: number | string, verdict: boolean) {
+  return patchJson<DetectionLogVerdictUpdatedResponse, { verdict: boolean }>(`/api/v1/web/detection-log/${encodeURIComponent(String(logId))}/verdict`, { verdict });
+}
+
+export function getDetectionLogStatusHistory(logId: number | string) {
+  return getJson<DetectionLogStatusHistoryResponse>(`/api/v1/web/detection-log/${encodeURIComponent(String(logId))}/status/history`);
 }

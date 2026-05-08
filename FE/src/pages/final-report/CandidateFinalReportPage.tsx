@@ -209,7 +209,7 @@ export function CandidateFinalReportPage({
 
         <section className="mt-6 rounded-[1.8rem] border border-slate-200 bg-white p-6 shadow-[0_16px_44px_rgba(15,23,42,0.05)]">
           <h2 className="text-xl font-black">감지 이벤트 상세</h2>
-          <div className="mt-5 overflow-x-auto">
+          <div className="mt-5 scroll-smooth overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <table className="min-w-full border-separate border-spacing-y-2 text-left">
               <thead>
                 <tr className="text-sm font-extrabold text-slate-500">

@@ -1,8 +1,10 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { AppExam } from '@shared/types/admin-mock';
 import { LuActivity, LuCircleCheck, LuClipboardList, LuClock3, LuShieldAlert } from 'react-icons/lu';
 
 import type { CandidateLiveReport, CandidateReportStat, CandidateScenarioRow, CandidateSummaryRow, CandidateTimelineItem } from '../model/types';
+
+type TimelineVerdict = 'false-positive' | 'confirmed';
 
 export function CandidateLiveReportPage({
   exam,
@@ -12,6 +14,8 @@ export function CandidateLiveReportPage({
   candidateReport: CandidateLiveReport | null;
 }) {
   const timelineItemRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const timelineListRef = useRef<HTMLDivElement>(null);
+  const [timelineVerdicts, setTimelineVerdicts] = useState<Record<string, TimelineVerdict>>({});
   const statToneMap: Record<
     CandidateReportStat['tone'],
     {
@@ -97,6 +101,29 @@ export function CandidateLiveReportPage({
     medium: 'bg-amber-300',
     low: 'bg-slate-200'
   };
+
+  const getOrderedActions = (actions: string[]) => [...actions].sort((action) => (action.includes('오탐') ? -1 : 1));
+  const getActionButtonClass = (action: string) => {
+    if (action.includes('오탐')) {
+      return 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200';
+    }
+
+    if (action.includes('부정')) {
+      return 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100';
+    }
+
+    return 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50';
+  };
+  const getVerdictBadge = (verdict: TimelineVerdict) =>
+    verdict === 'false-positive'
+      ? { label: '오탐', className: 'border-slate-200 bg-slate-100 text-slate-700' }
+      : { label: '부정', className: 'border-rose-200 bg-rose-50 text-rose-700' };
+  const handleResolveTimelineItem = (itemId: string, action: string) => {
+    setTimelineVerdicts((current) => ({
+      ...current,
+      [itemId]: action.includes('오탐') ? 'false-positive' : 'confirmed'
+    }));
+  };
   const examTitle = exam.title;
   const scenarioTotal = candidateReport?.scenarioDistribution.reduce((total, row) => total + row.count, 0) ?? 0;
   const scenarioChartColors = ['#2563EB', '#F59E0B', '#EF4444', '#64748B'];
@@ -114,13 +141,14 @@ export function CandidateLiveReportPage({
       : '#E2E8F0';
   const unconfirmedEvents =
     candidateReport?.timeline
+      .filter((item) => !timelineVerdicts[item.id])
       .map((item) => ({
         ...item,
         confidence: Number(item.confidenceText.match(/(\d+)%/)?.[1] ?? 0)
       }))
       .sort((left, right) => right.confidence - left.confidence) ?? [];
   const handleFocusTimelineEvent = (eventId: string) => {
-    timelineItemRefs.current[eventId]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    timelineItemRefs.current[eventId]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' });
   };
 
   if (!candidateReport) {
@@ -183,8 +211,8 @@ export function CandidateLiveReportPage({
         </div>
       </section>
 
-      <section className="grid min-h-0 flex-1 gap-3 xl:grid-cols-[1.45fr_0.85fr]">
-        <article className="flex min-h-0 flex-col rounded-[1.5rem] border border-slate-200 bg-white p-4">
+      <section className="flex min-h-0 flex-1">
+        <article className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white p-4">
           <div className="flex shrink-0 flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
               <h3 className="text-xl font-semibold text-slate-900">감지 타임라인</h3>
@@ -197,9 +225,23 @@ export function CandidateLiveReportPage({
             </div>
           </div>
 
-          <div className="mt-5 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+          <div
+            ref={timelineListRef}
+            className="relative mt-5 flex min-h-0 flex-1 scroll-smooth gap-4 overflow-x-auto pb-2 pl-6 pr-4 pt-12 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            onWheel={(event) => {
+              const container = timelineListRef.current;
+              if (!container || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+                return;
+              }
+
+              event.preventDefault();
+              container.scrollBy({ left: event.deltaY, behavior: 'smooth' });
+            }}
+          >
             {candidateReport.timeline.map((item) => {
               const tone = timelineToneMap[item.tone];
+              const verdict = timelineVerdicts[item.id];
+              const verdictBadge = verdict ? getVerdictBadge(verdict) : null;
 
               return (
                 <div
@@ -207,27 +249,31 @@ export function CandidateLiveReportPage({
                   ref={(node) => {
                     timelineItemRefs.current[item.id] = node;
                   }}
-                  className="relative scroll-mt-2 pl-7"
+                  className="relative flex w-[22rem] shrink-0 flex-col"
                 >
-                  <span className={`absolute left-0 top-1.5 h-3 w-3 rounded-full ${tone.dot}`} />
-                  <div className="absolute left-[5px] top-5 h-[calc(100%-0.25rem)] w-px bg-slate-200" />
-                  <div className="mb-2 text-sm font-bold text-slate-500">{item.time}</div>
-                  <div className={`rounded-[1.5rem] border p-4 ${tone.card}`}>
+                  <span className={`absolute -top-[35px] left-0 z-10 h-3.5 w-3.5 rounded-full border-2 border-white ${tone.dot} shadow-sm`} />
+                  <span className="absolute -top-[2.75rem] left-5 z-10 whitespace-nowrap text-xs font-bold text-slate-500">{item.time}</span>
+                  <div className={`relative flex min-h-full flex-col rounded-[1.5rem] border p-4 ${tone.card}`}>
+                    {verdictBadge ? (
+                      <span className={`absolute right-4 top-4 rounded-full border px-3 py-1 text-xs font-black ${verdictBadge.className}`}>
+                        {verdictBadge.label}
+                      </span>
+                    ) : null}
                     <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                      <div className="flex-1">
+                      <div className="min-w-0 flex-1 pr-14">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${tone.badge}`}>{item.category}</span>
-                          <h4 className="text-lg font-semibold text-slate-900">{item.title}</h4>
                         </div>
-                        <p className="mt-3 text-sm leading-6 text-slate-600">{item.description}</p>
-                        <p className="mt-2 text-sm font-semibold text-slate-500">{item.confidenceText}</p>
+                        <h4 className="mt-1.5 text-lg font-semibold text-slate-900">{item.title}</h4>
+                        <p className="mt-2 min-h-[4.5rem] text-sm leading-6 text-slate-600">{item.description}</p>
+                        <p className="mt-1 text-sm font-semibold text-slate-500">{item.confidenceText}</p>
                       </div>
                       <div className="hidden">
-                        {item.actions.map((action) => (
+                        {getOrderedActions(item.actions).map((action) => (
                           <button
                             key={action}
                             type="button"
-                            className={`rounded-full border border-current/10 bg-white px-4 py-2 text-sm font-semibold ${tone.action}`}
+                            className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${getActionButtonClass(action)}`}
                           >
                             {action}
                           </button>
@@ -235,30 +281,39 @@ export function CandidateLiveReportPage({
                       </div>
                     </div>
 
-                    <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                      <div className="flex h-28 w-40 shrink-0 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-100 text-sm font-semibold text-slate-400">
-                        이미지 없음
+                    <div className="mt-2 flex flex-1 flex-col gap-3">
+                      <div className="flex min-h-10 flex-wrap justify-end gap-2">
+                        {!verdict ? (
+                          <>
+                          {getOrderedActions(item.actions).map((action) => (
+                            <button
+                              key={action}
+                              type="button"
+                              onClick={() => handleResolveTimelineItem(item.id, action)}
+                              className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${getActionButtonClass(action)}`}
+                            >
+                              {action}
+                            </button>
+                          ))}
+                          </>
+                        ) : null}
                       </div>
-                      <div className="flex flex-wrap justify-end gap-2">
-                        {item.actions.map((action) => (
-                          <button
-                            key={action}
-                            type="button"
-                            className={`rounded-full border border-current/10 bg-white px-4 py-2 text-sm font-semibold ${tone.action}`}
-                          >
-                            {action}
-                          </button>
-                        ))}
+                      <div className="mt-auto flex aspect-square w-full shrink-0 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-100 text-sm font-semibold text-slate-400">
+                        이미지 없음
                       </div>
                     </div>
                   </div>
                 </div>
               );
             })}
+            <div
+              className="pointer-events-none absolute left-6 top-5 h-px bg-slate-200"
+              style={{ width: `calc(${candidateReport.timeline.length} * 22rem + ${Math.max(candidateReport.timeline.length - 1, 0)} * 1rem)` }}
+            />
           </div>
         </article>
 
-        <div className="flex min-h-0 flex-col gap-3 overflow-hidden">
+        <div className="hidden">
           <article className="shrink-0 rounded-[1.5rem] border border-slate-200 bg-white p-4">
             <h3 className="text-xl font-semibold text-slate-900">처리 현황</h3>
             <div className="mt-5 space-y-3">
@@ -281,36 +336,41 @@ export function CandidateLiveReportPage({
             </div>
           </article>
 
-          <article className="flex min-h-0 flex-1 flex-col rounded-[1.5rem] border border-slate-200 bg-white p-4">
+          <article className="flex min-h-0 flex-1 flex-col rounded-[1.5rem] border border-slate-200 bg-white p-3">
             <div className="shrink-0">
-              <h3 className="text-xl font-semibold text-slate-900">미확인 이벤트</h3>
+              <h3 className="text-lg font-semibold text-slate-900">미확인 이벤트</h3>
             </div>
-            <div className="mt-3 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
+            <div className="mt-2 min-h-0 flex-1 scroll-smooth space-y-1 overflow-y-auto pr-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {unconfirmedEvents.map((event) => {
                 const tone = timelineToneMap[event.tone];
 
                 return (
-                  <div key={event.id} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
+                  <button
+                    key={event.id}
+                    type="button"
+                    onClick={() => handleFocusTimelineEvent(event.id)}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-left transition hover:bg-slate-100"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className={`h-2 w-2 shrink-0 rounded-full ${tone.dot}`} />
-                          <p className="truncate text-sm font-bold text-slate-900">{event.title}</p>
+                          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} />
+                          <p className="truncate text-xs font-bold text-slate-900">{event.title}</p>
                         </div>
-                        <p className="mt-1 text-[11px] font-semibold text-slate-500">{event.time} · {event.category}</p>
+                        <p className="mt-0.5 truncate text-[10px] font-semibold text-slate-500">{event.time} · {event.category}</p>
                       </div>
-                      <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] font-black text-blue-600">{event.confidence}%</span>
+                      <span className="shrink-0 rounded-full bg-white px-1.5 py-0.5 text-[10px] font-black text-blue-600">{event.confidence}%</span>
                     </div>
-                    <div className="mt-2 flex justify-end">
+                    <div className="hidden">
                       <button
                         type="button"
                         onClick={() => handleFocusTimelineEvent(event.id)}
-                        className="rounded-full bg-blue-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-blue-500"
+                        className="rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white transition hover:bg-blue-500"
                       >
                         확인하기
                       </button>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
