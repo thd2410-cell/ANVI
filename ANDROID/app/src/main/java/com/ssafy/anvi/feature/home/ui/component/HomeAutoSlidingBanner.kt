@@ -40,19 +40,19 @@ private val bannerSlides = listOf(
         title = "실시간 AI 시험 모니터링",
         subtitle = "응시 환경을 자동 감지하고 이상 상황을 빠르게 확인합니다.",
         colors = listOf(Color(0xFF6AB7FF), Color(0xFF0A3E78)),
-        imageRes = R.drawable.ondevice_ad,
+        imageRes = R.drawable.home_ad_1,
     ),
     BannerSlide(
         title = "간편 인증과 본인 확인",
         subtitle = "시험 시작 전 필요한 인증 절차를 화면 안에서 안내합니다.",
         colors = listOf(Color(0xFF87D7C8), Color(0xFF21466C)),
-        imageRes = R.drawable.ai_test_ad,
+        imageRes = R.drawable.home_ad_2,
     ),
     BannerSlide(
         title = "환경 점검까지 한 번에",
         subtitle = "카메라와 주변 환경도 함께 설정해 안정적인 응시를 돕습니다.",
         colors = listOf(Color(0xFFFFD57A), Color(0xFF1E5F6B)),
-        imageRes = R.drawable.anvi_main_ad,
+        imageRes = R.drawable.home_ad_3,
     )
 )
 

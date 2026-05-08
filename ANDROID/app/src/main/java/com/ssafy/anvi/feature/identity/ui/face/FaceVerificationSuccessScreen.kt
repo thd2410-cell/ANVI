@@ -23,11 +23,14 @@ import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
 import com.ssafy.anvi.feature.identity.ui.component.IdentityFlowTopBar
 
+// 성공 화면의 하단 버튼은 동일한 클릭 콜백을 사용
+// 진입 mode와 인증 결과에 따라 표시 문구만 다르게 주입
 @Composable
 fun FaceVerificationSuccessScreen(
     name: String,
     birthDate: String,
     isMatched: Boolean,
+    actionButtonText: String,
     onBackClick: () -> Unit,
     onHomeClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -78,7 +81,11 @@ fun FaceVerificationSuccessScreen(
                     color = if (isMatched) AppColors.successText else AppColors.errorText,
                 )
                 Text(
-                    text = if (isMatched) "얼굴과 신분증 정보가 일치합니다" else "얼굴과 신분증 정보가 일치하지 않습니다",
+                    text = if (isMatched) {
+                        "얼굴과 신분증 정보가 일치합니다."
+                    } else {
+                        "얼굴과 신분증 정보가 일치하지 않습니다."
+                    },
                     style = AppTypographyTokens.bodySmall,
                     color = if (isMatched) AppColors.successText else AppColors.errorText,
                 )
@@ -110,8 +117,10 @@ fun FaceVerificationSuccessScreen(
                     contentColor = AppColors.textInverse,
                 ),
             ) {
+
+                // 문구만 상위 라우트에서 결정하도록 해서 상황별 문구 변경
                 Text(
-                    text = "홈으로",
+                    text = actionButtonText,
                     style = AppTypographyTokens.bodyStrong,
                     modifier = Modifier.padding(vertical = AppSpacing.smPlus),
                 )
