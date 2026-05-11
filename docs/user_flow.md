@@ -356,7 +356,7 @@
       ├─ 서버 처리
       │   ├─ 시험 상태 변경 : EXAM_IN_PROGRESS → EXAM_COMPLETED
       │   ├─ 미접속 응시자 상태 : EXAMINEE_REGISTERED → EXAMINEE_ABSENT (결석)
-      │   └─ SSE 이벤트 EXAM_ENDED 브로드캐스트
+      │   └─ SSE 이벤트 EXAM_COMPLETED 브로드캐스트
       │
       └─ 응시자 앱에서 시험 종료 화면 표시
 ```

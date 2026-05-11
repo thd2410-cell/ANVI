@@ -33,10 +33,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.lang.reflect.Field;
 import java.time.LocalDate;
+import java.util.Map;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -63,6 +65,8 @@ class ExamServiceTest {
     @Mock private DeviceService deviceService;
     @Mock private ExamineeService examineeService;
     @Mock private ApplicationEventPublisher applicationEventPublisher;
+    @SuppressWarnings("unchecked")
+    @Mock private RedisTemplate<String, Object> redisTemplate;
 
     @InjectMocks
     private ExamService examService;
@@ -403,6 +407,57 @@ class ExamServiceTest {
                 PROCTOR_ID, EXAM_ID, changeStatusRequest(ExamStatusCode.IN_PROGRESS.dbCode())))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.EXAM_INVALID_STATUS_TRANSITION);
+    }
+
+    @Test
+    @DisplayName("SCHEDULED → IN_PROGRESS 전이 시 EXAM_STARTED 채널로 Redis 이벤트가 발행된다.")
+    void changeStatus_InProgress_PublishesEXAM_STARTED() {
+        // given
+        Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.of(statusOf(exam, ExamStatusCode.SCHEDULED.dbCode())));
+        given(examStatusRepository.save(any(ExamStatus.class))).willAnswer(inv -> inv.getArgument(0));
+
+        // when
+        examService.changeStatus(PROCTOR_ID, EXAM_ID, changeStatusRequest(ExamStatusCode.IN_PROGRESS.dbCode()));
+
+        // then
+        verify(redisTemplate).convertAndSend(eq("EXAM_STARTED"), any(Map.class));
+    }
+
+    @Test
+    @DisplayName("IN_PROGRESS → COMPLETED 전이 시 EXAM_COMPLETED 채널로 Redis 이벤트가 발행된다.")
+    void changeStatus_Completed_PublishesEXAM_COMPLETED() {
+        // given
+        Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.of(statusOf(exam, ExamStatusCode.IN_PROGRESS.dbCode())));
+        given(examStatusRepository.save(any(ExamStatus.class))).willAnswer(inv -> inv.getArgument(0));
+
+        // when
+        examService.changeStatus(PROCTOR_ID, EXAM_ID, changeStatusRequest(ExamStatusCode.COMPLETED.dbCode()));
+
+        // then
+        verify(redisTemplate).convertAndSend(eq("EXAM_COMPLETED"), any(Map.class));
+    }
+
+    @Test
+    @DisplayName("SCHEDULED → CANCELLED 전이 시 EXAM_CANCELLED 채널로 Redis 이벤트가 발행된다.")
+    void changeStatus_Cancelled_PublishesEXAM_CANCELLED() {
+        // given
+        Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.of(statusOf(exam, ExamStatusCode.SCHEDULED.dbCode())));
+        given(examStatusRepository.save(any(ExamStatus.class))).willAnswer(inv -> inv.getArgument(0));
+
+        // when
+        examService.changeStatus(PROCTOR_ID, EXAM_ID, changeStatusRequest(ExamStatusCode.CANCELLED.dbCode()));
+
+        // then
+        verify(redisTemplate).convertAndSend(eq("EXAM_CANCELLED"), any(Map.class));
     }
 
     // ============================================================ getExamDetail
