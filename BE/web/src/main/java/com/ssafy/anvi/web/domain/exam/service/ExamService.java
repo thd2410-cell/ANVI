@@ -4,6 +4,7 @@ import com.ssafy.anvi.web.domain.exam.dto.ExamRequestDto;
 import com.ssafy.anvi.web.domain.exam.dto.ExamResponseDto;
 import com.ssafy.anvi.web.domain.exam.entity.Exam;
 import com.ssafy.anvi.web.domain.exam.entity.ExamStatus;
+import com.ssafy.anvi.web.domain.exam.event.ExamCompletedEvent;
 import com.ssafy.anvi.web.domain.exam.type.ExamStatusCode;
 import com.ssafy.anvi.web.domain.exam.repository.ExamRepository;
 import com.ssafy.anvi.web.domain.exam.repository.ExamStatusRepository;
@@ -22,6 +23,7 @@ import com.ssafy.anvi.web.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -60,6 +62,7 @@ public class ExamService {
     private final DetectionLogRepository detectionLogRepository;
     private final DeviceService deviceService;
     private final ExamineeService examineeService;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     /**
      * self-proxy 주입 — facade createExam 이 self.createExamCore 를 호출해야
@@ -300,6 +303,15 @@ public class ExamService {
         }
 
         ExamStatus saved = examStatusRepository.save(ExamStatus.of(exam, target.dbCode()));
+
+        // EXM_CMP 전이 시 응시자별 PDF 리포트 일괄 발송 trigger.
+        // listener(ReportService.onExamCompleted)는
+        // @TransactionalEventListener(AFTER_COMMIT)라서 본 메서드의 트랜잭션이 커밋된 후에 실행됨.
+        // 커밋 실패 시 발송도 안 일어남.
+        if (target == ExamStatusCode.COMPLETED) {
+            applicationEventPublisher.publishEvent(new ExamCompletedEvent(exam.getId()));
+        }
+
         return ExamResponseDto.StatusChanged.from(saved);
     }
 
