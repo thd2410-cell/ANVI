@@ -4,7 +4,7 @@ spring:
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      ddl-auto: update
     show-sql: true
   data:
     redis:
@@ -16,6 +16,10 @@ aws:
     bucket-name: my-bucket-name
     region: ap-northeast-2
 
-
 server:
-  port: 9090
+  port: 8090
+
+logging:
+  level:
+    com.ssafy.anvi.app.global.redis: DEBUG
+    com.ssafy.anvi.app.global.sse: DEBUG

@@ -17,10 +17,11 @@ services:
     networks:
       - anvi-net
 
-  # 2. Redis (세션 캐싱 및 실시간 메시징)
-  redis:
+  # 2. Redis (세션 캐싱 및 실시간 메시징) // HA를 위해 Redis sentinel 방식 사용
+  # Redis Master
+  redis-master:
     image: redis:7-alpine
-    container_name: anvi-redis
+    container_name: anvi-redis-master
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
@@ -28,6 +29,63 @@ services:
     networks:
       - anvi-net
     command: redis-server --appendonly yes # 디스크에 데이터 백업 (안전성 강화)
+
+  # Redis Replica (Master 복제본)
+  redis-replica:
+    image: redis:7-alpine
+    container_name: anvi-redis-replica
+    networks:
+      - anvi-net
+    command: redis-server --replicaof redis-master 6379 --appendonly yes
+
+  # Redis Sentinel 1 (Master 감시 + Fallover 투표)
+  redis-sentinel-1:
+    image: redis:7-alpine
+    continaer_name: anvi-redis-sentinel-1
+    ports:
+      - "127.0.0.1:26379:26379"
+    networks:
+      - anvi-net
+    command: >
+      sh -c "echo 'port 26379' > /tmp/sentinel.conf &&
+             echo 'sentinel monitor mymaster redis-master 6379 2' >> /tmp/sentinel.conf &&
+             echo 'sentinel down-after-milliseconds mymaster 5000' >> /tmp/sentinel.conf &&
+             echo 'sentinel failover-timeout mymaster 10000' >> /tmp/sentinel.conf &&
+             echo 'sentinel parallel-syncs mymaster 1' >> /tmp/sentinel.conf &&
+             redis-sentinel /tmp/sentinel.conf"
+  
+  # Redis Sentinel 2
+  redis-sentinel-2:
+    image: redis:7-alpine
+    container_name: anvi-redis-sentinel-2
+    ports:
+      - "127.0.0.1:26380:26379"
+    networks:
+      - anvi-net
+    command: >
+      sh -c "echo 'port 26379' > /tmp/sentinel.conf &&
+             echo 'sentinel monitor mymaster redis-master 6379 2' >> /tmp/sentinel.conf &&
+             echo 'sentinel down-after-milliseconds mymaster 5000' >> /tmp/sentinel.conf &&
+             echo 'sentinel failover-timeout mymaster 10000' >> /tmp/sentinel.conf &&
+             echo 'sentinel parallel-syncs mymaster 1' >> /tmp/sentinel.conf &&
+             redis-sentinel /tmp/sentinel.conf"
+  
+  # Redis Sentinel 3
+  redis-sentinel-3:
+    image: redis:7-alpine
+    container_name: anvi-redis-sentinel-3
+    ports:
+      - "127.0.0.1:26381:26379"
+    networks:
+      - anvi-net
+    command: >
+      sh -c "echo 'port 26379' > /tmp/sentinel.conf &&
+             echo 'sentinel monitor mymaster redis-master 6379 2' >> /tmp/sentinel.conf &&
+             echo 'sentinel down-after-milliseconds mymaster 5000' >> /tmp/sentinel.conf &&
+             echo 'sentinel failover-timeout mymaster 10000' >> /tmp/sentinel.conf &&
+             echo 'sentinel parallel-syncs mymaster 1' >> /tmp/sentinel.conf &&
+             redis-sentinel /tmp/sentinel.conf"
+
 
   # 3. Nginx (리버스 프록시 및 SSL 설정)
   nginx:
@@ -59,9 +117,8 @@ services:
       DB_URL: ${DB_URL}
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
-      REDIS_HOST: ${REDIS_HOST}
-      REDIS_PORT: ${REDIS_PORT}
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_SENTINEL_MASTER: ${REDIS_SENTINEL_MASTER}
+      REDIS_SENTINEL_NODES: ${REDIS_SENTINEL_NODES}
       AWS_ACCESS_KEY_ID: ${APP_AWS_ACCESS_KEY_ID}
       AWS_SECRET_ACCESS_KEY: ${APP_AWS_SECRET_ACCESS_KEY}
       AWS_REGION: ${AWS_REGION}
@@ -79,9 +136,8 @@ services:
       DB_URL: ${DB_URL}
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
-      REDIS_HOST: ${REDIS_HOST}
-      REDIS_PORT: ${REDIS_PORT}
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_SENTINEL_MASTER: ${REDIS_SENTINEL_MASTER}
+      REDIS_SENTINEL_NODES: ${REDIS_SENTINEL_NODES}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY}
       MAIL_HOST: ${MAIL_HOST}
       MAIL_PORT: ${MAIL_PORT}
