@@ -17,6 +17,11 @@ public interface DetectionLogRepository extends JpaRepository<DetectionLog, Inte
     Optional<DetectionLog> findByIdAndDeletedFalse(Integer id);
 
     /**
+     * 응시자 1명의 감지 로그 중 부정 확정만 시간 ASC 정렬해 반환.
+     */
+    List<DetectionLog> findByExamineeIdAndVerdictTrueAndDeletedFalseOrderByDetectedAtAsc(Integer examineeId);
+
+    /**
      * 목록 — examineeId / examId / detectionType / verdictFilter nullable 필터 + offset paging.
      * native query 채택 — JPQL 의 enum 비교는 FQCN 명시 필요 + Hibernate 버전별 quirk 회피.
      * verdictFilter는 VerdictFilter의 name() 문자열.

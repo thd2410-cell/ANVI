@@ -63,6 +63,10 @@ public enum ErrorCode {
     // Precheck
     PRECHECK_NOT_PERFORMED(HttpStatus.NOT_FOUND, "PRECHECK-001", "응시자가 아직 사전 점검을 수행하지 않았습니다."),
 
+    // Report
+    REPORT_EXAM_NOT_COMPLETED(HttpStatus.CONFLICT, "REPORT-001", "시험이 COMPLETED 상태가 아닙니다."),
+    REPORT_NO_EXAMINEES(HttpStatus.BAD_REQUEST, "REPORT-002", "발송 대상 응시자가 없습니다."),
+
     // Example Domain
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON-004", "요청한 리소스를 찾을 수 없습니다.");
 

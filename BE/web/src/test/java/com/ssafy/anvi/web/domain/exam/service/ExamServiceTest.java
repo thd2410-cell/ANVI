@@ -4,6 +4,7 @@ import com.ssafy.anvi.web.domain.exam.dto.ExamRequestDto;
 import com.ssafy.anvi.web.domain.exam.dto.ExamResponseDto;
 import com.ssafy.anvi.web.domain.exam.entity.Exam;
 import com.ssafy.anvi.web.domain.exam.entity.ExamStatus;
+import com.ssafy.anvi.web.domain.exam.event.ExamCompletedEvent;
 import com.ssafy.anvi.web.domain.exam.type.ExamStatusCode;
 import com.ssafy.anvi.web.domain.exam.repository.ExamRepository;
 import com.ssafy.anvi.web.domain.exam.repository.ExamStatusRepository;
@@ -27,6 +28,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -60,6 +62,7 @@ class ExamServiceTest {
     @Mock private DetectionLogRepository detectionLogRepository;
     @Mock private DeviceService deviceService;
     @Mock private ExamineeService examineeService;
+    @Mock private ApplicationEventPublisher applicationEventPublisher;
 
     @InjectMocks
     private ExamService examService;
@@ -311,7 +314,7 @@ class ExamServiceTest {
 
     // ============================================================ changeStatus
     @Test
-    @DisplayName("SCHEDULED → IN_PROGRESS 전이가 허용되어 새 이력이 저장된다.")
+    @DisplayName("SCHEDULED → IN_PROGRESS 전이가 허용되어 새 이력이 저장된다 + EXM_CMP 가 아니므로 ExamCompletedEvent publish 안 함.")
     void changeStatus_ScheduledToInProgress_SavesNewStatus() {
         // Given
         Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
@@ -328,6 +331,48 @@ class ExamServiceTest {
 
         // Then
         assertThat(result.getStatusCode()).isEqualTo(ExamStatusCode.IN_PROGRESS.dbCode());
+        verify(applicationEventPublisher, never()).publishEvent(any(ExamCompletedEvent.class));
+    }
+
+    @Test
+    @DisplayName("IN_PROGRESS → COMPLETED 전이 시 ExamCompletedEvent 가 publish 된다.")
+    void changeStatus_InProgressToCompleted_PublishesEvent() {
+        // Given
+        Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.of(statusOf(exam, ExamStatusCode.IN_PROGRESS.dbCode())));
+        given(examStatusRepository.save(any(ExamStatus.class)))
+                .willAnswer(inv -> inv.getArgument(0));
+
+        ExamRequestDto.ChangeStatus request = changeStatusRequest(ExamStatusCode.COMPLETED.dbCode());
+
+        // When
+        examService.changeStatus(PROCTOR_ID, EXAM_ID, request);
+
+        // Then
+        ArgumentCaptor<ExamCompletedEvent> captor = ArgumentCaptor.forClass(ExamCompletedEvent.class);
+        verify(applicationEventPublisher, times(1)).publishEvent(captor.capture());
+        assertThat(captor.getValue().examId()).isEqualTo(EXAM_ID);
+    }
+
+    @Test
+    @DisplayName("SCHEDULED → CANCELLED 전이는 정상 저장되지만 ExamCompletedEvent 는 publish 되지 않는다.")
+    void changeStatus_ScheduledToCancelled_DoesNotPublishEvent() {
+        // Given
+        Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.of(statusOf(exam, ExamStatusCode.SCHEDULED.dbCode())));
+        given(examStatusRepository.save(any(ExamStatus.class)))
+                .willAnswer(inv -> inv.getArgument(0));
+
+        // When
+        examService.changeStatus(PROCTOR_ID, EXAM_ID,
+                changeStatusRequest(ExamStatusCode.CANCELLED.dbCode()));
+
+        // Then
+        verify(applicationEventPublisher, never()).publishEvent(any(ExamCompletedEvent.class));
     }
 
     @Test

@@ -6,6 +6,7 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -38,6 +39,64 @@ public class MailService {
             log.error("mail send failed to={}", to, e);
             throw new BusinessException(ErrorCode.MAIL_SEND_FAILED);
         }
+    }
+
+    /**
+     * 응시자 리포트 PDF 첨부 메일 발송.
+     * SMTP 전송 실패 시 BusinessException(MAIL_SEND_FAILED)를 throw
+     */
+    public void sendExamineeReport(ExamineeReportMail mail) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            // multipart=true 첨부 가능
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(mailProperties.from(), mailProperties.fromName());
+            helper.setTo(mail.to());
+            helper.setSubject("[ANVI] 시험 리포트 안내 — " + nullSafe(mail.examTitle()));
+            helper.setText(buildExamineeReportHtml(mail), true);
+            helper.addAttachment(mail.pdfFileName(),
+                    new ByteArrayResource(mail.pdfBytes()), "application/pdf");
+            mailSender.send(message);
+        } catch (MessagingException | UnsupportedEncodingException | MailException e) {
+            throw new BusinessException(ErrorCode.MAIL_SEND_FAILED);
+        }
+    }
+
+    /**
+     * 응시자 리포트 안내 본문 HTML.
+     * 본문에는 PDF가 첨부되어 있다는 안내 + 이의 제기 회신 가능한 감독관 이메일 표기.
+     */
+    private String buildExamineeReportHtml(ExamineeReportMail mail) {
+        String safeName = nullSafe(mail.examineeName());
+        String safeTitle = nullSafe(mail.examTitle());
+        String safeProctorName = nullSafe(mail.proctorName());
+        String safeProctorEmail = nullSafe(mail.proctorEmail());
+        return """
+                <div style="background-color: #E6F1FB; padding: 50px 20px; font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; text-align: center;">
+                  <div style="max-width: 540px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.05); border: 1px solid #DDDDDD;">
+                    <div style="background-color: #1F5F97; padding: 24px;">
+                      <h2 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: bold; letter-spacing: 1px;">ANVI</h2>
+                    </div>
+                    <div style="padding: 36px 30px; text-align: left;">
+                      <h3 style="margin: 0 0 16px 0; color: #333333; font-size: 20px;">시험 리포트 안내</h3>
+                      <p style="color: #555555; font-size: 15px; line-height: 1.6; margin: 0 0 18px 0;">
+                        <b>%s</b>님, 안녕하세요.<br>
+                        <b>%s</b> 시험 결과 리포트가 첨부되어 있습니다. 첨부된 PDF 파일을 확인해 주세요.
+                      </p>
+                      <p style="color: #555555; font-size: 14px; line-height: 1.6; margin: 0 0 18px 0;">
+                        리포트 결과에 대한 이의가 있으신 경우, 아래 감독관 이메일로 직접 회신 부탁드립니다.
+                      </p>
+                      <div style="background-color: #F7F9FC; border-radius: 8px; padding: 14px 18px; margin-bottom: 20px;">
+                        <p style="margin: 4px 0; color: #444; font-size: 14px;"><b>감독관</b> : %s</p>
+                        <p style="margin: 4px 0; color: #444; font-size: 14px;"><b>회신 이메일</b> : %s</p>
+                      </div>
+                      <p style="color: #888888; font-size: 12px; margin-top: 25px; border-top: 1px solid #F7F7F8; padding-top: 20px;">
+                        본 메일은 발신 전용입니다. 이의 제기는 위 감독관 이메일로 회신해 주세요.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                """.formatted(safeName, safeTitle, safeProctorName, safeProctorEmail);
     }
 
     /**

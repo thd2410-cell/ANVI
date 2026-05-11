@@ -18,6 +18,9 @@ server:
 
 anvi:
   base-url: ${ANVI_BASE_URL:http://localhost:9090}
+  s3:
+    region: ${ANVI_S3_REGION:ap-northeast-2}
+    bucket: ${ANVI_S3_BUCKET:anvi-s3-bucket-220438080952-ap-northeast-2-an}
 
 springdoc:
   api-docs:
