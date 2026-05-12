@@ -23,7 +23,7 @@ import com.ssafy.anvi.feature.monitoring.data.StepStatus
  *
  * 표시 항목:
  * - 현재 stage (IDLE / PROCESSING / SENDING)
- * - 마지막 감지된 객체 + 시선
+ * - 마지막 감지된 객체
  * - VLM / Blur 단계별 상태와 latency
  * - 누적 전송 / busy-skip / 부정-아님-skip 카운터
  * - 마지막 evidence 의 VLM judgement (category·title·confidence)
@@ -55,7 +55,7 @@ fun ProctoringDebugOverlay(
         }
         state.latestDetection?.let { d ->
             Text(
-                "감지: ${d.className} (${(d.score * 100).toInt()}%) · 시선: ${state.latestGaze}",
+                "감지: ${d.className} (${(d.score * 100).toInt()}%)",
                 color = Color.White,
                 fontSize = 11.sp,
             )

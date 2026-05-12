@@ -32,7 +32,6 @@ data class VlmJudgement(
  *
  * @property timestamp evidence 생성 시각 (epoch ms)
  * @property detection YOLO 가 감지한 부정 객체 단일 건
- * @property gaze GazeDetector 가 산출한 응시자 시선 방향 텍스트 (디버그·메타데이터. 현재 VLM 프롬프트엔 미사용)
  * @property vlmRawResponse VLM 의 원문 응답 (디버깅·감사용 보존)
  * @property judgement vlmRawResponse 를 JSON 파싱한 구조화 결과. 파싱 실패 시 null.
  * @property blurredImageJpeg FaceBlurEngine 으로 비식별화된 프레임 (JPG q80)
@@ -42,7 +41,6 @@ data class VlmJudgement(
 data class ProctoringEvidence(
     val timestamp: Long,
     val detection: DetectionResult,
-    val gaze: String,
     val vlmRawResponse: String,
     val judgement: VlmJudgement?,
     val blurredImageJpeg: ByteArray,
@@ -74,7 +72,6 @@ data class ProctoringEvidence(
         return JSONObject().apply {
             put("timestamp", timestamp)
             put("detection", detectionObj)
-            put("gaze", gaze)
             put("vlmRawResponse", vlmRawResponse)
             put("judgement", judgementObj ?: JSONObject.NULL)
             put("vlmLatencyMs", vlmLatencyMs)
@@ -88,7 +85,6 @@ data class ProctoringEvidence(
         if (other !is ProctoringEvidence) return false
         return timestamp == other.timestamp &&
             detection == other.detection &&
-            gaze == other.gaze &&
             vlmRawResponse == other.vlmRawResponse &&
             judgement == other.judgement &&
             vlmLatencyMs == other.vlmLatencyMs &&
@@ -99,7 +95,6 @@ data class ProctoringEvidence(
     override fun hashCode(): Int {
         var result = timestamp.hashCode()
         result = 31 * result + detection.hashCode()
-        result = 31 * result + gaze.hashCode()
         result = 31 * result + vlmRawResponse.hashCode()
         result = 31 * result + (judgement?.hashCode() ?: 0)
         result = 31 * result + vlmLatencyMs.hashCode()

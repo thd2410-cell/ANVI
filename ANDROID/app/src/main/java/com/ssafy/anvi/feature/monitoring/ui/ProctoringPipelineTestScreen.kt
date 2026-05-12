@@ -143,7 +143,6 @@ fun ProctoringPipelineTestScreen(onBack: () -> Unit) {
                             pipeline.process(
                                 frame = upright,
                                 detection = fakeDetection,
-                                gazeDirection = "정면 주시 (테스트)",
                             )
                         }
                     },

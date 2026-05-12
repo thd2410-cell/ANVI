@@ -129,7 +129,7 @@ class PostureValidator {
     private fun DetectionResult.toBBox() = BBox(xmin, ymin, xmax, ymax)
 
     companion object {
-        // ANVI 부정행위 탐지 모델(yolo26n_int8.tflite, 8 클래스)을 사용한다.
+        // ANVI 부정행위 탐지 모델(yolo26n_fp16.tflite, 8 클래스)을 사용한다.
         // 라벨 examinee / extra_person / laptop 모두 멘토 제공 모델에 포함되어 있어 별도 검출기 도입 없이 그대로 활용 가능.
         // ObjectDetector.ANVI_CLASSES 가 변경(추가/재정렬)될 가능성에 대비해 인덱스 + 이름을 둘 다 매칭한다.
         // (공개 COCO YOLO 로 폴백할 경우 person/laptop 만 있고 extra_person 분류가 사라지므로 인원수 카운트 기반 검사로 전환해야 함.)

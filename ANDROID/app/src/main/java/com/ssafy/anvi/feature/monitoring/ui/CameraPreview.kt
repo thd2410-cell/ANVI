@@ -7,9 +7,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -30,91 +28,95 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import android.graphics.Bitmap
-import com.ssafy.anvi.core.ai.FaceAnalysisEngine
-import com.ssafy.anvi.core.ai.GazeDetector
 import com.ssafy.anvi.feature.monitoring.data.DetectionResult
 import com.ssafy.anvi.feature.monitoring.data.ObjectDetector
 import java.util.concurrent.Executors
 
 private const val TAG = "CameraPreview"
 
+// VLM 호출 debouncing 파라미터.
+// YOLO 프레임 주기(약 0.5초) 기준으로 3초 윈도우 = 최대 6 frame, 임계 5회.
+// → 윈도우 내 5 frame 이상 같은 클래스 부정 객체가 잡혀야 VLM 발화 (mis-detect 1~2 frame 흡수).
+private const val THREAT_WINDOW_MS = 3000L
+private const val THREAT_COUNT_THRESHOLD = 5
+
 @Composable
 fun CameraPreview(
     modifier: Modifier = Modifier,
-    onCheatingDetected: ((Bitmap, DetectionResult, String) -> Boolean)? = null
+    onCheatingDetected: ((Bitmap, DetectionResult) -> Boolean)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var detections by remember { mutableStateOf(emptyList<DetectionResult>()) }
-    var currentGaze by remember { mutableStateOf("분석 중...") }
-    var threatStartTime by remember { mutableStateOf<Long?>(null) }
-    var isThreatActive by remember { mutableStateOf(false) }
     var triggeredThreats by remember { mutableStateOf(setOf<String>()) }
 
     // 분석기 스레드에서 가장 최근 frame 을 onDetections 콜백이 읽을 수 있도록 보관
     val latestFrameHolder = remember { arrayOfNulls<Bitmap>(1) }
+
+    // 클래스별 debouncing 상태:
+    // - threatCounts[cls] = 현재 윈도우 내 누적 감지 횟수
+    // - threatWindowStarts[cls] = 윈도우 시작 시각 (ms). now-start > THREAT_WINDOW_MS 면 윈도우 만료 → 카운트 리셋
+    // VLM 발화 조건: 윈도우 내 카운트 >= THREAT_COUNT_THRESHOLD 이고 아직 triggeredThreats 에 없을 때
+    val threatCounts = remember { mutableMapOf<String, Int>() }
+    val threatWindowStarts = remember { mutableMapOf<String, Long>() }
+
+    var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_FRONT) }
 
     val objectDetector = remember {
         ObjectDetector(context).apply {
             onDetections = { results ->
                 detections = results
 
-                val currentThreats = results.filter {
-                    it.className == "cell phone" || it.className == "book" || it.className == "laptop"
-                }
+                // ObjectDetector 가 정의한 부정 클래스 ID 셋 (book, cell_phone, earphone,
+                // extra_person, mask, smartwatch). examinee/laptop 은 정상.
+                val currentThreats = results.filter { it.classId in ObjectDetector.ANVI_CHEATING_CLASS_IDS }
 
-                if (currentThreats.isNotEmpty()) {
-                    if (threatStartTime == null) {
-                        threatStartTime = System.currentTimeMillis()
-                    } else if (System.currentTimeMillis() - threatStartTime!! >= 500L) {
-                        isThreatActive = true
+                if (currentThreats.isEmpty()) {
+                    // 객체 전체 소실 — 트리거 이력 리셋. 카운트는 자연 만료로 정리됨.
+                    triggeredThreats = emptySet()
+                } else {
+                    val now = System.currentTimeMillis()
 
-                        val currentThreatClasses = currentThreats.map { it.className }.toSet()
-                        val newThreatClasses = currentThreatClasses - triggeredThreats
+                    for (threat in currentThreats) {
+                        val cls = threat.className
+                        if (cls in triggeredThreats) continue // 이미 발화된 클래스 — 재발화 X
 
-                        if (newThreatClasses.isNotEmpty()) {
-                            val targetClass = newThreatClasses.first()
-                            val targetResult = currentThreats.first { it.className == targetClass }
-                            val frame = latestFrameHolder[0]
-                            val isAccepted = if (frame != null && onCheatingDetected != null) {
-                                onCheatingDetected.invoke(frame, targetResult, currentGaze)
-                            } else false
-                            if (isAccepted) {
-                                triggeredThreats = triggeredThreats + targetClass
-                            }
+                        val windowStart = threatWindowStarts[cls]
+                        if (windowStart == null || now - windowStart > THREAT_WINDOW_MS) {
+                            // 윈도우 새로 시작 (첫 감지 또는 만료 후 재감지)
+                            threatWindowStarts[cls] = now
+                            threatCounts[cls] = 1
+                        } else {
+                            threatCounts[cls] = (threatCounts[cls] ?: 0) + 1
+                        }
+
+                        val count = threatCounts[cls] ?: 0
+                        if (count < THREAT_COUNT_THRESHOLD) continue
+
+                        // 임계 도달 — VLM 호출 시도. pipeline 이 수락하면 triggered 등록 + 카운트 클리어.
+                        val frame = latestFrameHolder[0]
+                        val isAccepted = if (frame != null && onCheatingDetected != null) {
+                            onCheatingDetected.invoke(frame, threat)
+                        } else false
+                        if (isAccepted) {
+                            triggeredThreats = triggeredThreats + cls
+                            threatCounts.remove(cls)
+                            threatWindowStarts.remove(cls)
                         }
                     }
-                } else {
-                    threatStartTime = null
-                    isThreatActive = false
-                    triggeredThreats = emptySet()
                 }
             }
         }
     }
-
-    val gazeDetector = remember { GazeDetector() }
-    val faceEngine = remember {
-        FaceAnalysisEngine(context).apply {
-            onResult = { result ->
-                currentGaze = gazeDetector.getGazeDirection(result)
-            }
-        }
-    }
-
-    var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_FRONT) }
 
     DisposableEffect(Unit) {
         onDispose {
             objectDetector.close()
-            faceEngine.close()
         }
     }
 
@@ -142,12 +144,10 @@ fun CameraPreview(
                         it.setAnalyzer(cameraExecutor) { imageProxy ->
                             val bitmap = imageProxy.toBitmap()
                             val rotationDegrees = imageProxy.imageInfo.rotationDegrees
-                            val timestamp = imageProxy.imageInfo.timestamp
 
                             // onDetections 가 직후 동기 발화하므로 그 시점에 사용할 frame 보관
                             latestFrameHolder[0] = bitmap
                             objectDetector.detect(bitmap, rotationDegrees)
-                            faceEngine.analyze(bitmap, rotationDegrees, timestamp)
 
                             imageProxy.close()
                         }
@@ -183,6 +183,10 @@ fun CameraPreview(
             factory = { previewView },
             modifier = Modifier.matchParentSize()
         )
+
+        // 전면 카메라는 PreviewView 가 자동으로 mirror 표시하지만 ImageAnalysis 의 raw frame 은 sensor 좌표계 그대로다.
+        // 그래서 모델 좌표를 그대로 그리면 박스가 좌우 반전되어 보임 — 전면 카메라일 때만 x 축 mirror 보정.
+        val mirrorX = lensFacing == CameraSelector.LENS_FACING_FRONT
 
         Canvas(modifier = Modifier.matchParentSize()) {
             val w = size.width
@@ -224,9 +228,9 @@ fun CameraPreview(
 
                 detections.forEach { d ->
                     val top = d.ymin * h
-                    val left = d.xmin * w
                     val bottom = d.ymax * h
-                    val right = d.xmax * w
+                    val left = if (mirrorX) (1f - d.xmax) * w else d.xmin * w
+                    val right = if (mirrorX) (1f - d.xmin) * w else d.xmax * w
 
                     val boxColor = Color(0xFFFF1493)
 
@@ -287,33 +291,5 @@ fun CameraPreview(
         ) {
             Text("카메라 전환")
         }
-
-        if (isThreatActive) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xCCFF0000))
-                    .padding(vertical = 32.dp, horizontal = 16.dp)
-                    .align(Alignment.TopCenter),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "⚠️ 부정행위 금지 물품 감지됨 ⚠️",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp
-                )
-            }
-        }
-
-        Text(
-            text = "👀 $currentGaze",
-            color = Color.White,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = 40.dp, start = 16.dp),
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold
-        )
     }
 }
