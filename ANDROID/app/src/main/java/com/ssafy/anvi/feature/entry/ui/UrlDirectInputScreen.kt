@@ -42,17 +42,21 @@ import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppStroke
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
 import com.ssafy.anvi.core.ui.BackCircleButton
+import com.ssafy.anvi.feature.entry.util.AccessUrlParser
 
 @Composable
 fun UrlDirectInputScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
     onConnectClick: (String) -> Unit = {},
+    showMockEntryButton: Boolean = false,
+    onMockEntryClick: () -> Unit = {},
     onQrRegistrationClick: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
     var url by remember { mutableStateOf("") }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = modifier
@@ -148,7 +152,16 @@ fun UrlDirectInputScreen(
         Spacer(modifier = Modifier.weight(1f))
 
         Button(
-            onClick = { onConnectClick(url) },
+            onClick = {
+                AccessUrlParser.parse(url)
+                    .onSuccess { accessUrl ->
+                        errorMessage = null
+                        onConnectClick(accessUrl)
+                    }
+                    .onFailure { throwable ->
+                        errorMessage = throwable.message
+                    }
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(AppSize.buttonHeight),
@@ -164,6 +177,39 @@ fun UrlDirectInputScreen(
                 color = AppColors.textInverse,
                 style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Bold)
             )
+        }
+
+        if (errorMessage != null) {
+            Spacer(modifier = Modifier.height(AppSpacing.md))
+            Text(
+                text = errorMessage.orEmpty(),
+                color = Color(0xFFD32F2F),
+                style = AppTypographyTokens.bodySmall
+            )
+        }
+
+        if (showMockEntryButton) {
+            Button(
+                onClick = onMockEntryClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = AppSpacing.lg)
+                    .height(AppSize.buttonHeight),
+                shape = RoundedCornerShape(AppRadius.mdLg),
+                elevation = ButtonDefaults.buttonElevation(
+                    defaultElevation = AppElevation.none,
+                    pressedElevation = AppElevation.none
+                ),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF2B2F36),
+                    contentColor = AppColors.textInverse
+                )
+            ) {
+                Text(
+                    text = "테스트용 진입",
+                    style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Bold)
+                )
+            }
         }
 
         OutlinedButton(

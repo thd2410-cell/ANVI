@@ -1,9 +1,21 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.services)
     alias(libs.plugins.firebase.crashlytics)
 }
+
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun localProperty(name: String, defaultValue: String): String =
+    localProperties.getProperty(name)?.takeIf { it.isNotBlank() } ?: defaultValue
 
 android {
     namespace = "com.ssafy.anvi"
@@ -21,6 +33,32 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    flavorDimensions += "server"
+    productFlavors {
+        create("localEmulator") {
+            dimension = "server"
+            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:9090/\"")
+        }
+
+        create("localDevice") {
+            dimension = "server"
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                "\"${localProperty("apiBaseUrl.localDevice", "http://192.168.0.2:9090/")}\""
+            )
+        }
+
+        create("prod") {
+            dimension = "server"
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                "\"${localProperty("apiBaseUrl.prod", "https://api.example.com/")}\""
+            )
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -36,6 +74,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     androidResources {
         noCompress.add("litert")
@@ -56,6 +95,9 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.retrofit.core)
+    implementation(libs.retrofit.gson.converter)
+    implementation(libs.okhttp.logging.interceptor)
 
     implementation(libs.litert)
 
@@ -63,8 +105,10 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.ui)
 
-    // LiteRT-LM (VLM / Gemma-4 지원용) 및 Coroutines
+    // LiteRT-LM (VLM / Gemma-4 지원) 및 Coroutines
     implementation(libs.litertlm.android)
     implementation(libs.kotlinx.coroutines.android)
 

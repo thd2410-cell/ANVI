@@ -1,16 +1,21 @@
 package com.ssafy.anvi.feature.surroundings.ui.component
 
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -20,83 +25,103 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppRadius
-import com.ssafy.anvi.feature.surroundings.ui.EnvironmentSnapshot
 import com.ssafy.anvi.feature.surroundings.sensor.RotationTracker.Companion.MAX_SNAPSHOTS
 import com.ssafy.anvi.feature.surroundings.sensor.RotationTracker.Companion.SNAPSHOT_INTERVAL_DEG
+import com.ssafy.anvi.feature.surroundings.ui.EnvironmentSnapshot
+import kotlin.math.max
 
-private val CellWidth = 64.dp
-private val CellHeight = 48.dp
-private val CellGap = 4.dp
+private val ThumbWidth = 96.dp
+private val ThumbHeight = 108.dp
+private val CellGap = 10.dp
 private val PanelBg = Color(0xCC1D1F24)
+private val ThumbBg = Color(0x28000000)
+private val ArrowColor = Color(0xFFF8F8F8)
 
-/**
- * 캡처 화면 하단의 12칸 가로 스트립. 각 칸은 30°/60°/.../360° 슬롯에 대응.
- *
- * **자동 스크롤**: snapshots.size 가 늘어날 때마다 끝까지 자동 스크롤.
- * 12칸은 화면 가로 길이보다 길어 마지막 칸이 잘리는 문제를 해결한다.
- *
- * **칸 상태**
- * - 비어있음: 회색 박스 + "30°" 같은 각도 라벨
- * - 캡처됨: 썸네일 + 우하단 초록 각도 칩 + 초록 테두리
- */
 @Composable
 fun SnapshotStrip(
     snapshots: List<EnvironmentSnapshot>,
     modifier: Modifier = Modifier,
 ) {
-    val total = MAX_SNAPSHOTS
     val byDegree = remember(snapshots) {
         snapshots.associateBy { it.degree }
     }
     val scrollState = rememberScrollState()
+    val activeIndex = snapshots.size.coerceIn(0, MAX_SNAPSHOTS - 1)
 
-    // 새 스냅샷이 들어올 때마다 끝까지 자동 스크롤 (사용자가 마지막 칸을 항상 볼 수 있게)
     LaunchedEffect(snapshots.size) {
         if (snapshots.isNotEmpty()) {
             scrollState.animateScrollTo(scrollState.maxValue)
         }
     }
 
-    Row(
+    Box(
         modifier = modifier
-            .background(PanelBg, RoundedCornerShape(AppRadius.smMd))
-            .padding(vertical = 6.dp)
-            .horizontalScroll(scrollState)
-            .padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(CellGap),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(PanelBg, RoundedCornerShape(AppRadius.md))
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .horizontalScroll(scrollState),
     ) {
-        repeat(total) { idx ->
-            val degree = (idx + 1) * SNAPSHOT_INTERVAL_DEG.toInt()
-            SnapshotCell(
-                degree = degree,
-                snapshot = byDegree[degree],
-            )
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
+            ) {
+                ProgressArrow(
+                    activeIndex = activeIndex,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .offset(
+                            x = (ThumbWidth + CellGap) * activeIndex + 14.dp,
+                            y = 0.dp,
+                        ),
+                )
+            }
+
+            Row {
+                repeat(MAX_SNAPSHOTS) { idx ->
+                    val degree = (idx + 1) * SNAPSHOT_INTERVAL_DEG.toInt()
+                    SnapshotCard(
+                        degree = degree,
+                        snapshot = byDegree[degree],
+                        isActive = idx == activeIndex,
+                    )
+                    if (idx != MAX_SNAPSHOTS - 1) {
+                        Box(modifier = Modifier.width(CellGap))
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun SnapshotCell(
+private fun SnapshotCard(
     degree: Int,
     snapshot: EnvironmentSnapshot?,
+    isActive: Boolean,
 ) {
-    val captured = snapshot != null
-    val borderColor = if (captured) AppColors.successText else Color(0x55FFFFFF)
+    val borderColor = if (snapshot != null) {
+        AppColors.successText
+    } else {
+        AppColors.errorText
+    }
 
     Box(
         modifier = Modifier
-            .size(width = CellWidth, height = CellHeight)
-            .clip(RoundedCornerShape(AppRadius.xs))
-            .background(Color(0x33000000))
-            .border(1.5.dp, borderColor, RoundedCornerShape(AppRadius.xs)),
+            .width(ThumbWidth)
+            .height(ThumbHeight)
+            .clip(RoundedCornerShape(AppRadius.md))
+            .background(ThumbBg)
+            .border(2.dp, borderColor, RoundedCornerShape(AppRadius.md)),
         contentAlignment = Alignment.Center,
     ) {
         if (snapshot != null) {
@@ -106,30 +131,52 @@ private fun SnapshotCell(
             if (bitmap != null) {
                 Image(
                     bitmap = bitmap.asImageBitmap(),
-                    contentDescription = "snapshot at ${degree}°",
+                    contentDescription = "snapshot at $degree degrees",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(2.dp)
-                    .background(AppColors.successText, RoundedCornerShape(AppRadius.xs))
-                    .padding(horizontal = 4.dp, vertical = 1.dp),
-            ) {
-                Text(
-                    text = "${degree}°",
-                    color = AppColors.textInverse,
-                    fontSize = 9.sp,
-                )
-            }
         } else {
             Text(
-                text = "${degree}°",
-                color = AppColors.textInverse,
-                fontSize = 11.sp,
+                text = "$degree°",
+                color = AppColors.textInverse.copy(alpha = 0.55f),
+                fontSize = 14.sp,
             )
         }
+    }
+}
+
+@Composable
+private fun ProgressArrow(
+    activeIndex: Int,
+    modifier: Modifier = Modifier,
+) {
+    val arrowWidth = max(60, 92 - (activeIndex % 3) * 8).dp
+    Canvas(
+        modifier = modifier
+            .width(arrowWidth)
+            .height(40.dp),
+    ) {
+        val centerY = size.height / 2f
+        val startX = 4.dp.toPx()
+        val endX = size.width - 18.dp.toPx()
+        drawLine(
+            color = ArrowColor,
+            start = Offset(startX, centerY),
+            end = Offset(endX, centerY),
+            strokeWidth = 3.dp.toPx(),
+        )
+        drawLine(
+            color = ArrowColor,
+            start = Offset(endX - 16.dp.toPx(), centerY - 12.dp.toPx()),
+            end = Offset(endX, centerY),
+            strokeWidth = 3.dp.toPx(),
+        )
+        drawLine(
+            color = ArrowColor,
+            start = Offset(endX - 16.dp.toPx(), centerY + 12.dp.toPx()),
+            end = Offset(endX, centerY),
+            strokeWidth = 3.dp.toPx(),
+        )
     }
 }

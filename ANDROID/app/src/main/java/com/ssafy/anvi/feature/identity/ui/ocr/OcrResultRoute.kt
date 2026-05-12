@@ -13,6 +13,8 @@ fun OcrResultRoute(
     ocrName: String,
     ocrBirth: String,
     latencyMs: Long = 0,
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
     onBackClick: () -> Unit = {},
     onHomeClick: () -> Unit = {},
     onRetakeClick: () -> Unit = {},
@@ -26,6 +28,8 @@ fun OcrResultRoute(
             isCaptured = true,
             latencyMs = latencyMs
         ),
+        isLoading = isLoading,
+        errorMessage = errorMessage,
         onBackClick = onBackClick,
         onHomeClick = onHomeClick,
         onRetakeClick = onRetakeClick,

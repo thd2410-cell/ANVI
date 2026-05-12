@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
 
 /**
  * 환경 촬영 흐름의 두 단계.
@@ -49,6 +50,7 @@ fun EnvironmentCaptureRoute(
 
     LaunchedEffect(uiState.isComplete) {
         if (uiState.isComplete) {
+            delay(1200)
             phase = EnvironmentPhase.RESULT
         }
     }

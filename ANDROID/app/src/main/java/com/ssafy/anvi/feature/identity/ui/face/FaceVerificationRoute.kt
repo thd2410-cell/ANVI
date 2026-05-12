@@ -21,7 +21,6 @@ fun FaceVerificationRoute(
         viewModel.reset()
 
         viewModel.verificationEvents.collect { result: FaceCaptureResult ->
-            // 시퀀스 5장 누적 후 PASS/FAIL 모두 자동 전환 — 사용자가 셔터 누를 필요 없음.
             onSuccess(result == FaceCaptureResult.MATCHED)
             viewModel.reset()
         }
@@ -33,11 +32,6 @@ fun FaceVerificationRoute(
         onHomeClick = onHomeClick,
         onFrame = { bitmap, rotation, timestamp ->
             viewModel.analyzeFrame(bitmap, rotation, timestamp)
-        },
-        onCaptureClick = {
-            val isMatched = viewModel.onCaptureClick() == FaceCaptureResult.MATCHED
-            onSuccess(isMatched)
-            viewModel.reset()
         },
     )
 }
