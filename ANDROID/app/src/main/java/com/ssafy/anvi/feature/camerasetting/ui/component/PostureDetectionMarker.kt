@@ -37,6 +37,7 @@ fun PostureDetectionMarker(
     laptopBbox: PostureValidator.BBox?,
     examineePassed: Boolean,
     laptopPassed: Boolean,
+    mirrorHorizontally: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -59,18 +60,28 @@ fun PostureDetectionMarker(
         val h = size.height
 
         examineeBbox?.let { bbox ->
+            val drawBbox = if (mirrorHorizontally) bbox.mirrorX() else bbox
             val color = if (examineePassed) PassColor else DetectingColor.copy(alpha = pulseAlpha)
-            drawCornerBrackets(bbox, w, h, color)
-            drawLabel("응시자", bbox, w, h, color, labelTextSizePx, examineePassed)
+            drawCornerBrackets(drawBbox, w, h, color)
+            drawLabel("응시자", drawBbox, w, h, color, labelTextSizePx, examineePassed)
         }
 
         laptopBbox?.let { bbox ->
+            val drawBbox = if (mirrorHorizontally) bbox.mirrorX() else bbox
             val color = if (laptopPassed) PassColor else DetectingColor.copy(alpha = pulseAlpha)
-            drawCornerBrackets(bbox, w, h, color)
-            drawLabel("노트북", bbox, w, h, color, labelTextSizePx, laptopPassed)
+            drawCornerBrackets(drawBbox, w, h, color)
+            drawLabel("노트북", drawBbox, w, h, color, labelTextSizePx, laptopPassed)
         }
     }
 }
+
+/** 정규화 좌표계 [0, 1] 에서 x 축 미러링 — 전면 카메라 (셀카 미러) 표시 보정용. */
+private fun PostureValidator.BBox.mirrorX(): PostureValidator.BBox = PostureValidator.BBox(
+    xmin = 1f - xmax,
+    ymin = ymin,
+    xmax = 1f - xmin,
+    ymax = ymax,
+)
 
 /**
  * bbox 네 모서리에 L 자 코너 브래킷을 그린다.
