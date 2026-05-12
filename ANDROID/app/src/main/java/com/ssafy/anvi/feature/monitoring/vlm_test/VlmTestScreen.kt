@@ -136,7 +136,7 @@ fun VlmTestScreen(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("VLM 분석 결과", fontWeight = FontWeight.Bold)
-                Divider(modifier = Modifier.padding(vertical = 8.dp))
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 Text(viewModel.vlmResponse, fontSize = 15.sp)
             }
         }

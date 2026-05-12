@@ -31,32 +31,16 @@ android {
         versionName = "1.0.$gitlabVersionCode"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
 
-    flavorDimensions += "server"
-    productFlavors {
-        create("localEmulator") {
-            dimension = "server"
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:9090/\"")
-        }
-
-        create("localDevice") {
-            dimension = "server"
-            buildConfigField(
-                "String",
-                "API_BASE_URL",
-                "\"${localProperty("apiBaseUrl.localDevice", "http://192.168.0.2:9090/")}\""
-            )
-        }
-
-        create("prod") {
-            dimension = "server"
-            buildConfigField(
-                "String",
-                "API_BASE_URL",
-                "\"${localProperty("apiBaseUrl.prod", "https://api.example.com/")}\""
-            )
-        }
+        // BASE_URL 은 local.properties 의 apiBaseUrl 값을 우선 사용하고,
+        // 없으면 에뮬레이터 기본 주소(10.0.2.2:9090)로 fallback.
+        // 실기기 테스트 시 ANDROID/local.properties 에 다음 한 줄 추가:
+        //   apiBaseUrl=http://<PC-IP>:9090/
+        buildConfigField(
+            "String",
+            "API_BASE_URL",
+            "\"${localProperty("apiBaseUrl", "http://10.0.2.2:9090/")}\""
+        )
     }
 
     buildTypes {
