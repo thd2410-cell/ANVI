@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,7 +38,6 @@ import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
 import com.ssafy.anvi.feature.camerasetting.ui.component.PostureAssessmentPanel
 import com.ssafy.anvi.feature.camerasetting.ui.component.PostureDetectionMarker
-import com.ssafy.anvi.feature.identity.ui.component.CameraSwitchButton
 import com.ssafy.anvi.feature.identity.ui.component.IdentityCameraPreview
 import com.ssafy.anvi.feature.identity.ui.component.IdentityFlowTopBar
 
@@ -73,8 +71,9 @@ fun CameraSettingScreen(
 
     var phase by remember { mutableStateOf(CameraSettingPhase.Ready) }
     val uiState by viewModel.uiState.collectAsState()
-    // 응시자가 거치된 카메라가 자기 자세를 잡도록 후/전 전환 가능. 후면이 기본.
-    var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
+    // 응시자가 자기 모습을 거울처럼 보면서 자세를 잡도록 전면 카메라 사용.
+    val lensFacing = CameraSelector.LENS_FACING_FRONT
+    val isFrontCamera = lensFacing == CameraSelector.LENS_FACING_FRONT
 
     // 화면 떠날 때 VM 카운터/잠금 상태 초기화 — 재진입 시 다시 검증해야 함.
     DisposableEffect(Unit) {
@@ -105,11 +104,13 @@ fun CameraSettingScreen(
 
         if (phase == CameraSettingPhase.Detecting) {
             // AF 브래킷 스타일 검출 표시 — 카메라 위에 자연스럽게 떠 있음.
+            // 전면 카메라는 PreviewView 가 자동 미러링하므로 마커 좌표도 미러링해서 시각 일치.
             PostureDetectionMarker(
                 examineeBbox = uiState.examineeBbox,
                 laptopBbox = uiState.laptopBbox,
                 examineePassed = uiState.isExamineeUpperOk,
                 laptopPassed = uiState.isLaptopOk,
+                mirrorHorizontally = isFrontCamera,
                 modifier = Modifier.fillMaxSize(),
             )
 
@@ -119,19 +120,6 @@ fun CameraSettingScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = AppSpacing.xxxl),
-            )
-
-            CameraSwitchButton(
-                onClick = {
-                    lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
-                        CameraSelector.LENS_FACING_FRONT
-                    } else {
-                        CameraSelector.LENS_FACING_BACK
-                    }
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(AppSpacing.xxl),
             )
         } else {
             ReadyOverlay(
