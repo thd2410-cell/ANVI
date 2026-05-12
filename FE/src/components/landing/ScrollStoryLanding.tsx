@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 
+import FeatureCarousel from './FeatureCarousel';
 import { FlowCards } from './FlowCards';
-import { HologramPhone } from './HologramPhone';
 
 type ScrollStoryLandingProps = {
   onLoginClick: () => void;
@@ -11,7 +12,8 @@ type ScrollStoryLandingProps = {
 
 type SceneCopyProps = {
   opacity: number;
-  title: string;
+  title?: string;
+  titleContent?: ReactNode;
   body: string;
   eyebrow?: string;
   className: string;
@@ -19,6 +21,7 @@ type SceneCopyProps = {
 };
 
 const DEBUG_SCROLL = false;
+const WHEEL_SNAP_LOCK_MS = 760;
 
 const SCENES = {
   intro: { start: 0, end: 0.18 },
@@ -28,6 +31,8 @@ const SCENES = {
   event: { start: 0.72, end: 0.86 },
   supervisor: { start: 0.86, end: 1 }
 } as const;
+
+const SNAP_POINTS = [0, 0.26, 0.46, 0.64, 0.79, 0.92];
 
 function clamp(value: number, min = 0, max = 1) {
   return Math.min(max, Math.max(min, value));
@@ -50,7 +55,7 @@ function sceneOpacity(progress: number, start: number, end: number) {
   return clamp(Math.min(fadeIn, fadeOut));
 }
 
-function SceneCopy({ opacity, title, body, eyebrow, className, align = 'center' }: SceneCopyProps) {
+function SceneCopy({ opacity, title, titleContent, body, eyebrow, className, align = 'center' }: SceneCopyProps) {
   return (
     <div
       className={`pointer-events-none absolute z-30 px-5 transition-opacity duration-700 ${className}`}
@@ -65,7 +70,7 @@ function SceneCopy({ opacity, title, body, eyebrow, className, align = 'center' 
       >
         {eyebrow ? <p className="text-xs font-extrabold uppercase tracking-[0.28em] text-cyan-200/80">{eyebrow}</p> : null}
         <h1 className="mt-4 whitespace-pre-line text-[clamp(2.35rem,5.3vw,5.1rem)] font-extrabold leading-[1.04] tracking-normal text-slate-50">
-          {title}
+          {titleContent ?? title}
         </h1>
         <p className={`${align === 'center' ? 'mx-auto' : ''} mt-5 max-w-[620px] text-[clamp(1rem,1.55vw,1.25rem)] font-medium leading-8 text-slate-300`}>
           {body}
@@ -81,7 +86,7 @@ function HeroNav({ onLoginClick }: ScrollStoryLandingProps) {
       <img
         src="/images/anvi_logo_name2.png"
         alt="ANVI"
-        className="pointer-events-none -ml-10 mt-1 h-40 w-auto object-contain drop-shadow-[0_10px_28px_rgba(14,165,233,0.18)] sm:-ml-14 sm:h-52 lg:-ml-20 lg:h-68"
+        className="pointer-events-none -ml-10 mt-1 h-40 w-auto object-contain drop-shadow-[0_10px_28px_rgba(14,165,233,0.18)] sm:-ml-14 sm:h-52 lg:-ml-20 lg:h-64"
       />
       <button
         type="button"
@@ -94,69 +99,106 @@ function HeroNav({ onLoginClick }: ScrollStoryLandingProps) {
   );
 }
 
-function MobileSceneCopy({
+function StoryProgressHint({
   progress,
-  visionOpacity,
-  vlmOpacity,
-  eventOpacity,
-  supervisorOpacity
+  onPrevious,
+  onNext
 }: {
   progress: number;
-  visionOpacity: number;
-  vlmOpacity: number;
-  eventOpacity: number;
-  supervisorOpacity: number;
+  onPrevious: () => void;
+  onNext: () => void;
 }) {
-  const activeOpacity = Math.max(visionOpacity, vlmOpacity, eventOpacity, supervisorOpacity);
-  let title = 'On-device 기반 AI 분석으로 개인정보 보호';
-  let body = '응시자 영상은 먼저 기기 내부에서 분석하고 정상 구간의 서버 전송을 생략합니다.';
-
-  if (progress >= SCENES.vlm.start && progress < SCENES.event.start) {
-    title = 'VLM이 상황 맥락을 한 번 더 판단합니다';
-    body = '탐지 결과를 바로 단정하지 않고 지정된 시나리오에 해당하는지 2차 판단합니다.';
-  }
-
-  if (progress >= SCENES.event.start && progress < SCENES.supervisor.start) {
-    title = '의심 이벤트만 안전하게 기록합니다';
-    body = '정상 상황은 서버 전송을 생략하고 필요한 캡처와 로그만 이벤트로 남깁니다.';
-  }
-
-  if (progress >= SCENES.supervisor.start) {
-    title = '감독관은 필요한 순간만 확인합니다';
-    body = '응시자별 이벤트와 처리 상태를 빠르게 검토할 수 있게 돕습니다.';
-  }
+  const currentIndex = SNAP_POINTS.reduce((nearestIndex, point, index) => {
+    const nearestDistance = Math.abs(SNAP_POINTS[nearestIndex] - progress);
+    const currentDistance = Math.abs(point - progress);
+    return currentDistance < nearestDistance ? index : nearestIndex;
+  }, 0);
+  const currentPage = currentIndex + 1;
+  const totalPages = SNAP_POINTS.length;
+  const fillProgress = clamp(progress);
+  const isFirstPage = progress <= 0.015;
 
   return (
-    <div
-      className="pointer-events-none absolute inset-x-5 top-[11%] z-30 text-center lg:hidden"
-      style={{ opacity: activeOpacity }}
-      aria-hidden={activeOpacity < 0.02}
-    >
-      <h1 className="mx-auto max-w-[640px] text-[clamp(2rem,10vw,3.7rem)] font-extrabold leading-[1.04] tracking-normal text-slate-50">
-        {title}
-      </h1>
-      <p className="mx-auto mt-4 max-w-[560px] text-base font-medium leading-7 text-slate-300">{body}</p>
+    <div className="pointer-events-none absolute bottom-12 left-1/2 z-50 hidden -translate-x-1/2 items-center gap-3 rounded-full border border-cyan-200/18 bg-slate-950/42 px-3.5 py-2.5 text-xs font-extrabold text-slate-300 shadow-[0_16px_44px_rgba(2,6,23,0.35)] backdrop-blur-[16px] md:flex">
+      <button
+        type="button"
+        onClick={onPrevious}
+        disabled={isFirstPage}
+        aria-label="이전 장면"
+        className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full border border-cyan-100/20 bg-cyan-100/[0.04] text-cyan-50 transition hover:border-cyan-100/45 hover:bg-cyan-100/10 disabled:cursor-default disabled:opacity-35 disabled:hover:border-cyan-100/20 disabled:hover:bg-cyan-100/[0.04]"
+      >
+        <FiChevronLeft className="h-4 w-4" aria-hidden="true" />
+      </button>
+      <span className="text-cyan-100">{currentPage}</span>
+      <span className="h-2 w-56 overflow-hidden rounded-full bg-cyan-100/12">
+        <span
+          className="block h-full origin-left rounded-full bg-gradient-to-r from-cyan-200 to-blue-400 shadow-[0_0_16px_rgba(125,211,252,0.55)] transition-transform duration-300 ease-out"
+          style={{ transform: `scaleX(${fillProgress})` }}
+        />
+      </span>
+      <span>{totalPages}</span>
+      <button
+        type="button"
+        onClick={onNext}
+        aria-label="다음 장면"
+        className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full border border-cyan-100/20 bg-cyan-100/[0.04] text-cyan-50 transition hover:border-cyan-100/45 hover:bg-cyan-100/10"
+      >
+        <FiChevronRight className="h-4 w-4" aria-hidden="true" />
+      </button>
+      <span className="h-3 w-px bg-cyan-100/18" />
+      <span className="relative grid h-7 w-5 place-items-start rounded-full border border-cyan-100/55 bg-cyan-100/[0.04] shadow-[0_0_16px_rgba(125,211,252,0.16)]" aria-hidden="true">
+        <span className="mx-auto mt-1.5 h-2 w-0.5 rounded-full bg-cyan-100 shadow-[0_0_10px_rgba(125,211,252,0.9)]" />
+        <span className="absolute left-1/2 top-[45%] h-px w-3 -translate-x-1/2 bg-cyan-100/25" />
+      </span>
     </div>
   );
 }
 
-function SupervisorScene({
-  opacity
+function getFeatureSlideIndex(progress: number) {
+  if (progress >= SCENES.supervisor.start) {
+    return 3;
+  }
+
+  if (progress >= SCENES.event.start) {
+    return 2;
+  }
+
+  if (progress >= SCENES.vlm.start) {
+    return 1;
+  }
+
+  return 0;
+}
+
+function FeatureStorySection({
+  progress,
+  opacity,
+  onPrevious,
+  onNext,
+  onSelectIndex
 }: {
+  progress: number;
   opacity: number;
+  onPrevious: () => void;
+  onNext: () => void;
+  onSelectIndex: (index: number) => void;
 }) {
   return (
     <div
-      className="pointer-events-none absolute left-[6vw] top-[18%] z-40 hidden w-[min(42vw,620px)] text-left lg:block"
-      style={{ opacity }}
+      className="pointer-events-auto absolute left-1/2 top-[52%] z-40 h-[min(72vh,720px)] w-[min(90vw,1240px)] -translate-x-1/2 -translate-y-1/2 transition-opacity duration-700"
+      style={{
+        opacity,
+        transform: `translate3d(-50%, -50%, 0) scale(${0.985 + opacity * 0.015})`
+      }}
       aria-hidden={opacity < 0.02}
     >
-      <h1 className="max-w-[680px] text-[clamp(2.65rem,4.7vw,5rem)] font-extrabold leading-[1.04] tracking-normal text-slate-50">
-        감독관은 필요한 순간만 확인합니다
-      </h1>
-      <p className="mt-5 max-w-[620px] text-[clamp(1.05rem,1.45vw,1.25rem)] font-medium leading-8 text-slate-300">
-        응시자별 이벤트 타임라인, 감지 유형, 이미지, 처리 상태를 한 화면에서 확인하고 빠르게 검토할 수 있습니다.
-      </p>
+      <FeatureCarousel
+        activeIndex={getFeatureSlideIndex(progress)}
+        showControls={false}
+        onPrevious={onPrevious}
+        onNext={onNext}
+        onSelectIndex={onSelectIndex}
+      />
     </div>
   );
 }
@@ -165,6 +207,7 @@ export function ScrollStoryLanding({ onLoginClick }: ScrollStoryLandingProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const measureFrameRef = useRef<number | null>(null);
   const animationFrameRef = useRef<number | null>(null);
+  const snapLockFrameRef = useRef<number | null>(null);
   const targetProgressRef = useRef(0);
   const visualProgressRef = useRef(0);
   const latestActiveRef = useRef(true);
@@ -202,6 +245,63 @@ export function ScrollStoryLanding({ onLoginClick }: ScrollStoryLandingProps) {
     }
   }, []);
 
+  const scrollToStoryProgress = useCallback((nextProgress: number) => {
+    const section = sectionRef.current;
+    if (!section) {
+      return;
+    }
+
+    const rect = section.getBoundingClientRect();
+    const sectionTop = window.scrollY + rect.top;
+    const total = Math.max(section.offsetHeight - window.innerHeight, 0);
+
+    targetProgressRef.current = clamp(nextProgress);
+    window.scrollTo({
+      top: sectionTop + total * clamp(nextProgress),
+      behavior: reducedMotion ? 'auto' : 'smooth'
+    });
+  }, [reducedMotion]);
+
+  const scrollToSummary = useCallback(() => {
+    const section = sectionRef.current;
+    if (!section) {
+      return;
+    }
+
+    const rect = section.getBoundingClientRect();
+    const sectionTop = window.scrollY + rect.top;
+
+    targetProgressRef.current = 1;
+    window.scrollTo({
+      top: sectionTop + section.offsetHeight,
+      behavior: reducedMotion ? 'auto' : 'smooth'
+    });
+  }, [reducedMotion]);
+
+  const moveToPreviousStoryStep = useCallback(() => {
+    const current = targetProgressRef.current;
+    const previousPoint = [...SNAP_POINTS].reverse().find((point) => point < current - 0.035);
+
+    scrollToStoryProgress(previousPoint ?? 0);
+  }, [scrollToStoryProgress]);
+
+  const moveToNextStoryStep = useCallback(() => {
+    const current = targetProgressRef.current;
+    const nextPoint = SNAP_POINTS.find((point) => point > current + 0.035);
+
+    if (nextPoint === undefined) {
+      scrollToSummary();
+      return;
+    }
+
+    scrollToStoryProgress(nextPoint);
+  }, [scrollToStoryProgress, scrollToSummary]);
+
+  const moveToFeatureSlide = useCallback((index: number) => {
+    const featureSnapPoints = [SNAP_POINTS[2], SNAP_POINTS[3], SNAP_POINTS[4], SNAP_POINTS[5]];
+    scrollToStoryProgress(featureSnapPoints[index] ?? SNAP_POINTS[2]);
+  }, [scrollToStoryProgress]);
+
   useEffect(() => {
     const requestMeasure = () => {
       if (measureFrameRef.current !== null) {
@@ -223,6 +323,47 @@ export function ScrollStoryLanding({ onLoginClick }: ScrollStoryLandingProps) {
       }
     };
   }, [measureProgress]);
+
+  useEffect(() => {
+    const handleWheel = (event: WheelEvent) => {
+      const section = sectionRef.current;
+      if (!section || Math.abs(event.deltaY) < 8) {
+        return;
+      }
+
+      const rect = section.getBoundingClientRect();
+      const isInsideStory = rect.top <= 0 && rect.bottom > 0;
+
+      if (!isInsideStory) {
+        return;
+      }
+
+      event.preventDefault();
+
+      if (snapLockFrameRef.current !== null) {
+        return;
+      }
+
+      if (event.deltaY > 0) {
+        moveToNextStoryStep();
+      } else {
+        moveToPreviousStoryStep();
+      }
+
+      snapLockFrameRef.current = window.setTimeout(() => {
+        snapLockFrameRef.current = null;
+      }, WHEEL_SNAP_LOCK_MS);
+    };
+
+    window.addEventListener('wheel', handleWheel, { passive: false });
+
+    return () => {
+      window.removeEventListener('wheel', handleWheel);
+      if (snapLockFrameRef.current !== null) {
+        window.clearTimeout(snapLockFrameRef.current);
+      }
+    };
+  }, [moveToNextStoryStep, moveToPreviousStoryStep]);
 
   useEffect(() => {
     const animateProgress = () => {
@@ -250,10 +391,7 @@ export function ScrollStoryLanding({ onLoginClick }: ScrollStoryLandingProps) {
 
   const introOpacity = sceneOpacity(progress, SCENES.intro.start, SCENES.intro.end);
   const revealOpacity = sceneOpacity(progress, SCENES.reveal.start, SCENES.reveal.end);
-  const visionOpacity = sceneOpacity(progress, SCENES.vision.start, SCENES.vision.end);
-  const vlmOpacity = sceneOpacity(progress, SCENES.vlm.start, SCENES.vlm.end);
-  const eventOpacity = sceneOpacity(progress, SCENES.event.start, SCENES.event.end);
-  const supervisorOpacity = sceneOpacity(progress, SCENES.supervisor.start, SCENES.supervisor.end);
+  const featureOpacity = sceneOpacity(progress, SCENES.vision.start, SCENES.supervisor.end);
 
   return (
     <section id="story-stage" ref={sectionRef} className="relative h-[820vh] bg-[#020617]">
@@ -266,59 +404,44 @@ export function ScrollStoryLanding({ onLoginClick }: ScrollStoryLandingProps) {
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(148,163,184,0.035)_1px,transparent_1px),linear-gradient(180deg,rgba(148,163,184,0.035)_1px,transparent_1px)] bg-[size:88px_88px] opacity-25" />
         <div className="pointer-events-none absolute inset-0 opacity-[0.06] [background-image:radial-gradient(rgba(255,255,255,0.68)_1px,transparent_1px)] [background-size:19px_19px]" />
 
-        <HeroNav onLoginClick={onLoginClick} />
-        <HologramPhone progress={progress} reducedMotion={reducedMotion} />
+        <div className="relative z-50">
+          <HeroNav onLoginClick={onLoginClick} />
+        </div>
 
         <SceneCopy
           opacity={introOpacity}
-          title={'보이지 않는 곳에서,\n시험의 신뢰를 지킵니다.'}
-          body="ANVI는 모바일 기기 안에서 시험 환경을 먼저 분석하고, 필요한 순간만 이벤트로 기록하는 온디바이스 AI 감독 솔루션입니다."
-          eyebrow="On-device Proctoring AI"
+          titleContent={
+            <span className="inline-flex w-full flex-col items-center text-center">
+              <span className="block text-center">시험 영상은 기기 안에서,</span>
+              <span className="block w-fit whitespace-nowrap text-center">
+                의심 순간만{' '}
+                <span className="text-cyan-200 [text-shadow:0_0_24px_rgba(125,211,252,0.58)]">안전</span>하게 기록합니다.
+              </span>
+            </span>
+          }
+          body="모든 영상을 계속 보내지 않고, 필요한 순간만 골라 기록해 감독관이 빠르게 확인할 수 있습니다."
+          eyebrow="AI Exam Integrity Platform"
           className="left-1/2 top-1/2 w-full -translate-x-1/2 -translate-y-1/2 text-center"
         />
 
         <SceneCopy
           opacity={revealOpacity}
           title="AI 기반 온라인 시험 감독"
-          body="응시자 영상을 서버로 먼저 보내지 않고, Android 기기 내부에서 Vision AI와 VLM 추론 흐름을 시작합니다."
+          body="응시자의 시험 영상은 먼저 기기 안에서 확인하고, 의심 상황이 생길 때만 필요한 기록을 남깁니다."
           eyebrow="ANVI / AI Exam Integrity Platform"
           className="left-1/2 top-[14%] w-full -translate-x-1/2 text-center md:top-[15%]"
         />
         <FlowCards opacity={revealOpacity} />
 
-        <SceneCopy
-          opacity={visionOpacity}
-          title="On-device 기반 AI 분석으로 개인정보 보호"
-          body="응시자 영상은 먼저 기기 내부에서 분석하고, 정상 구간은 서버 전송을 생략해 민감한 영상 데이터의 외부 전송을 최소화합니다."
-          className="right-[6vw] top-[19%] hidden w-[min(42vw,620px)] lg:block"
-          align="left"
-        />
-
-        <SceneCopy
-          opacity={vlmOpacity}
-          title="VLM이 상황 맥락을 한 번 더 판단합니다"
-          body="단순 객체 탐지 결과를 바로 단정하지 않고, 지정된 시나리오에 해당하는지 2차 판단해 감독관이 확인할 이벤트로 정리합니다."
-          className="left-[6vw] top-[18%] hidden w-[min(42vw,620px)] lg:block"
-          align="left"
-        />
-
-        <SceneCopy
-          opacity={eventOpacity}
-          title="의심 이벤트만 안전하게 기록합니다"
-          body="정상 상황은 서버 전송을 생략하고, 지정된 시나리오에서만 JSON 로그와 필요한 캡처를 이벤트로 남깁니다."
-          className="right-[6vw] top-[17%] hidden w-[min(42vw,620px)] lg:block"
-          align="left"
-        />
-
-        <SupervisorScene opacity={supervisorOpacity} />
-
-        <MobileSceneCopy
+        <FeatureStorySection
           progress={progress}
-          visionOpacity={visionOpacity}
-          vlmOpacity={vlmOpacity}
-          eventOpacity={eventOpacity}
-          supervisorOpacity={supervisorOpacity}
+          opacity={featureOpacity}
+          onPrevious={moveToPreviousStoryStep}
+          onNext={moveToNextStoryStep}
+          onSelectIndex={moveToFeatureSlide}
         />
+
+        <StoryProgressHint progress={progress} onPrevious={moveToPreviousStoryStep} onNext={moveToNextStoryStep} />
 
         {DEBUG_SCROLL ? (
           <div className="pointer-events-none absolute bottom-5 left-5 z-[70] rounded-full border border-cyan-300/20 bg-slate-950/70 px-3 py-1 text-xs font-bold text-cyan-100">
