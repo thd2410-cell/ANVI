@@ -182,7 +182,7 @@ fun DeviceCheckScreen(
         if (isComplete) {
             Column(verticalArrangement = Arrangement.spacedBy(buttonSpacing)) {
                 Button(
-                    onClick = { currentResult?.let(onCompleteClick) },
+                    onClick = { currentResult.let(onCompleteClick) },
                     enabled = !isRegistering && !isSavingBatteryPrecheck,
                     modifier = Modifier
                         .fillMaxWidth()

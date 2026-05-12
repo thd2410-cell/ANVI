@@ -386,8 +386,7 @@ private fun MainEntryPoint() {
                                 }
                                 if (
                                     deviceCheckApiUiState.isRegistering ||
-                                    deviceCheckApiUiState.isSavingBatteryPrecheck ||
-                                    currentSession?.deviceId == null
+                                    deviceCheckApiUiState.isSavingBatteryPrecheck
                                 ) {
                                     return@DeviceCheckScreen
                                 }
