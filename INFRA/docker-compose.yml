@@ -17,7 +17,7 @@ services:
     networks:
       - anvi-net
 
-  # 2. Redis (세션 캐싱 및 실시간 메시징) // HA를 위해 Redis sentinel 방식 사용
+  # 2. Redis
   # Redis Master
   redis-master:
     image: redis:7-alpine
@@ -25,34 +25,42 @@ services:
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
-      - redis_data:/data
+      - redis_master_data:/data
+      - ./redis/master.conf:/usr/local/etc/redis/redis.conf:ro
     networks:
       - anvi-net
-    command: redis-server --appendonly yes # 디스크에 데이터 백업 (안전성 강화)
+    command: redis-server /usr/local/etc/redis/redis.conf
 
   # Redis Replica (Master 복제본)
   redis-replica:
     image: redis:7-alpine
     container_name: anvi-redis-replica
+    volumes:
+      - redis_replica_data:/data
+      - ./redis/replica.conf:/usr/local/etc/redis/redis.conf:ro
     networks:
       - anvi-net
-    command: redis-server --replicaof redis-master 6379 --appendonly yes
+    depends_on:
+      - redis-master
+    command: redis-server /usr/local/etc/redis/redis.conf
 
-  # Redis Sentinel 1 (Master 감시 + Fallover 투표)
+  # Redis Sentinel 1 (Master 감시 + Failover 투표)
   redis-sentinel-1:
     image: redis:7-alpine
-    continaer_name: anvi-redis-sentinel-1
+    container_name: anvi-redis-sentinel-1
     ports:
       - "127.0.0.1:26379:26379"
+    volumes:
+      - redis_sentinel_1_data:/data
+      - ./redis/sentinel.conf:/etc/redis/sentinel.conf.template:ro
     networks:
       - anvi-net
+    depends_on:
+      - redis-master
+      - redis-replica
     command: >
-      sh -c "echo 'port 26379' > /tmp/sentinel.conf &&
-             echo 'sentinel monitor mymaster redis-master 6379 2' >> /tmp/sentinel.conf &&
-             echo 'sentinel down-after-milliseconds mymaster 5000' >> /tmp/sentinel.conf &&
-             echo 'sentinel failover-timeout mymaster 10000' >> /tmp/sentinel.conf &&
-             echo 'sentinel parallel-syncs mymaster 1' >> /tmp/sentinel.conf &&
-             redis-sentinel /tmp/sentinel.conf"
+      sh -c "cp /etc/redis/sentinel.conf.template /data/sentinel.conf &&
+             redis-sentinel /data/sentinel.conf"
   
   # Redis Sentinel 2
   redis-sentinel-2:
@@ -60,15 +68,17 @@ services:
     container_name: anvi-redis-sentinel-2
     ports:
       - "127.0.0.1:26380:26379"
+    volumes:
+      - redis_sentinel_2_data:/data
+      - ./redis/sentinel.conf:/etc/redis/sentinel.conf.template:ro
     networks:
       - anvi-net
+    depends_on:
+      - redis-master
+      - redis-replica
     command: >
-      sh -c "echo 'port 26379' > /tmp/sentinel.conf &&
-             echo 'sentinel monitor mymaster redis-master 6379 2' >> /tmp/sentinel.conf &&
-             echo 'sentinel down-after-milliseconds mymaster 5000' >> /tmp/sentinel.conf &&
-             echo 'sentinel failover-timeout mymaster 10000' >> /tmp/sentinel.conf &&
-             echo 'sentinel parallel-syncs mymaster 1' >> /tmp/sentinel.conf &&
-             redis-sentinel /tmp/sentinel.conf"
+      sh -c "cp /etc/redis/sentinel.conf.template /data/sentinel.conf &&
+             redis-sentinel /data/sentinel.conf"
   
   # Redis Sentinel 3
   redis-sentinel-3:
@@ -76,15 +86,17 @@ services:
     container_name: anvi-redis-sentinel-3
     ports:
       - "127.0.0.1:26381:26379"
+    volumes:
+      - redis_sentinel_3_data:/data
+      - ./redis/sentinel.conf:/etc/redis/sentinel.conf.template:ro
     networks:
       - anvi-net
+    depends_on:
+      - redis-master
+      - redis-replica
     command: >
-      sh -c "echo 'port 26379' > /tmp/sentinel.conf &&
-             echo 'sentinel monitor mymaster redis-master 6379 2' >> /tmp/sentinel.conf &&
-             echo 'sentinel down-after-milliseconds mymaster 5000' >> /tmp/sentinel.conf &&
-             echo 'sentinel failover-timeout mymaster 10000' >> /tmp/sentinel.conf &&
-             echo 'sentinel parallel-syncs mymaster 1' >> /tmp/sentinel.conf &&
-             redis-sentinel /tmp/sentinel.conf"
+      sh -c "cp /etc/redis/sentinel.conf.template /data/sentinel.conf &&
+             redis-sentinel /data/sentinel.conf"
 
 
   # 3. Nginx (리버스 프록시 및 SSL 설정)
@@ -181,4 +193,8 @@ networks:
 # 도커 볼륨 정의 (데이터 영속성 확보)
 volumes:
   postgres_data:
-  redis_data:
+  redis_master_data:
+  redis_replica_data:
+  redis_sentinel_1_data:
+  redis_sentinel_2_data:
+  redis_sentinel_3_data:
