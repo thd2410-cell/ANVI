@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 
+import FeatureCarousel from './FeatureCarousel';
+
 type HologramPhoneProps = {
   progress: number;
   reducedMotion: boolean;
@@ -54,14 +56,6 @@ function easeInOut(amount: number) {
   return amount * amount * (3 - 2 * amount);
 }
 
-function panelOpacity(progress: number, start: number, end: number) {
-  const fade = Math.min(0.035, (end - start) * 0.32);
-  const fadeIn = range(progress, start, start + fade);
-  const fadeOut = 1 - range(progress, end - fade, end);
-
-  return clamp(Math.min(fadeIn, fadeOut));
-}
-
 function getPose(progress: number) {
   const p = clamp(progress);
 
@@ -83,6 +77,22 @@ function getPose(progress: number) {
   }
 
   return PHONE_POSES[PHONE_POSES.length - 1];
+}
+
+function getFeatureIndex(progress: number) {
+  if (progress >= 0.86) {
+    return 3;
+  }
+
+  if (progress >= 0.72) {
+    return 2;
+  }
+
+  if (progress >= 0.56) {
+    return 1;
+  }
+
+  return 0;
 }
 
 function useViewportBand() {
@@ -111,82 +121,9 @@ function useViewportBand() {
   return band;
 }
 
-function StatusChip({ children, active = false }: { children: string; active?: boolean }) {
-  return (
-    <div
-      className={`rounded-full border px-3 py-1.5 text-[10px] font-bold leading-none ${
-        active
-          ? 'border-cyan-200/50 bg-cyan-200/14 text-cyan-50 shadow-[0_0_18px_rgba(125,211,252,0.22)]'
-          : 'border-slate-200/12 bg-slate-900/28 text-slate-300'
-      }`}
-    >
-      {children}
-    </div>
-  );
-}
-
-function AnalysisPanel({ opacity }: { opacity: number }) {
-  return (
-    <div className="absolute inset-0 transition-opacity duration-500" style={{ opacity }}>
-      <div className="h-full w-full overflow-hidden rounded-[26px] border border-cyan-100/20 bg-slate-950/20 shadow-[0_0_30px_rgba(125,211,252,0.14),inset_0_0_24px_rgba(125,211,252,0.06)]">
-        <img
-          src="/images/ondevice2.png"
-          alt=""
-          className="h-full w-full rounded-[26px] object-cover"
-        />
-      </div>
-    </div>
-  );
-}
-
-function ReasoningPanel({ opacity }: { opacity: number }) {
-  return (
-    <div className="absolute inset-0 transition-opacity duration-500" style={{ opacity }}>
-      <div className="h-full w-full overflow-hidden rounded-[26px] border border-cyan-100/20 bg-slate-950/20 shadow-[0_0_30px_rgba(125,211,252,0.14),inset_0_0_24px_rgba(125,211,252,0.06)]">
-        <img
-          src="/images/vlm2.png"
-          alt=""
-          className="h-full w-full rounded-[26px] object-cover"
-        />
-      </div>
-    </div>
-  );
-}
-
-function EventPanel({ opacity }: { opacity: number }) {
-  return (
-    <div className="absolute inset-0 transition-opacity duration-500" style={{ opacity }}>
-      <div className="h-full w-full overflow-hidden rounded-[26px] border border-cyan-100/20 bg-slate-950/20 shadow-[0_0_30px_rgba(125,211,252,0.14),inset_0_0_24px_rgba(125,211,252,0.06)]">
-        <img
-          src="/images/face.png"
-          alt=""
-          className="h-full w-full rounded-[26px] object-cover"
-        />
-      </div>
-    </div>
-  );
-}
-
-function ReviewPanel({ opacity }: { opacity: number }) {
-  return (
-    <div className="absolute inset-0 transition-opacity duration-500" style={{ opacity }}>
-      <div className="h-full w-full overflow-hidden rounded-[26px] border border-cyan-100/20 bg-slate-950/20 shadow-[0_0_30px_rgba(125,211,252,0.14),inset_0_0_24px_rgba(125,211,252,0.06)]">
-        <img
-          src="/images/proctor.png"
-          alt=""
-          className="h-full w-full rounded-[26px] object-cover"
-        />
-      </div>
-    </div>
-  );
-}
-
 function DeviceScreen({ progress }: { progress: number }) {
-  const analysisOpacity = panelOpacity(progress, 0.36, 0.56);
-  const reasoningOpacity = panelOpacity(progress, 0.56, 0.72);
-  const eventOpacity = panelOpacity(progress, 0.72, 0.86);
-  const reviewOpacity = panelOpacity(progress, 0.86, 1);
-  const guideOpacity = clamp(1 - analysisOpacity);
+  const featureIndex = getFeatureIndex(progress);
+  const guideOpacity = clamp(1 - range(progress, 0.34, 0.44));
 
   return (
     <div className="absolute inset-[10px] overflow-hidden rounded-[26px] border border-cyan-200/24 bg-slate-950/[0.24]">
@@ -194,10 +131,7 @@ function DeviceScreen({ progress }: { progress: number }) {
       <div className="absolute inset-x-6 top-14 h-px bg-gradient-to-r from-transparent via-cyan-100/38 to-transparent" style={{ opacity: guideOpacity }} />
       <div className="absolute inset-x-0 top-[42%] h-px bg-cyan-100/10" style={{ opacity: guideOpacity }} />
       <div className="absolute inset-y-12 left-1/2 w-px bg-cyan-100/[0.05]" style={{ opacity: guideOpacity }} />
-      <AnalysisPanel opacity={analysisOpacity} />
-      <ReasoningPanel opacity={reasoningOpacity} />
-      <EventPanel opacity={eventOpacity} />
-      <ReviewPanel opacity={reviewOpacity} />
+      <FeatureCarousel activeIndex={featureIndex} compact showCopy={false} className="relative z-10" />
     </div>
   );
 }

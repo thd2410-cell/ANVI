@@ -16,8 +16,8 @@ type FlowCard = {
 const FLOW_CARDS: FlowCard[] = [
   {
     icon: FiCpu,
-    title: 'On-device 분석',
-    body: '영상은 기기 안에서 먼저 분석'
+    title: '온디바이스 분석',
+    body: '영상은 먼저 기기 안에서 확인'
   },
   {
     icon: FiClipboard,
@@ -26,8 +26,8 @@ const FLOW_CARDS: FlowCard[] = [
   },
   {
     icon: FiUserCheck,
-    title: '감독 관리 뷰',
-    body: '감독관이 필요한 순간만 확인'
+    title: '감독관 리뷰',
+    body: '필요한 순간만 빠르게 확인'
   }
 ];
 
