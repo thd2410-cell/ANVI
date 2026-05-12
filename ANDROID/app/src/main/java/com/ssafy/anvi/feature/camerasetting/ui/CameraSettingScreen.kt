@@ -1,86 +1,231 @@
 package com.ssafy.anvi.feature.camerasetting.ui
 
-import androidx.compose.foundation.Image
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
+import androidx.camera.core.CameraSelector
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.ssafy.anvi.R
 import com.ssafy.anvi.core.designsystem.theme.AppColors
+import com.ssafy.anvi.core.designsystem.theme.AppRadius
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
+import com.ssafy.anvi.feature.camerasetting.ui.component.PostureAssessmentPanel
+import com.ssafy.anvi.feature.camerasetting.ui.component.PostureDetectionMarker
+import com.ssafy.anvi.feature.identity.ui.component.CameraSwitchButton
 import com.ssafy.anvi.feature.identity.ui.component.IdentityCameraPreview
 import com.ssafy.anvi.feature.identity.ui.component.IdentityFlowTopBar
 
+/**
+ * 화면이 진행되는 단계.
+ *  - Ready: 안내 + "시작하기" 버튼 (VM 추론 미가동)
+ *  - Detecting: AI 분석 가동 — PostureAssessmentPanel 노출 + 자세교정 완료 시 다음 단계 이동
+ */
+private enum class CameraSettingPhase {
+    Ready,
+    Detecting,
+}
+
+/**
+ * 사전점검 카메라 세팅 화면.
+ *
+ * **방향**: 가로(LANDSCAPE) 강제 잠금 + 시스템 바 immersive 숨김 — EnvironmentCaptureScreen 과 동일 패턴.
+ *
+ * **두 단계 표시**
+ * - Ready: ReadyOverlay (안내 + 시작 버튼). 사용자가 거치 자세를 잡을 시간 확보.
+ * - Detecting: 카메라 프리뷰 + 평가 패널 (펄스 → 초록 체크 → 자세교정 완료 배너).
+ */
 @Composable
 fun CameraSettingScreen(
     onHomeClick: () -> Unit,
     onCompletedHomeClick: () -> Unit,
     viewModel: CameraSettingViewModel = viewModel(),
 ) {
+    LockLandscape()
+    HideSystemBars()
+
+    var phase by remember { mutableStateOf(CameraSettingPhase.Ready) }
+    val uiState by viewModel.uiState.collectAsState()
+    // 응시자가 거치된 카메라가 자기 자세를 잡도록 후/전 전환 가능. 후면이 기본.
+    var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
+
+    // 화면 떠날 때 VM 카운터/잠금 상태 초기화 — 재진입 시 다시 검증해야 함.
     DisposableEffect(Unit) {
         onDispose { viewModel.reset() }
     }
 
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AppColors.surface),
     ) {
         IdentityCameraPreview(
             modifier = Modifier.fillMaxSize(),
-            onFrame = { _, _, _ -> },
+            lensFacing = lensFacing,
+            onFrame = { bitmap, rotation, _ ->
+                viewModel.onFrame(bitmap, rotation)
+            },
         )
-
-        Image(
-            painter = painterResource(R.drawable.camera_setting_pose_overlay),
-            contentDescription = "camera setting reference",
-            contentScale = ContentScale.FillWidth,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .fillMaxWidth(0.90f),
-        )
-
-        Text(
-            text = "응시자 상반신과 노트북 화면이 함께 보이도록 카메라 각도를 맞춘 뒤 완료를 눌러 주세요.",
-            style = AppTypographyTokens.bodyStrong,
-            color = AppColors.textInverse,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 92.dp)
-                .graphicsLayer { rotationZ = 90f }
-                .width(340.dp),
-        )
-
-        Button(
-            onClick = onCompletedHomeClick,
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 22.dp)
-                .graphicsLayer { rotationZ = 90f },
-        ) {
-            Text("완료")
-        }
 
         IdentityFlowTopBar(
             onBackClick = null,
-            onHomeClick = onHomeClick,
-            rotateButtons = true,
+            onHomeClick = if (uiState.isReady) onCompletedHomeClick else onHomeClick,
+            rotateButtons = false,
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = AppSpacing.xlPlus),
+                .align(Alignment.TopStart)
+                .padding(start = AppSpacing.lg, top = AppSpacing.lg),
         )
+
+        if (phase == CameraSettingPhase.Detecting) {
+            // AF 브래킷 스타일 검출 표시 — 카메라 위에 자연스럽게 떠 있음.
+            PostureDetectionMarker(
+                examineeBbox = uiState.examineeBbox,
+                laptopBbox = uiState.laptopBbox,
+                examineePassed = uiState.isExamineeUpperOk,
+                laptopPassed = uiState.isLaptopOk,
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            PostureAssessmentPanel(
+                state = uiState,
+                onNextClick = onCompletedHomeClick,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = AppSpacing.xxxl),
+            )
+
+            CameraSwitchButton(
+                onClick = {
+                    lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
+                        CameraSelector.LENS_FACING_FRONT
+                    } else {
+                        CameraSelector.LENS_FACING_BACK
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(AppSpacing.xxl),
+            )
+        } else {
+            ReadyOverlay(
+                onStart = {
+                    phase = CameraSettingPhase.Detecting
+                    viewModel.start()
+                },
+            )
+        }
     }
+}
+
+@Composable
+private fun ReadyOverlay(onStart: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0x66000000)),
+    ) {
+        Column(
+            modifier = Modifier.align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .background(Color(0xCC1D1F24), RoundedCornerShape(AppRadius.smMd))
+                    .padding(horizontal = AppSpacing.xxxl, vertical = AppSpacing.lg),
+            ) {
+                Text(
+                    text = "1. 응시자 측면에 폰을 거치해 주세요\n" +
+                        "2. 카메라 각도를 30~45° 로 맞춰 주세요\n" +
+                        "3. 응시자와 노트북이 한 프레임에 모두 보이도록 해 주세요",
+                    color = AppColors.textInverse,
+                    style = AppTypographyTokens.bodyMedium,
+                    textAlign = TextAlign.Start,
+                )
+            }
+            Button(
+                onClick = onStart,
+                modifier = Modifier.padding(top = AppSpacing.xxxl),
+                colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary),
+            ) {
+                Text(text = "시작하기", style = AppTypographyTokens.bodyStrong)
+            }
+        }
+    }
+}
+
+/**
+ * 화면 진입 동안 Activity orientation 을 LANDSCAPE 로 잠그고 이탈 시 원복.
+ *
+ * AndroidManifest 의 configChanges 선언과 함께 동작 — orientation 변경 시
+ * Activity 가 재생성되지 않고 Compose 가 자동 reflow.
+ */
+@Composable
+private fun LockLandscape() {
+    val context = LocalContext.current
+    DisposableEffect(Unit) {
+        val activity = context.findActivity() ?: return@DisposableEffect onDispose { }
+        val original = activity.requestedOrientation
+        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        onDispose {
+            activity.requestedOrientation = original
+        }
+    }
+}
+
+/**
+ * 화면 진입 동안 status bar + navigation bar 모두 immersive 모드로 숨김.
+ */
+@Composable
+private fun HideSystemBars() {
+    val view = LocalView.current
+    val context = LocalContext.current
+    DisposableEffect(Unit) {
+        val window = context.findActivity()?.window
+            ?: return@DisposableEffect onDispose { }
+        val controller = WindowCompat.getInsetsController(window, view)
+        val previousBehavior = controller.systemBarsBehavior
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior = previousBehavior
+        }
+    }
+}
+
+private fun Context.findActivity(): Activity? {
+    var ctx: Context? = this
+    while (ctx is ContextWrapper) {
+        if (ctx is Activity) return ctx
+        ctx = ctx.baseContext
+    }
+    return null
 }

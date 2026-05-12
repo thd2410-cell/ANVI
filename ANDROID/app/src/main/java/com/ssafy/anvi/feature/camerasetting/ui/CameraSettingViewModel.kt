@@ -58,6 +58,10 @@ class CameraSettingViewModel(
     /**
      * CameraX ImageAnalysis 콜백에서 호출. 추론은 Dispatchers.Default 에서 비동기 실행.
      * [start] 호출 전이거나 이미 추론 중이면 즉시 반환해 프레임을 드롭한다.
+     *
+     * **회전 처리**: ANVI YOLO 모델은 가로 시점 (extract_frames.py 로 추출한 가로 영상 프레임) 으로
+     * 학습되어 있어 imageInfo 의 rotationDegrees 를 무시하고 센서 원본 가로 비트맵을 그대로 모델에 넣는다.
+     * EnvironmentScanViewModel 도 동일한 패턴으로 rotationDegrees = 0 을 전달.
      */
     fun onFrame(bitmap: Bitmap, rotationDegrees: Int) {
         if (!started) return
@@ -65,7 +69,7 @@ class CameraSettingViewModel(
         viewModelScope.launch {
             try {
                 val result = withContext(Dispatchers.Default) {
-                    val detections = detector.detectBlocking(bitmap, rotationDegrees)
+                    val detections = detector.detectBlocking(bitmap, rotationDegrees = 0)
                     validator.validate(detections)
                 }
                 applyValidation(result)
