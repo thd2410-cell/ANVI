@@ -5,6 +5,7 @@ import com.ssafy.anvi.web.domain.exam.dto.ExamResponseDto;
 import com.ssafy.anvi.web.domain.exam.entity.Exam;
 import com.ssafy.anvi.web.domain.exam.entity.ExamStatus;
 import com.ssafy.anvi.web.domain.exam.event.ExamCompletedEvent;
+import com.ssafy.anvi.web.domain.exam.event.ExamStatusChangedEvent;
 import com.ssafy.anvi.web.domain.exam.type.ExamStatusCode;
 import com.ssafy.anvi.web.domain.exam.repository.ExamRepository;
 import com.ssafy.anvi.web.domain.exam.repository.ExamStatusRepository;
@@ -33,12 +34,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.lang.reflect.Field;
 import java.time.LocalDate;
-import java.util.Map;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -65,8 +64,6 @@ class ExamServiceTest {
     @Mock private DeviceService deviceService;
     @Mock private ExamineeService examineeService;
     @Mock private ApplicationEventPublisher applicationEventPublisher;
-    @SuppressWarnings("unchecked")
-    @Mock private RedisTemplate<String, Object> redisTemplate;
 
     @InjectMocks
     private ExamService examService;
@@ -410,8 +407,8 @@ class ExamServiceTest {
     }
 
     @Test
-    @DisplayName("SCHEDULED → IN_PROGRESS 전이 시 EXAM_STARTED 채널로 Redis 이벤트가 발행된다.")
-    void changeStatus_InProgress_PublishesEXAM_STARTED() {
+    @DisplayName("SCHEDULED → IN_PROGRESS 전이 시 ExamStatusChangedEvent(IN_PROGRESS) 가 publish 된다.")
+    void changeStatus_InProgress_PublishesExamStatusChangedEvent() {
         // given
         Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
         given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
@@ -422,13 +419,14 @@ class ExamServiceTest {
         // when
         examService.changeStatus(PROCTOR_ID, EXAM_ID, changeStatusRequest(ExamStatusCode.IN_PROGRESS.dbCode()));
 
-        // then
-        verify(redisTemplate).convertAndSend(eq("EXAM_STARTED"), any(Map.class));
+        // then — record equals 로 정확한 인자 검증. Redis publish 는 listener (AFTER_COMMIT) 가 담당.
+        verify(applicationEventPublisher)
+                .publishEvent(new ExamStatusChangedEvent(EXAM_ID, ExamStatusCode.IN_PROGRESS));
     }
 
     @Test
-    @DisplayName("IN_PROGRESS → COMPLETED 전이 시 EXAM_COMPLETED 채널로 Redis 이벤트가 발행된다.")
-    void changeStatus_Completed_PublishesEXAM_COMPLETED() {
+    @DisplayName("IN_PROGRESS → COMPLETED 전이 시 ExamStatusChangedEvent(COMPLETED) 가 publish 된다.")
+    void changeStatus_Completed_PublishesExamStatusChangedEvent() {
         // given
         Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
         given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
@@ -439,13 +437,14 @@ class ExamServiceTest {
         // when
         examService.changeStatus(PROCTOR_ID, EXAM_ID, changeStatusRequest(ExamStatusCode.COMPLETED.dbCode()));
 
-        // then
-        verify(redisTemplate).convertAndSend(eq("EXAM_COMPLETED"), any(Map.class));
+        // then — ExamStatusChangedEvent + ExamCompletedEvent 둘 다 publish (목적 분리)
+        verify(applicationEventPublisher)
+                .publishEvent(new ExamStatusChangedEvent(EXAM_ID, ExamStatusCode.COMPLETED));
     }
 
     @Test
-    @DisplayName("SCHEDULED → CANCELLED 전이 시 EXAM_CANCELLED 채널로 Redis 이벤트가 발행된다.")
-    void changeStatus_Cancelled_PublishesEXAM_CANCELLED() {
+    @DisplayName("SCHEDULED → CANCELLED 전이 시 ExamStatusChangedEvent(CANCELLED) 가 publish 된다.")
+    void changeStatus_Cancelled_PublishesExamStatusChangedEvent() {
         // given
         Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
         given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
@@ -457,7 +456,8 @@ class ExamServiceTest {
         examService.changeStatus(PROCTOR_ID, EXAM_ID, changeStatusRequest(ExamStatusCode.CANCELLED.dbCode()));
 
         // then
-        verify(redisTemplate).convertAndSend(eq("EXAM_CANCELLED"), any(Map.class));
+        verify(applicationEventPublisher)
+                .publishEvent(new ExamStatusChangedEvent(EXAM_ID, ExamStatusCode.CANCELLED));
     }
 
     // ============================================================ getExamDetail

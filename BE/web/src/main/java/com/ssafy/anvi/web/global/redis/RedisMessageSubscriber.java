@@ -1,6 +1,7 @@
 package com.ssafy.anvi.web.global.redis;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ssafy.anvi.web.global.sse.SseEmitterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.Message;
@@ -13,6 +14,8 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 public class RedisMessageSubscriber implements MessageListener {
+
+    private final SseEmitterRegistry emitterRegistry;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -20,17 +23,17 @@ public class RedisMessageSubscriber implements MessageListener {
         try {
             Map<String, Object> payload = objectMapper.readValue(message.getBody(), Map.class);
             String type = (String) payload.get("type");
-            Integer examId = (Integer) payload.get("examId");
+            Object examIdRaw = payload.get("examId");
+            Integer examId = (examIdRaw instanceof Number n) ? n.intValue() : null;
 
-            if(type == null || examId == null) {
+            if (type == null || examId == null) {
                 log.warn("[Redis] 필수 필드 누락 payload={}", payload);
                 return;
             }
 
-            // todo: SSE 작업 완료 후 아래 log를 registry.broadcast(examId, type, payload)로 교체할 것.
-            // 현재는 테스트 용으로 로그만 출력 중
-            log.info("[Redis] 이벤트 수신 type={}, examId={}, payload={}", type, examId, payload);
-        } catch(Exception e) {
+            log.debug("[Redis] 이벤트 수신 type={} examId={}", type, examId);
+            emitterRegistry.broadcast(examId, type, payload);
+        } catch (Exception e) {
             log.error("[Redis] 메세지 처리 실패 message={}", new String(message.getBody()), e);
         }
     }
