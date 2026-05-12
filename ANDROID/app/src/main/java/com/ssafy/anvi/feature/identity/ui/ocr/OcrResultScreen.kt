@@ -25,26 +25,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.feature.identity.model.OcrResultUiState
-import com.ssafy.anvi.feature.identity.ui.ocr.component.NextStepButton
-import com.ssafy.anvi.feature.identity.ui.ocr.component.OcrResultCard
-import com.ssafy.anvi.feature.identity.ui.ocr.component.RetakeButton
 import com.ssafy.anvi.feature.identity.ui.component.IdentityCameraPreview
 import com.ssafy.anvi.feature.identity.ui.component.IdentityFlowTopBar
 import com.ssafy.anvi.feature.identity.ui.component.VerificationFrame
-import kotlin.math.roundToInt
+import com.ssafy.anvi.feature.identity.ui.ocr.component.NextStepButton
+import com.ssafy.anvi.feature.identity.ui.ocr.component.OcrResultCard
+import com.ssafy.anvi.feature.identity.ui.ocr.component.RetakeButton
 
-/** ID 카드 가로 비율 (IdentityVerificationScreen 과 동일 값 유지). */
 private const val ID_CARD_ASPECT_RATIO_LANDSCAPE = 85.6f / 54f
 
-/**
- * OCR 추출 결과 화면 (portrait 잠금).
- *
- * 카메라 프리뷰 위에 추출된 이름·주민등록번호 카드를 오버레이.
- * 하단 Row 에 [재촬영] / [다음 단계] 두 버튼 자연 배치.
- *
- * 이전엔 가로 모드 가정으로 모든 요소를 90° 회전(graphicsLayer)했으나
- * portrait 전환 후엔 회전 hack 없이 자연스러운 세로 흐름.
- */
 @Composable
 fun OcrResultScreen(
     uiState: OcrResultUiState,
@@ -54,6 +43,8 @@ fun OcrResultScreen(
     onNextClick: () -> Unit,
     onRefreshClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
 ) {
     LockPortrait()
 
@@ -91,21 +82,26 @@ fun OcrResultScreen(
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (uiState.latencyMs > 0) {
+            if (errorMessage != null) {
                 Text(
-                    text = "판독 소요 시간: ${uiState.latencyMs}ms",
-                    color = Color.White.copy(alpha = 0.7f),
+                    text = errorMessage,
+                    color = Color(0xFFFF6B6B),
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(bottom = AppSpacing.md),
                 )
             }
+
             Row(
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RetakeButton(onClick = onRetakeClick)
                 Spacer(modifier = Modifier.width(AppSpacing.sm))
-                NextStepButton(onClick = onNextClick)
+                NextStepButton(
+                    onClick = onNextClick,
+                    enabled = !isLoading,
+                    text = if (isLoading) "확인 중..." else "얼굴 인식 하기",
+                )
             }
         }
     }

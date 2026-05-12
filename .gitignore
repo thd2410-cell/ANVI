@@ -531,3 +531,7 @@ obj/
 # 얼굴 인증 변환 작업 부산물 (코드는 tools/*.py 만 커밋, 산출물 자산은 ANDROID/app/src/main/assets/ 에 별도 배치)
 tools/onnx/
 tools/Pytorch_Retinaface/
+
+.claude/
+ANDROID/.tmp_docx_extract/
+ANDROID/package-lock.json

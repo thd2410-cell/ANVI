@@ -18,6 +18,7 @@ object AppColors {
     val cardBorder = AnviCardBorder
     val successContainer = AnviSuccessContainer
     val successContainerStrong = AnviSuccessContainerStrong
+    val identitySuccessHighlight = AnviSuccessContainer
     val errorContainer = AnviErrorContainer
     val successText = AnviSuccessText
     val errorText = AnviErrorText

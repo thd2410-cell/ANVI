@@ -2,6 +2,8 @@ package com.ssafy.anvi.app
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.pm.ApplicationInfo
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -29,6 +31,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,11 +51,13 @@ import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.feature.camerasetting.ui.CameraSettingRoute
 import com.ssafy.anvi.feature.surroundings.ui.EnvironmentCaptureRoute
 import com.ssafy.anvi.feature.devicecheck.ui.DeviceCheckScreen
+import com.ssafy.anvi.feature.devicecheck.viewmodel.DeviceCheckApiViewModel
 import com.ssafy.anvi.feature.home.ui.HomeScreen
 import com.ssafy.anvi.feature.identity.ui.face.FaceVerificationRoute
 import com.ssafy.anvi.feature.identity.ui.face.FaceVerificationSuccessScreen
 import com.ssafy.anvi.feature.identity.ui.ocr.OcrResultRoute
 import com.ssafy.anvi.feature.identity.ui.IdentityVerificationRoute
+import com.ssafy.anvi.feature.identity.viewmodel.IdentityPrecheckViewModel
 import com.ssafy.anvi.feature.identity.viewmodel.IdentityVerificationViewModel
 import com.ssafy.anvi.feature.monitoring.ui.ExamEndScreen
 import com.ssafy.anvi.feature.monitoring.ui.ExamMainScreen
@@ -62,6 +67,9 @@ import com.ssafy.anvi.feature.entry.ui.AnviPinInputScreen
 import com.ssafy.anvi.feature.entry.ui.QrRegistrationScreen
 import com.ssafy.anvi.feature.entry.ui.UrlDirectInputScreen
 import com.ssafy.anvi.feature.monitoring.ui.ObjectDetectionTestScreen
+import com.ssafy.anvi.feature.entry.data.session.ExamEntrySessionStore
+import com.ssafy.anvi.feature.entry.model.ExamEntrySession
+import com.ssafy.anvi.feature.entry.viewmodel.ExamEntryLoginViewModel
 import com.ssafy.anvi.feature.monitoring.ui.ProctoringPipelineTestScreen
 import com.ssafy.anvi.feature.monitoring.vlm_test.VlmTestScreen
 import com.ssafy.anvi.feature.privacy.ui.FaceBlurTestScreen
@@ -114,6 +122,14 @@ private enum class PrecheckFlowMode {
 @Composable
 private fun MainEntryPoint() {
     val context = LocalContext.current
+    val isDebugBuild = remember(context) {
+        (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    }
+    val examEntryLoginViewModel: ExamEntryLoginViewModel = viewModel()
+    val examEntryLoginUiState by examEntryLoginViewModel.uiState.collectAsState()
+    val examEntrySession by ExamEntrySessionStore.session.collectAsState()
+    val deviceCheckApiViewModel: DeviceCheckApiViewModel = viewModel()
+    val deviceCheckApiUiState by deviceCheckApiViewModel.uiState.collectAsState()
     var destination by rememberSaveable { mutableStateOf(TestDestination.Launcher) }
     // 사용자가 시험 입장인지 단독 점검을 실행하는지 저장.
     var precheckFlowMode by rememberSaveable { mutableStateOf(PrecheckFlowMode.Standalone) }
@@ -121,6 +137,7 @@ private fun MainEntryPoint() {
     var enteredPinCode by rememberSaveable { mutableStateOf("") }
     var deviceCheckPassed by rememberSaveable { mutableStateOf(false) }
     var identityPassed by rememberSaveable { mutableStateOf(false) }
+    var isMockExamEntry by rememberSaveable { mutableStateOf(false) }
     var scheduledStartMillis by rememberSaveable { mutableStateOf(0L) }
     var identityResetSignal by rememberSaveable { mutableStateOf(0) }
     var verifiedName by rememberSaveable { mutableStateOf("Hong Gil Dong") }
@@ -158,7 +175,33 @@ private fun MainEntryPoint() {
         enteredPinCode = ""
         deviceCheckPassed = false
         identityPassed = false
+        isMockExamEntry = false
         scheduledStartMillis = 0L
+        examEntryLoginViewModel.clearSession()
+        deviceCheckApiViewModel.clearError()
+    }
+
+    fun startMockExamEntry() {
+        precheckFlowMode = PrecheckFlowMode.ExamEntry
+        isMockExamEntry = true
+        enteredAccessUrl = "mock-access-url"
+        enteredPinCode = "000000"
+        deviceCheckPassed = false
+        identityPassed = false
+        scheduledStartMillis = 0L
+        ExamEntrySessionStore.save(
+            ExamEntrySession(
+                accessToken = "mock-exam-entry-token",
+                examineeId = 9999,
+                examId = 9999,
+                examTitle = "Mock Test Exam",
+                scheduledStart = "2099-01-01T09:00:00",
+                scheduledEnd = "2099-01-01T10:00:00"
+            )
+        )
+        examEntryLoginViewModel.clearError()
+        deviceCheckApiViewModel.clearError()
+        destination = TestDestination.DeviceCheck
     }
 
     BackHandler(enabled = destination != TestDestination.Launcher) {
@@ -186,7 +229,10 @@ private fun MainEntryPoint() {
             TestDestination.ExamWaiting -> destination = TestDestination.CameraSetting
             TestDestination.ExamQr -> destination = TestDestination.Home
             TestDestination.ExamUrlInput -> destination = TestDestination.ExamQr
-            TestDestination.ExamPinInput -> destination = TestDestination.ExamUrlInput
+            TestDestination.ExamPinInput -> {
+                examEntryLoginViewModel.clearError()
+                destination = TestDestination.ExamUrlInput
+            }
             TestDestination.ExamMain -> destination = TestDestination.ExamPinInput
             TestDestination.ExamEnd -> destination = TestDestination.Home
             TestDestination.MonitoringGate -> destination = TestDestination.Launcher
@@ -213,7 +259,8 @@ private fun MainEntryPoint() {
                         // pin 입력은 시험 시작 플로우 시작으로 잡고 시험 입장 모드로 진입(ExamEntry)
                         onPinInputClick = {
                             precheckFlowMode = PrecheckFlowMode.ExamEntry
-                            destination = TestDestination.ExamPinInput
+                            resetExamEntryFlow()
+                            destination = TestDestination.ExamUrlInput
                         },
                         // 단독 점검은 단독 점검 모드로 진입(Standalone)
                         onDeviceCheckClick = {
@@ -268,8 +315,55 @@ private fun MainEntryPoint() {
                 }
 
                 TestDestination.DeviceCheck -> {
+                    val currentSession = examEntrySession
+                    val appVersionName = remember(context) {
+                        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+                            ?: "unknown"
+                    }
+
+                    LaunchedEffect(
+                        precheckFlowMode,
+                        isMockExamEntry,
+                        currentSession?.accessToken,
+                        currentSession?.deviceId
+                    ) {
+                        if (
+                            precheckFlowMode == PrecheckFlowMode.ExamEntry &&
+                            !isMockExamEntry &&
+                            currentSession?.accessToken?.isNotBlank() == true &&
+                            currentSession.deviceId == null
+                        ) {
+                            deviceCheckApiViewModel.ensureDeviceRegistered(
+                                accessToken = currentSession.accessToken,
+                                deviceModel = Build.MODEL.orEmpty(),
+                                osVersion = Build.VERSION.RELEASE.orEmpty(),
+                                appVersion = appVersionName,
+                                deviceInfo = mapOf(
+                                    "manufacturer" to Build.MANUFACTURER.orEmpty(),
+                                    "brand" to Build.BRAND.orEmpty(),
+                                    "sdkInt" to Build.VERSION.SDK_INT
+                                )
+                            )
+                        }
+                    }
                     DeviceCheckScreen(
                         modifier = Modifier.fillMaxSize(),
+                        completeButtonText = if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
+                            "신분증 촬영 하기"
+                        } else {
+                            "점검 완료"
+                        },
+                        isRegistering = precheckFlowMode == PrecheckFlowMode.ExamEntry &&
+                            !isMockExamEntry &&
+                            deviceCheckApiUiState.isRegistering,
+                        isSavingBatteryPrecheck = precheckFlowMode == PrecheckFlowMode.ExamEntry &&
+                            !isMockExamEntry &&
+                            deviceCheckApiUiState.isSavingBatteryPrecheck,
+                        errorMessage = if (precheckFlowMode == PrecheckFlowMode.ExamEntry && !isMockExamEntry) {
+                            deviceCheckApiUiState.errorMessage
+                        } else {
+                            null
+                        },
 
                         // 뒤로가기 버튼이 ExamEntry 는 PIN 입력. Stanclone은 Home으로 이동
                         onBack = {
@@ -282,14 +376,57 @@ private fun MainEntryPoint() {
 
                         // 시험 시작에서는 기기 점검 후 완료시 신분증 인증 페이지로
                         // 단독 점검시 홈으로 이동
-                        onCompleteClick = {
+                        onCompleteClick = { deviceCheckResult ->
                             if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
-                                deviceCheckPassed = true
-                                resetIdentityFlow()
-                                destination = TestDestination.IdentityCapture
+                                if (isMockExamEntry) {
+                                    deviceCheckPassed = true
+                                    resetIdentityFlow()
+                                    destination = TestDestination.IdentityCapture
+                                    return@DeviceCheckScreen
+                                }
+                                if (
+                                    deviceCheckApiUiState.isRegistering ||
+                                    deviceCheckApiUiState.isSavingBatteryPrecheck ||
+                                    currentSession?.deviceId == null
+                                ) {
+                                    return@DeviceCheckScreen
+                                }
+                                val session = currentSession ?: return@DeviceCheckScreen
+                                val deviceId = session.deviceId ?: return@DeviceCheckScreen
+                                deviceCheckApiViewModel.saveBatteryPrecheck(
+                                    accessToken = session.accessToken,
+                                    deviceId = deviceId,
+                                    result = deviceCheckResult
+                                ) {
+                                    deviceCheckPassed = true
+                                    resetIdentityFlow()
+                                    destination = TestDestination.IdentityCapture
+                                }
                             } else {
                                 destination = TestDestination.Home
                             }
+                        },
+                        onRetryRegistration = {
+                            val session = currentSession ?: return@DeviceCheckScreen
+                            // 개별 점검은 서버 판정 없이 ocr 결과 확인 후 기존 흐름대로 진행.
+                            if (
+                                precheckFlowMode != PrecheckFlowMode.ExamEntry ||
+                                isMockExamEntry ||
+                                session.accessToken.isBlank()
+                            ) {
+                                return@DeviceCheckScreen
+                            }
+                            deviceCheckApiViewModel.ensureDeviceRegistered(
+                                accessToken = session.accessToken,
+                                deviceModel = Build.MODEL.orEmpty(),
+                                osVersion = Build.VERSION.RELEASE.orEmpty(),
+                                appVersion = appVersionName,
+                                deviceInfo = mapOf(
+                                    "manufacturer" to Build.MANUFACTURER.orEmpty(),
+                                    "brand" to Build.BRAND.orEmpty(),
+                                    "sdkInt" to Build.VERSION.SDK_INT
+                                )
+                            )
                         }
                     )
                 }
@@ -330,11 +467,16 @@ private fun MainEntryPoint() {
 
                 TestDestination.OcrResult -> {
                     val identityViewModel: IdentityVerificationViewModel = viewModel()
+                    val identityPrecheckViewModel: IdentityPrecheckViewModel = viewModel()
+                    val identityPrecheckUiState by identityPrecheckViewModel.uiState.collectAsState()
                     val state = identityViewModel.uiState.value
+                    val ocrName = state.ocrName.ifBlank { verifiedName }
                     OcrResultRoute(
-                        ocrName = state.ocrName.ifBlank { verifiedName },
+                        ocrName = ocrName,
                         ocrBirth = state.ocrResidentIdMasked.ifBlank { verifiedBirthDate },
                         latencyMs = state.latencyMs,
+                        isLoading = identityPrecheckUiState.isSaving,
+                        errorMessage = identityPrecheckUiState.errorMessage,
                         onBackClick = { destination = TestDestination.IdentityCapture },
 
                         // 시험 입장일때 홈으로 나가면 입장 플로우부터 시작하기 위해 초기화
@@ -346,10 +488,44 @@ private fun MainEntryPoint() {
                             destination = TestDestination.Home
                         },
                         onRetakeClick = {
+                            identityPrecheckViewModel.clearError()
                             identityViewModel.resetOcr()
                             destination = TestDestination.IdentityCapture
                         },
-                        onNextClick = { destination = TestDestination.FaceVerification },
+                        onNextClick = {
+                            identityPrecheckViewModel.clearError()
+
+                            if (precheckFlowMode != PrecheckFlowMode.ExamEntry) {
+                                destination = TestDestination.FaceVerification
+                                return@OcrResultRoute
+                            }
+
+                            if (ocrName.isBlank()) {
+                                identityPrecheckViewModel.showError(
+                                    "이름을 인식하지 못했습니다. 다시 촬영해주세요."
+                                )
+                                return@OcrResultRoute
+                            }
+
+                            val session = examEntrySession
+                            val deviceId = session?.deviceId
+                            if (session?.accessToken.isNullOrBlank() || deviceId == null) {
+                                identityPrecheckViewModel.showError(
+                                    "본인 확인에 필요한 시험 정보가 없습니다. 다시 입장해주세요."
+                                )
+                                return@OcrResultRoute
+                            }
+
+                            // 실제 시험 입장에서는 ocr  이름을 서버로 보내고,
+                            // 서버가 응시자 이름과 비교한 결과로만 다음 단계 이동 결정
+                            identityPrecheckViewModel.saveIdentityPrecheck(
+                                accessToken = session.accessToken,
+                                deviceId = deviceId,
+                                extractedName = ocrName
+                            ) {
+                                destination = TestDestination.FaceVerification
+                            }
+                        },
                     )
                 }
 
@@ -485,9 +661,12 @@ private fun MainEntryPoint() {
                         modifier = Modifier.fillMaxSize(),
                         onBack = { destination = TestDestination.ExamQr },
                         onConnectClick = { accessUrl ->
+                            examEntryLoginViewModel.clearError()
                             enteredAccessUrl = accessUrl
                             destination = TestDestination.ExamPinInput
                         },
+                        showMockEntryButton = isDebugBuild,
+                        onMockEntryClick = { startMockExamEntry() },
                         onQrRegistrationClick = { destination = TestDestination.ExamQr }
                     )
                 }
@@ -495,10 +674,23 @@ private fun MainEntryPoint() {
                 TestDestination.ExamPinInput -> {
                     AnviPinInputScreen(
                         modifier = Modifier.fillMaxSize(),
-                        onBack = { destination = TestDestination.ExamUrlInput },
+                        onBack = {
+                            examEntryLoginViewModel.clearError()
+                            destination = TestDestination.ExamUrlInput
+                        },
+                        errorMessage = examEntryLoginUiState.errorMessage,
+                        isLoading = examEntryLoginUiState.isLoading,
+                        showMockEntryButton = isDebugBuild,
+                        onMockEntryClick = { startMockExamEntry() },
                         onEnterExamClick = { pinCode ->
+                            isMockExamEntry = false
                             enteredPinCode = pinCode
-                            destination = TestDestination.DeviceCheck
+                            examEntryLoginViewModel.login(
+                                accessUrl = enteredAccessUrl,
+                                pinCode = pinCode
+                            ) {
+                                destination = TestDestination.DeviceCheck
+                            }
                         }
                     )
                 }

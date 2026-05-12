@@ -18,19 +18,21 @@ import androidx.compose.ui.unit.sp
 fun NextStepButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    text: String = "얼굴 인식 하기",
 ) {
     Box(
         modifier = modifier
             .background(
-                color = Color(0xFF50D050),
+                color = if (enabled) Color(0xFF50D050) else Color(0xFF8B8F96),
                 shape = RoundedCornerShape(12.dp),
             )
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "다음 단계로",
+            text = text,
             color = Color.White,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,

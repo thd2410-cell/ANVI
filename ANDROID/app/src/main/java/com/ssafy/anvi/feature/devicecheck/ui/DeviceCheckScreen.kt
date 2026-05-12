@@ -69,7 +69,12 @@ private const val DEVICE_CHECK_BASE_HEIGHT_DP = 1040f
 fun DeviceCheckScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
-    onCompleteClick: () -> Unit = {}
+    onCompleteClick: (DeviceCheckResult) -> Unit = {},
+    completeButtonText: String = "점검 완료",
+    isRegistering: Boolean = false,
+    isSavingBatteryPrecheck: Boolean = false,
+    errorMessage: String? = null,
+    onRetryRegistration: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -142,6 +147,27 @@ fun DeviceCheckScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(sectionSpacing)
         ) {
+            if (isRegistering) {
+                DeviceCheckCompleteNotice(
+                    message = "시험 입장을 위한 기기 등록 중입니다.",
+                    scale = layoutScale
+                )
+            }
+
+            if (isSavingBatteryPrecheck) {
+                DeviceCheckCompleteNotice(
+                    message = "기기 상태를 저장 중입니다.",
+                    scale = layoutScale
+                )
+            }
+
+            if (errorMessage != null) {
+                DeviceCheckErrorNotice(
+                    message = errorMessage,
+                    scale = layoutScale
+                )
+            }
+
             if (isComplete) {
                 DeviceCheckCompleteNotice(scale = layoutScale)
             }
@@ -156,7 +182,8 @@ fun DeviceCheckScreen(
         if (isComplete) {
             Column(verticalArrangement = Arrangement.spacedBy(buttonSpacing)) {
                 Button(
-                    onClick = onCompleteClick,
+                    onClick = { currentResult?.let(onCompleteClick) },
+                    enabled = !isRegistering && !isSavingBatteryPrecheck,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(actionButtonHeight),
@@ -167,7 +194,7 @@ fun DeviceCheckScreen(
                     )
                 ) {
                     Text(
-                        text = "점검 완료",
+                        text = completeButtonText,
                         fontWeight = FontWeight.Bold,
                         style = AppTypographyTokens.bodyStrong.scaled(layoutScale)
                     )
@@ -189,6 +216,26 @@ fun DeviceCheckScreen(
                         fontWeight = FontWeight.Bold,
                         style = AppTypographyTokens.bodyStrong.scaled(layoutScale)
                     )
+                }
+
+                if (errorMessage != null) {
+                    OutlinedButton(
+                        onClick = onRetryRegistration,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(actionButtonHeight),
+                        shape = RoundedCornerShape(AppRadius.md),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color.White,
+                            contentColor = AppColors.primary
+                        )
+                    ) {
+                        Text(
+                            text = "기기 등록 다시 시도",
+                            fontWeight = FontWeight.Bold,
+                            style = AppTypographyTokens.bodyStrong.scaled(layoutScale)
+                        )
+                    }
                 }
             }
         } else {
@@ -250,6 +297,7 @@ private fun DeviceCheckTopBar(
 
 @Composable
 private fun DeviceCheckCompleteNotice(
+    message: String = "모든 점검이 완료되었습니다.",
     scale: Float
 ) {
     val noticePadding = (AppSpacing.md * scale).coerceAtLeast(AppSpacing.smMd)
@@ -261,8 +309,30 @@ private fun DeviceCheckCompleteNotice(
             .padding(noticePadding)
     ) {
         Text(
-            text = "모든 점검이 완료되었습니다.",
+            text = message,
             color = AppColors.successText,
+            fontWeight = FontWeight.Bold,
+            style = AppTypographyTokens.bodyMedium.scaled(scale)
+        )
+    }
+}
+
+@Composable
+private fun DeviceCheckErrorNotice(
+    message: String,
+    scale: Float
+) {
+    val noticePadding = (AppSpacing.md * scale).coerceAtLeast(AppSpacing.smMd)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(AppRadius.smMd))
+            .background(AppColors.errorContainer)
+            .padding(noticePadding)
+    ) {
+        Text(
+            text = message,
+            color = AppColors.errorText,
             fontWeight = FontWeight.Bold,
             style = AppTypographyTokens.bodyMedium.scaled(scale)
         )

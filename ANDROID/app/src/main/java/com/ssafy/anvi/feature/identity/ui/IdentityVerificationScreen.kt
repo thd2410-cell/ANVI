@@ -19,14 +19,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,25 +36,14 @@ import androidx.compose.ui.unit.dp
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppStroke
-import com.ssafy.anvi.feature.identity.ui.component.CameraSwitchButton
-import com.ssafy.anvi.feature.identity.model.GuideStatus
 import com.ssafy.anvi.feature.identity.model.IdentityUiState
+import com.ssafy.anvi.feature.identity.ui.component.CameraSwitchButton
 import com.ssafy.anvi.feature.identity.ui.component.IdentityCameraPreview
 import com.ssafy.anvi.feature.identity.ui.component.IdentityFlowTopBar
 import com.ssafy.anvi.feature.identity.ui.component.VerificationFrame
 
-/**
- * ID 카드 가로:세로 = 85.6mm : 54mm = 1.585.
- * portrait 활동에서 VerificationFrame 의 aspectRatio로 사용.
- */
 private const val ID_CARD_ASPECT_RATIO_LANDSCAPE = 85.6f / 54f
 
-/**
- * 신분증 촬영 화면 (portrait 잠금).
- *
- * 사용자가 핸드폰을 세로로 들고 ID 카드를 가로 방향으로 프레임 안에 맞춘다.
- * VerificationFrame은 portrait 화면에서 가로로 긴 직사각형 모양으로 표시된다.
- */
 @Composable
 fun IdentityVerificationScreen(
     uiState: IdentityUiState,
@@ -64,7 +52,7 @@ fun IdentityVerificationScreen(
     onShutterClick: () -> Unit,
     onRetakeClick: () -> Unit,
     onCaptureDone: () -> Unit,
-    onFrame: (Bitmap, Int, Long) -> Unit, // AI 프레임 분석을 위한 콜백 (타임스탬프 포함)
+    onFrame: (Bitmap, Int, Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LockPortrait()
@@ -75,7 +63,7 @@ fun IdentityVerificationScreen(
         IdentityCameraPreview(
             modifier = Modifier.fillMaxSize(),
             lensFacing = lensFacing,
-            onFrame = onFrame, // 분석 콜백 전달
+            onFrame = onFrame,
         )
 
         IdentityFlowTopBar(
@@ -156,29 +144,6 @@ fun IdentityVerificationScreen(
                 .padding(end = AppSpacing.xxl, bottom = AppSpacing.section),
         )
 
-        // --- 테스트 정보 오버레이 (모드 및 소요 시간) ---
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = 100.dp, start = 20.dp)
-                .background(Color(0x99000000), RoundedCornerShape(8.dp))
-                .padding(8.dp)
-        ) {
-            Text(
-                text = "Mode: ID-CARD OCR",
-                color = Color.Green,
-                style = MaterialTheme.typography.labelSmall
-            )
-            if (uiState.latencyMs > 0) {
-                Text(
-                    text = "Latency: ${uiState.latencyMs} ms",
-                    color = Color.Yellow,
-                    style = MaterialTheme.typography.labelSmall
-                )
-            }
-        }
-
-        // 판독 중일 때의 추가 오버레이
         if (uiState.isProcessing) {
             Box(
                 modifier = Modifier

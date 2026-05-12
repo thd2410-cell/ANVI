@@ -69,7 +69,7 @@ fun FaceVerificationSuccessScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
-                        color = if (isMatched) AppColors.successContainer else AppColors.errorContainer,
+                        color = if (isMatched) AppColors.identitySuccessHighlight else AppColors.errorContainer,
                         shape = RoundedCornerShape(AppRadius.identityStatus),
                     )
                     .padding(vertical = AppSpacing.xxxl, horizontal = AppSpacing.lg),

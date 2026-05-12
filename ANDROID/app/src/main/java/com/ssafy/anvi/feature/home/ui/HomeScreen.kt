@@ -103,11 +103,10 @@ fun HomeScreen(
     val scrollState = rememberScrollState()
     var currentBannerIndex by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(3_500)
-            currentBannerIndex = (currentBannerIndex + 1) % 3
-        }
+    LaunchedEffect(currentBannerIndex) {
+        // 수동 클릭으로 배너가 바뀐 경우에도 자동 슬라이드 대기 시간을 처음부터 다시 시작한다.
+        delay(3_500)
+        currentBannerIndex = (currentBannerIndex + 1) % 3
     }
 
     Column(
@@ -147,7 +146,9 @@ fun HomeScreen(
                 scale = layoutScale,
                 onIndexClick = { clickedIndex ->
                     // 하단 진행 바를 누르면 해당 인덱스 배너로 바로 이동한다.
-                    currentBannerIndex = clickedIndex
+                    if (currentBannerIndex != clickedIndex) {
+                        currentBannerIndex = clickedIndex
+                    }
                 },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
