@@ -20,8 +20,8 @@ import com.ssafy.anvi.web.domain.proctor.entity.Proctor;
 import com.ssafy.anvi.web.domain.proctor.repository.ProctorRepository;
 import com.ssafy.anvi.web.global.exception.BusinessException;
 import com.ssafy.anvi.web.global.exception.ErrorCode;
+import com.ssafy.anvi.web.domain.exam.event.ExamStatusChangedEvent;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -30,7 +30,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,7 +50,6 @@ import java.util.Objects;
 import java.util.TreeMap;
 import java.util.UUID;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -66,8 +64,6 @@ public class ExamService {
     private final DeviceService deviceService;
     private final ExamineeService examineeService;
     private final ApplicationEventPublisher applicationEventPublisher;
-
-    private final RedisTemplate<String, Object> redisTemplate;
 
     /**
      * self-proxy 주입 — facade createExam 이 self.createExamCore 를 호출해야
@@ -309,22 +305,10 @@ public class ExamService {
 
         ExamStatus saved = examStatusRepository.save(ExamStatus.of(exam, target.dbCode()));
 
-        // Redis Publish -> App Server가 수신하여 응시자 앱에 SSE로 시험 상태 변경을 알려줌
-        String redisChannel = switch(target) {
-            case IN_PROGRESS -> "EXAM_STARTED";
-            case COMPLETED -> "EXAM_COMPLETED";
-            case CANCELLED -> "EXAM_CANCELLED";
-            default -> null;
-        };
-
-        if(redisChannel != null) {
-            redisTemplate.convertAndSend(redisChannel, Map.of(
-                    "type", redisChannel,
-                    "examId", examId
-            ));
-
-            log.info("[Redis] 시험 이벤트 발행 channel={}, examId={}", redisChannel, examId);
-        }
+        // 상태 전이 이벤트 publish.
+        // ExamStatusRedisPublishListener(AFTER_COMMIT)가 수신해 Redis 채널로 발행한다.
+        // 트랜잭션 커밋 후에만 publish 되므로 롤백 시 false alert가 발생하지 않는다.
+        applicationEventPublisher.publishEvent(new ExamStatusChangedEvent(exam.getId(), target));
 
         // EXM_CMP 전이 시 응시자별 PDF 리포트 일괄 발송 trigger.
         // listener(ReportService.onExamCompleted)는
