@@ -58,6 +58,7 @@ public class MailService {
                     new ByteArrayResource(mail.pdfBytes()), "application/pdf");
             mailSender.send(message);
         } catch (MessagingException | UnsupportedEncodingException | MailException e) {
+            log.error("[report] mail send failed to={}", mail.to(), e);
             throw new BusinessException(ErrorCode.MAIL_SEND_FAILED);
         }
     }
