@@ -22,19 +22,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import android.graphics.Bitmap
+import com.ssafy.anvi.feature.monitoring.data.DetectionPalette
 import com.ssafy.anvi.feature.monitoring.data.DetectionResult
 import com.ssafy.anvi.feature.monitoring.data.ObjectDetector
+import com.ssafy.anvi.feature.monitoring.ui.component.DetectionBoxStyle
+import com.ssafy.anvi.feature.monitoring.ui.component.drawDetectionBox
 import java.util.concurrent.Executors
 
 private const val TAG = "CameraPreview"
@@ -189,91 +189,24 @@ fun CameraPreview(
         val mirrorX = lensFacing == CameraSelector.LENS_FACING_FRONT
 
         Canvas(modifier = Modifier.matchParentSize()) {
-            val w = size.width
-            val h = size.height
+            val strokePx = DetectionBoxStyle.STROKE_DP.dp.toPx()
+            val labelPx = DetectionBoxStyle.LABEL_TEXT_SP.sp.toPx()
+            val labelPadPx = DetectionBoxStyle.LABEL_PADDING_DP.dp.toPx()
+            val labelCornerPx = DetectionBoxStyle.LABEL_CORNER_DP.dp.toPx()
 
-            drawRect(
-                color = Color.Red,
-                style = Stroke(
-                    width = 15f,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(40f, 20f), 0f)
+            detections.forEach { d ->
+                val score = (d.score * 100).toInt()
+                val label = "${DetectionPalette.koreanLabel(d.className)} ${score}%"
+                drawDetectionBox(
+                    xmin = d.xmin, ymin = d.ymin, xmax = d.xmax, ymax = d.ymax,
+                    color = DetectionPalette.colorFor(d.className),
+                    label = label,
+                    strokeWidthPx = strokePx,
+                    labelTextSizePx = labelPx,
+                    labelPaddingPx = labelPadPx,
+                    labelCornerPx = labelCornerPx,
+                    mirrorX = mirrorX,
                 )
-            )
-
-            drawIntoCanvas { canvas ->
-                val indicatorPaint = android.graphics.Paint().apply {
-                    color = android.graphics.Color.GREEN
-                    textSize = 60f
-                    isAntiAlias = true
-                    typeface = android.graphics.Typeface.DEFAULT_BOLD
-                }
-                val indicatorText = "AI 판독 중"
-                val textWidth = indicatorPaint.measureText(indicatorText)
-                val paddingTop = 120f
-                val paddingRt = 50f
-                val circleRadius = 20f
-
-                canvas.nativeCanvas.drawCircle(
-                    w - paddingRt - textWidth - circleRadius * 2 - 20f,
-                    paddingTop - 20f,
-                    circleRadius,
-                    android.graphics.Paint().apply { color = android.graphics.Color.GREEN }
-                )
-                canvas.nativeCanvas.drawText(
-                    indicatorText,
-                    w - paddingRt - textWidth,
-                    paddingTop,
-                    indicatorPaint
-                )
-
-                detections.forEach { d ->
-                    val top = d.ymin * h
-                    val bottom = d.ymax * h
-                    val left = if (mirrorX) (1f - d.xmax) * w else d.xmin * w
-                    val right = if (mirrorX) (1f - d.xmin) * w else d.xmax * w
-
-                    val boxColor = Color(0xFFFF1493)
-
-                    drawRect(
-                        color = boxColor,
-                        topLeft = Offset(left, top),
-                        size = Size(right - left, bottom - top),
-                        style = Stroke(width = 10f)
-                    )
-
-                    val textStr = "${d.className.replaceFirstChar { it.uppercase() }} ${(d.score * 100).toInt()} %"
-
-                    val textPaint = android.graphics.Paint().apply {
-                        color = android.graphics.Color.BLACK
-                        textSize = 60f
-                        isAntiAlias = true
-                        typeface = android.graphics.Typeface.DEFAULT_BOLD
-                    }
-                    val bgPaint = android.graphics.Paint().apply {
-                        color = android.graphics.Color.parseColor("#FF1493")
-                    }
-
-                    val boxTextWidth = textPaint.measureText(textStr)
-                    val textHeight = textPaint.descent() - textPaint.ascent()
-
-                    val textY = if (top - textHeight - 20f < 0f) top + textHeight + 20f else top - 10f
-                    val textX = left
-
-                    canvas.nativeCanvas.drawRect(
-                        textX,
-                        textY + textPaint.ascent() - 15f,
-                        textX + boxTextWidth + 30f,
-                        textY + textPaint.descent() + 15f,
-                        bgPaint
-                    )
-
-                    canvas.nativeCanvas.drawText(
-                        textStr,
-                        textX + 15f,
-                        textY,
-                        textPaint
-                    )
-                }
             }
         }
 

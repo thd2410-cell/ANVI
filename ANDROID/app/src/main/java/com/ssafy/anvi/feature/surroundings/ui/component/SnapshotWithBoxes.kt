@@ -16,20 +16,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ssafy.anvi.feature.monitoring.data.DetectionPalette
+import com.ssafy.anvi.feature.monitoring.ui.component.DetectionBoxStyle
+import com.ssafy.anvi.feature.monitoring.ui.component.drawDetectionBox
 import com.ssafy.anvi.feature.surroundings.ui.SnapshotAnalysis
-import com.ssafy.anvi.feature.monitoring.data.ObjectDetector
 
-private val BoxStroke = 2.5.dp
-private val SafeColor = Color(0xFF7EE6BA)
 private val DangerColor = Color(0xFFFF5A5A)
+private val SafeColor = Color(0xFF7EE6BA)
 
 /**
  * 한 장의 스냅샷 위에 YOLO 검출 bbox를 오버레이로 그리는 결과 그리드 셀.
@@ -75,19 +73,20 @@ fun SnapshotWithBoxes(
                 modifier = Modifier.fillMaxSize(),
             )
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val strokePx = BoxStroke.toPx()
+                val strokePx = DetectionBoxStyle.STROKE_DP.dp.toPx()
+                val labelPx = DetectionBoxStyle.LABEL_TEXT_SP.sp.toPx()
+                val labelPadPx = DetectionBoxStyle.LABEL_PADDING_DP.dp.toPx()
+                val labelCornerPx = DetectionBoxStyle.LABEL_CORNER_DP.dp.toPx()
                 analysis.detections.forEach { d ->
-                    val isCheating = d.classId in ObjectDetector.ANVI_CHEATING_CLASS_IDS
-                    val color = if (isCheating) DangerColor else SafeColor
-                    val left = d.xmin * size.width
-                    val top = d.ymin * size.height
-                    val right = d.xmax * size.width
-                    val bottom = d.ymax * size.height
-                    drawRect(
-                        color = color,
-                        topLeft = Offset(left, top),
-                        size = Size((right - left).coerceAtLeast(0f), (bottom - top).coerceAtLeast(0f)),
-                        style = Stroke(width = strokePx),
+                    val score = (d.score * 100).toInt()
+                    drawDetectionBox(
+                        xmin = d.xmin, ymin = d.ymin, xmax = d.xmax, ymax = d.ymax,
+                        color = DetectionPalette.colorFor(d.className),
+                        label = "${DetectionPalette.koreanLabel(d.className)} ${score}%",
+                        strokeWidthPx = strokePx,
+                        labelTextSizePx = labelPx,
+                        labelPaddingPx = labelPadPx,
+                        labelCornerPx = labelCornerPx,
                     )
                 }
             }
