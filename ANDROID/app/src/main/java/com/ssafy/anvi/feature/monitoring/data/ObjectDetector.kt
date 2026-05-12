@@ -21,12 +21,17 @@ data class DetectionResult(
 )
 
 /**
- * YOLOv8 LiteRT(TFLite) 추론을 담당하는 안드로이드 순수 엔진 클래스.
- * 멘토 제공 ANVI 부정행위 탐지 파인튜닝 모델 전용 (yolo26n_int8.tflite, 8 클래스).
+ * YOLO26n LiteRT(TFLite) 추론을 담당하는 안드로이드 순수 엔진 클래스.
+ *
+ * ANVI 부정행위 탐지 파인튜닝 모델 전용 (yolo26n_fp16.tflite, 8 클래스).
+ *
+ * **양자화 모드 (FP16)**: INT8 캘리브레이션 데이터셋이 학습 도메인(웹캠 위주)에 묶여
+ * 모바일 카메라 활성화 분포가 캘리브레이션 범위를 벗어나며 박스 정확도가 떨어지는 문제 발생.
+ * FP16 은 calibration 불필요 + 거의 무손실. 다른 모드 변경 시 파일명·modelPath 동시 갱신 필요.
  */
 class ObjectDetector(
     private val context: Context,
-    private val modelPath: String = "yolo26n_int8.tflite",
+    private val modelPath: String = "yolo26n_fp16.tflite",
     private val classNames: Array<String> = ANVI_CLASSES,
 ) {
     private var interpreter: Interpreter? = null
@@ -48,10 +53,13 @@ class ObjectDetector(
 
         /**
          * 부정행위 의심 클래스 ID 집합 (ANVI_CLASSES 기준).
-         * examinee(3): 응시자 본인이라 정상.
-         * mask(6): 정책에 따라 허용/금지가 갈려 일단 위반 그룹에서 제외.
+         * 정책: 단순 소지/존재만으로도 부정 — VLM 은 "사용 중 여부" 가 아니라
+         *       YOLO 탐지가 진짜인지(오탐 검증) 만 판정.
+         *
+         * examinee(3): 응시자 본인 — 정상. 이탈(미감지) 은 별도 negative trigger 로 처리.
+         * laptop(5): 온라인 코딩 시험에서 필수 도구 — 정상.
          */
-        val ANVI_CHEATING_CLASS_IDS = setOf(0, 1, 2, 4, 5, 7)
+        val ANVI_CHEATING_CLASS_IDS = setOf(0, 1, 2, 4, 6, 7)
     }
 
     private fun loadModelFile(context: Context, modelPath: String): MappedByteBuffer {

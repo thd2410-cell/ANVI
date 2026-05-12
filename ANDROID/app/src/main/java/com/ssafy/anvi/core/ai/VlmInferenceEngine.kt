@@ -32,15 +32,27 @@ class VlmInferenceEngine(private val context: Context) {
         withContext(Dispatchers.IO) {
             try {
                 val modelName = "gemma-4-E2B-it.litertlm"
-                val modelFile = File(context.filesDir, modelName)
-                
-                Log.e(TAG, "Gemma VLM 초기화 시도... 경로: ${modelFile.absolutePath}")
-                
-                if (!modelFile.exists()) {
-                    Log.e(TAG, "에러: 모델 파일이 존재하지 않습니다.")
-                    return@withContext
+
+                // 우선순위:
+                //   1. filesDir (정상 다운로드 경로 — 최초 1회 ModelDownloader 가 채움)
+                //   2. /data/local/tmp (개발용 fallback — 앱 uninstall/재설치 사이클에 보존됨)
+                //      adb push gemma-4-E2B-it.litertlm /data/local/tmp/ 한 번만 해두면
+                //      재빌드로 filesDir 가 wipe 되어도 다운로드 재실행 없이 즉시 사용 가능
+                val internalFile = File(context.filesDir, modelName)
+                val tmpFile = File("/data/local/tmp", modelName)
+                val modelFile = when {
+                    internalFile.exists() -> internalFile
+                    tmpFile.exists() && tmpFile.canRead() -> {
+                        Log.e(TAG, "filesDir 에 모델 없음 — /data/local/tmp 에서 직접 사용 (개발 fallback)")
+                        tmpFile
+                    }
+                    else -> {
+                        Log.e(TAG, "에러: 모델 파일이 존재하지 않습니다. (filesDir/${modelName} 또는 /data/local/tmp/${modelName})")
+                        return@withContext
+                    }
                 }
-                
+
+                Log.e(TAG, "Gemma VLM 초기화 시도... 경로: ${modelFile.absolutePath}")
                 Log.e(TAG, "모델 파일 발견. 크기: ${modelFile.length()} bytes. 로딩 시작...")
 
                 // visionBackend 가 EngineConfig 에 명시되어야 이미지 입력 처리 가능.

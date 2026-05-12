@@ -43,14 +43,12 @@ class ProctoringPipeline(
     /**
      * @param frame 부정 의심 시점의 카메라 프레임 (원본). 호출자가 회전 보정 후 전달 권장.
      * @param detection YOLO 감지 결과 1건
-     * @param gazeDirection 시선 텍스트 (evidence 메타·디버그 표시용. 현재 VLM 프롬프트엔 미사용)
      * @param extraPersonBoxes 비식별화 시 클리어 유지할 extra_person bbox (정규화 좌표)
      * @return 처리된 evidence. 다른 처리 진행 중이면 null.
      */
     suspend fun process(
         frame: Bitmap,
         detection: DetectionResult,
-        gazeDirection: String,
         extraPersonBoxes: List<RectF> = emptyList(),
     ): ProctoringEvidence? = withContext(Dispatchers.Default) {
         if (!mutex.tryLock()) {
@@ -63,7 +61,6 @@ class ProctoringPipeline(
                 it.copy(
                     stage = Stage.PROCESSING,
                     latestDetection = detection,
-                    latestGaze = gazeDirection,
                     vlmStatus = StepStatus.RUNNING,
                     blurStatus = StepStatus.RUNNING,
                     vlmLatencyMs = 0,
@@ -116,7 +113,6 @@ class ProctoringPipeline(
                 ProctoringEvidence(
                     timestamp = System.currentTimeMillis(),
                     detection = detection,
-                    gaze = gazeDirection,
                     vlmRawResponse = vlmResponse,
                     judgement = parseJudgement(vlmResponse),
                     blurredImageJpeg = jpeg,
@@ -175,7 +171,6 @@ class ProctoringPipeline(
 data class ProctoringPipelineState(
     val stage: Stage = Stage.IDLE,
     val latestDetection: DetectionResult? = null,
-    val latestGaze: String = "",
     val vlmStatus: StepStatus = StepStatus.IDLE,
     val blurStatus: StepStatus = StepStatus.IDLE,
     val vlmLatencyMs: Long = 0,

@@ -80,7 +80,7 @@ fun MonitoringScreen(
         if (hasCameraPermission) {
             CameraPreview(
                 modifier = Modifier.fillMaxSize(),
-                onCheatingDetected = { frame, detection, gaze ->
+                onCheatingDetected = { frame, detection ->
                     // VLM 초기화 안 됐거나 파이프라인 진행 중이면 거절 (다음 프레임 재시도)
                     if (!vlmViewModel.vlmEngine.isReady) return@CameraPreview false
                     if (pipelineState.stage != com.ssafy.anvi.feature.monitoring.data.Stage.IDLE) return@CameraPreview false
@@ -89,7 +89,6 @@ fun MonitoringScreen(
                         pipeline.process(
                             frame = frame,
                             detection = detection,
-                            gazeDirection = gaze,
                         )
                     }
                     true

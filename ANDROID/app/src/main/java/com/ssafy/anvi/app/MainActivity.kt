@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
@@ -59,6 +61,7 @@ import com.ssafy.anvi.feature.monitoring.ui.MonitoringScreen
 import com.ssafy.anvi.feature.entry.ui.AnviPinInputScreen
 import com.ssafy.anvi.feature.entry.ui.QrRegistrationScreen
 import com.ssafy.anvi.feature.entry.ui.UrlDirectInputScreen
+import com.ssafy.anvi.feature.monitoring.ui.ObjectDetectionTestScreen
 import com.ssafy.anvi.feature.monitoring.ui.ProctoringPipelineTestScreen
 import com.ssafy.anvi.feature.monitoring.vlm_test.VlmTestScreen
 import com.ssafy.anvi.feature.privacy.ui.FaceBlurTestScreen
@@ -98,6 +101,7 @@ private enum class TestDestination {
     VlmTest,
     FaceBlurTest,
     ProctoringPipelineTest,
+    ObjectDetectionTest,
 }
 
 // 시험 입장 과 단독 점검의 플로우 구별을 위해 별도 저장.
@@ -190,6 +194,7 @@ private fun MainEntryPoint() {
             TestDestination.VlmTest -> destination = TestDestination.Launcher
             TestDestination.FaceBlurTest -> destination = TestDestination.Launcher
             TestDestination.ProctoringPipelineTest -> destination = TestDestination.Launcher
+            TestDestination.ObjectDetectionTest -> destination = TestDestination.Launcher
             TestDestination.Launcher -> Unit
         }
     }
@@ -219,6 +224,7 @@ private fun MainEntryPoint() {
                         onVlmTestClick = { destination = TestDestination.VlmTest },
                         onFaceBlurTestClick = { destination = TestDestination.FaceBlurTest },
                         onProctoringPipelineTestClick = { destination = TestDestination.ProctoringPipelineTest },
+                        onObjectDetectionTestClick = { destination = TestDestination.ObjectDetectionTest },
                         // 신분증 테스트 화면은 단독 점검과 같아서 standalone 모드로 진입.
                         onIdentityTestClick = {
                             precheckFlowMode = PrecheckFlowMode.Standalone
@@ -546,6 +552,13 @@ private fun MainEntryPoint() {
                         onBack = { destination = TestDestination.Launcher },
                     )
                 }
+
+                TestDestination.ObjectDetectionTest -> {
+                    ObjectDetectionTestScreen(
+                        onBack = { destination = TestDestination.Launcher },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
     }
@@ -624,14 +637,15 @@ private fun LauncherScreen(
     onVlmTestClick: () -> Unit,
     onFaceBlurTestClick: () -> Unit,
     onProctoringPipelineTestClick: () -> Unit,
+    onObjectDetectionTestClick: () -> Unit,
     onIdentityTestClick: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(AppSpacing.xxxl)
             .statusBarsPadding(),
-        verticalArrangement = Arrangement.Center,
     ) {
         Text(
             text = "ANVI Test Launcher",
@@ -693,6 +707,13 @@ private fun LauncherScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("ProctoringPipelineTestScreen")
+                }
+                Spacer(modifier = Modifier.height(AppSpacing.md))
+                Button(
+                    onClick = onObjectDetectionTestClick,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("ObjectDetectionTestScreen (VLM 무관)")
                 }
                 Spacer(modifier = Modifier.height(AppSpacing.md))
 
