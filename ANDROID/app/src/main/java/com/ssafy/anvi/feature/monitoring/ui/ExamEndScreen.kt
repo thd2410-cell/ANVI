@@ -1,5 +1,6 @@
 package com.ssafy.anvi.feature.monitoring.ui
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,8 +20,10 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import com.ssafy.anvi.core.designsystem.theme.AppColors
@@ -29,6 +32,9 @@ import com.ssafy.anvi.core.designsystem.theme.AppRadius
 import com.ssafy.anvi.core.designsystem.theme.AppSize
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
+import java.io.File
+
+private const val EVIDENCE_DIR_NAME = "proctoring_evidence"
 
 @Composable
 fun ExamEndScreen(
@@ -36,6 +42,23 @@ fun ExamEndScreen(
     onHomeClick: () -> Unit
 ) {
     BackHandler(onBack = onHomeClick)
+
+    val context = LocalContext.current
+
+    // 진입 시 LocalFileEvidenceSink 가 저장한 evidence 파일 수를 세어 사용자에게 한 번 알림.
+    // 백엔드 미정 상태이므로 "저장 완료" 정도 피드백만 — 추후 HttpEvidenceSink 도입 시 flush 호출 위치.
+    LaunchedEffect(Unit) {
+        val dir = File(context.filesDir, EVIDENCE_DIR_NAME)
+        val jsonCount = if (dir.exists()) {
+            dir.listFiles { f -> f.extension == "json" }?.size ?: 0
+        } else 0
+        val msg = if (jsonCount > 0) {
+            "응시 데이터 저장 완료 ($jsonCount 건)"
+        } else {
+            "응시 데이터 저장 완료"
+        }
+        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+    }
 
     Column(
         modifier = modifier

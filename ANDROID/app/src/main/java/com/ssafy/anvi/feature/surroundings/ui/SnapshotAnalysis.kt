@@ -7,7 +7,7 @@ import com.ssafy.anvi.feature.monitoring.data.DetectionResult
  *
  * @property detections 모델이 검출한 모든 객체 (examinee 등 정상 클래스 포함)
  * @property cheatingDetections detections 중 부정행위 클래스만 필터링
- *   (book/cell_phone/earphone/extra_person/laptop/smartwatch — examinee, mask 제외)
+ *   (book/cell_phone/earphone/mask/smartwatch — examinee, laptop 제외)
  */
 data class SnapshotAnalysis(
     val snapshot: EnvironmentSnapshot,
