@@ -5,13 +5,10 @@ import { LandingPage } from '@components/landing/LandingPage';
 import { ActiveExamManagementRoute } from '@/pages/active-exam-management/ActiveExamManagementRoute';
 import { CreateExamPage, type CreateExamInitialCandidate, type CreateExamInitialDetail, type CreateExamPayload, type CreateExamSubmitResult } from '@/pages/create-exam/CreateExamPage';
 import { DashboardPage } from '@/pages/dashboard/DashboardPage';
-import { CandidateFinalReportPage } from '@/pages/final-report/CandidateFinalReportPage';
 import { DetectionHistoryPage } from '@/pages/history/DetectionHistoryPage';
 import { LiveCandidateReportRoute } from '@/pages/live-candidate-report/LiveCandidateReportRoute';
 import { LoginPage } from '@/pages/login/LoginPage';
-import { ManagedExamsPage } from '@/pages/managed-exams/ManagedExamsPage';
 import { MonitoringPage } from '@/pages/monitoring/MonitoringPage';
-import { ReportPage } from '@/pages/report/ReportPage';
 import { SignUpPage } from '@/pages/signup/SignUpPage';
 import { changeExamStatus, createExam, deleteExam, deleteExamExaminee, getExamCalendar, getExamCursorList, getExamDetail, getExamExaminees, getExamsByDate, getMe, login, logout, registerExamExaminee, reissueExamExamineePin, signUp, updateExam, updateExamExaminee, type ExamCalendarItemResponse, type ExamDetailResponse, type ExamInfoResponse, type ExamStatusCodeValue, type ExamStatusValue, type ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
@@ -79,14 +76,41 @@ function toExamDateTime(date: string, time?: string) {
   return new Date(`${date}T${normalizedTime}`).getTime();
 }
 
-function normalizeExamStatusByTime(exam: AppExam): AppExam['status'] {
-  const now = Date.now();
+function getExamTimeRange(exam: AppExam) {
   const startTime = toExamDateTime(exam.date, exam.time);
   const endTime = toExamDateTime(exam.date, exam.endTime);
+  return { startTime, endTime };
+}
+
+function isExamCurrentlyActive(exam: AppExam, now = Date.now()) {
+  if (exam.serverStatus === 'COMPLETED' || exam.serverStatus === 'CANCELLED') return false;
+
+  const { startTime, endTime } = getExamTimeRange(exam);
+
+  if (exam.serverStatus === 'IN_PROGRESS') {
+    return !Number.isFinite(endTime) || now < endTime;
+  }
+
+  if (!Number.isFinite(startTime) || !Number.isFinite(endTime)) {
+    return exam.status === 'in-progress';
+  }
+
+  return startTime <= now && now < endTime;
+}
+
+function hasTerminalServerStatus(exam: AppExam) {
+  return exam.serverStatus === 'COMPLETED' || exam.serverStatus === 'CANCELLED';
+}
+
+function normalizeExamStatusByTime(exam: AppExam): AppExam['status'] {
+  const now = Date.now();
+  const { startTime, endTime } = getExamTimeRange(exam);
+
+  if (exam.serverStatus === 'COMPLETED' || exam.serverStatus === 'CANCELLED') return 'finished';
+  if (exam.serverStatus === 'IN_PROGRESS') return Number.isFinite(endTime) && now >= endTime ? 'finished' : 'in-progress';
 
   if (!Number.isFinite(startTime) || !Number.isFinite(endTime)) return exam.status;
   if (now >= endTime) return 'finished';
-  if (exam.status === 'finished') return 'finished';
   if (now >= startTime) return 'in-progress';
   return 'scheduled';
 }
@@ -98,6 +122,27 @@ function normalizeExamByTime(exam: AppExam): AppExam {
 
 function normalizeExamsByTime(exams: AppExam[]) {
   return exams.map(normalizeExamByTime);
+}
+
+function mergeExamLists(...examLists: AppExam[][]) {
+  const merged = new Map<string, AppExam>();
+  for (const exam of examLists.flat()) {
+    const normalizedExam = normalizeExamByTime(exam);
+    const existingExam = merged.get(exam.id);
+
+    if (
+      !existingExam ||
+      (!hasTerminalServerStatus(existingExam) && hasTerminalServerStatus(normalizedExam)) ||
+      (!hasTerminalServerStatus(existingExam) && isExamCurrentlyActive(normalizedExam) && !isExamCurrentlyActive(existingExam))
+    ) {
+      merged.set(exam.id, normalizedExam);
+    }
+  }
+  return Array.from(merged.values());
+}
+
+function findActiveExam(...examLists: AppExam[][]) {
+  return mergeExamLists(...examLists).find((exam) => isExamCurrentlyActive(exam)) ?? null;
 }
 
 const EXAM_STATUS_BY_DB_CODE: Record<ExamStatusCodeValue, ExamStatusValue> = {
@@ -524,7 +569,7 @@ export function App() {
         path="/history"
         element={
           <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
-            <DetectionHistoryRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={exams} />
+            <DetectionHistoryRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={mergeExamLists(exams, dashboardExams)} dashboardExams={dashboardExams} />
           </ProtectedRoute>
         }
       />
@@ -546,18 +591,10 @@ export function App() {
         }
       />
       <Route
-        path="/exams"
-        element={
-          <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
-            <ManagedExamsRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={exams} />
-          </ProtectedRoute>
-        }
-      />
-      <Route
         path="/exams/active-management"
         element={
           <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
-            <ActiveExamManagementPageRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={exams} />
+            <ActiveExamManagementPageRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={mergeExamLists(exams, dashboardExams)} />
           </ProtectedRoute>
         }
       />
@@ -565,7 +602,7 @@ export function App() {
         path="/exams/:examId/active-management"
         element={
           <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
-            <ActiveExamManagementPageRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={exams} />
+            <ActiveExamManagementPageRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={mergeExamLists(exams, dashboardExams)} />
           </ProtectedRoute>
         }
       />
@@ -586,18 +623,10 @@ export function App() {
         }
       />
       <Route
-        path="/exams/:examId/report"
-        element={
-          <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
-            <HistoryReportRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={exams} />
-          </ProtectedRoute>
-        }
-      />
-      <Route
         path="/exams/:examId/report/:candidateId"
         element={
           <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
-            <FinalCandidateReportRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={exams} />
+            <FinalCandidateReportRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={mergeExamLists(exams, dashboardExams)} />
           </ProtectedRoute>
         }
       />
@@ -630,8 +659,10 @@ function LoginRoute({
         localStorage.setItem('proctorId', String(result.proctorId));
         localStorage.setItem('proctorName', result.name);
         setCurrentUser(toCurrentUser(result));
-        await onLoginSuccess();
         navigate('/dashboard');
+        void onLoginSuccess().catch(() => {
+          // Initial dashboard data refresh must not turn a successful login into a failed login.
+        });
       }}
       onSignUp={() => navigate('/signup')}
     />
@@ -677,7 +708,8 @@ function DashboardRoute({
   const [searchParams] = useSearchParams();
   const selectedDate = searchParams.get('date') ?? getKoreaTodayKey();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const activeExam = useMemo(() => exams.find((exam) => exam.status === 'in-progress') ?? null, [exams]);
+  const mergedDashboardExams = useMemo(() => mergeExamLists(exams, dashboardExams), [dashboardExams, exams]);
+  const activeExam = useMemo(() => findActiveExam(mergedDashboardExams), [mergedDashboardExams]);
 
   useEffect(() => {
     void onRefreshDashboardDateExams(selectedDate);
@@ -694,9 +726,9 @@ function DashboardRoute({
 
   return (
     <>
-      <DashboardPage
+        <DashboardPage
         exams={dashboardExams}
-        summaryExams={exams}
+        summaryExams={mergedDashboardExams}
         calendarItems={dashboardCalendarItems}
         userName={currentUser?.name}
         userEmail={currentUser?.email}
@@ -717,13 +749,13 @@ function DashboardRoute({
           }
 
           if (exam?.status === 'finished') {
-            navigate(`/exams/${examId}/report`);
+            navigate(`/history?examId=${examId}`);
             return;
           }
 
           navigate(`/exams/${examId}/active-management`);
         }}
-        onOpenHistoryReport={(examId) => navigate(`/exams/${examId}/report`)}
+        onOpenHistoryReport={(examId) => navigate(`/history?examId=${examId}`)}
         onDeleteExam={async (examId) => {
           await onDeleteExam(examId);
           await Promise.all([onRefreshDashboardDateExams(selectedDate), onRefreshDashboardCalendar(getYearMonthFromDateKey(selectedDate))]);
@@ -731,7 +763,6 @@ function DashboardRoute({
         onGoToCreateExam={() => navigate('/exams/new')}
         onOpenDashboard={() => navigate('/dashboard')}
         onOpenExamList={() => navigate('/history')}
-        onOpenManagedExams={() => navigate('/exams')}
         onOpenActiveExamManagement={() => {
           if (activeExam) {
             navigate(`/exams/${activeExam.id}/active-management`);
@@ -925,7 +956,7 @@ function ActiveExamManagementPageRoute({
 }) {
   const navigate = useNavigate();
   const selectedExam = useSelectedExam(exams);
-  const activeExam = useMemo(() => exams.find((exam) => exam.status === 'in-progress') ?? null, [exams]);
+  const activeExam = useMemo(() => findActiveExam(exams), [exams]);
   const exam = selectedExam ?? activeExam;
 
   if (selectedExam?.status === 'finished') {
@@ -1020,47 +1051,24 @@ function LiveReportRoute({
   );
 }
 
-function ManagedExamsRoute({
-  currentUser,
-  onLogout,
-  onProfileRefresh,
-  exams
-}: {
-  currentUser: CurrentUser | null;
-  onLogout: () => Promise<void>;
-  onProfileRefresh: () => Promise<ProctorMeResponse>;
-  exams: AppExam[];
-}) {
-  const navigate = useNavigate();
-
-  return (
-    <ManagedExamsPage
-      userName={currentUser?.name}
-      userEmail={currentUser?.email}
-      userOrganization={currentUser?.organization}
-      onLogout={onLogout}
-      onProfileRefresh={onProfileRefresh}
-      exams={exams}
-      onBack={() => navigate('/dashboard')}
-      onOpenHistoryReport={(examId) => navigate(`/exams/${examId}/report`)}
-    />
-  );
-}
-
 function DetectionHistoryRoute({
   currentUser,
   onLogout,
   onProfileRefresh,
-  exams
+  exams,
+  dashboardExams
 }: {
   currentUser: CurrentUser | null;
   onLogout: () => Promise<void>;
   onProfileRefresh: () => Promise<ProctorMeResponse>;
   exams: AppExam[];
+  dashboardExams: AppExam[];
 }) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialExamId = searchParams.get('examId');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const activeExam = useMemo(() => exams.find((exam) => exam.status === 'in-progress') ?? null, [exams]);
+  const activeExam = useMemo(() => findActiveExam(dashboardExams, exams), [dashboardExams, exams]);
 
   const showToast = (message: string) => {
     setToastMessage(message);
@@ -1079,6 +1087,7 @@ function DetectionHistoryRoute({
         onBackHome={() => navigate('/dashboard')}
         onOpenDashboard={() => navigate('/dashboard')}
         onOpenExamList={() => navigate('/history')}
+        initialExamId={initialExamId}
         onOpenActiveExamManagement={() => {
           if (activeExam) {
             navigate(`/exams/${activeExam.id}/active-management`);
@@ -1098,40 +1107,6 @@ function DetectionHistoryRoute({
   );
 }
 
-function HistoryReportRoute({
-  currentUser,
-  onLogout,
-  onProfileRefresh,
-  exams
-}: {
-  currentUser: CurrentUser | null;
-  onLogout: () => Promise<void>;
-  onProfileRefresh: () => Promise<ProctorMeResponse>;
-  exams: AppExam[];
-}) {
-  const navigate = useNavigate();
-  const selectedExam = useSelectedExam(exams);
-
-  if (!selectedExam) {
-    return <Navigate to="/exams" replace />;
-  }
-
-  return (
-    <ReportPage
-      exam={selectedExam}
-      userName={currentUser?.name}
-      userEmail={currentUser?.email}
-      userOrganization={currentUser?.organization}
-      onLogout={onLogout}
-      onProfileRefresh={onProfileRefresh}
-      onBack={() => navigate(`/dashboard?date=${selectedExam.date}`)}
-      onOpenDashboard={() => navigate('/dashboard')}
-      onOpenExamList={() => navigate('/history')}
-      onOpenCandidateReport={(candidateId) => navigate(`/exams/${selectedExam.id}/report/${candidateId}`)}
-    />
-  );
-}
-
 function FinalCandidateReportRoute({
   currentUser,
   onLogout,
@@ -1148,11 +1123,11 @@ function FinalCandidateReportRoute({
   const { examId, candidateId } = useParams();
 
   if (!selectedExam || !examId || !candidateId) {
-    return <Navigate to="/exams" replace />;
+    return <Navigate to="/history" replace />;
   }
 
   return (
-    <CandidateFinalReportPage
+    <LiveCandidateReportRoute
       exam={selectedExam}
       candidateId={candidateId}
       userName={currentUser?.name}
@@ -1160,9 +1135,11 @@ function FinalCandidateReportRoute({
       userOrganization={currentUser?.organization}
       onLogout={onLogout}
       onProfileRefresh={onProfileRefresh}
-      onBackToHistory={() => navigate(`/exams/${examId}/report`)}
-      onOpenDashboard={() => navigate(`/dashboard?date=${selectedExam.date}`)}
+      onBack={() => navigate(`/history?examId=${examId}`)}
+      onOpenDashboard={() => navigate('/dashboard')}
       onOpenExamList={() => navigate('/history')}
+      backLabel="종료시험관리"
+      currentLabel="개별 감독 리포트"
     />
   );
 }

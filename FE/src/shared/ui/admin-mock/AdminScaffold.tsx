@@ -13,6 +13,7 @@ export function AdminShell({
   children,
   onOpenDashboard,
   onOpenExamList,
+  onOpenTodayExams,
   onLogout,
   onProfileRefresh
 }: {
@@ -27,6 +28,7 @@ export function AdminShell({
   children: ReactNode;
   onOpenDashboard?: () => void;
   onOpenExamList?: () => void;
+  onOpenTodayExams?: () => void;
   onLogout?: () => Promise<void> | void;
   onProfileRefresh?: () => Promise<ProctorMeResponse>;
 }) {
@@ -38,6 +40,7 @@ export function AdminShell({
         userOrganization={userOrganization}
         onOpenDashboard={onOpenDashboard}
         onOpenExamList={onOpenExamList}
+        onOpenTodayExams={onOpenTodayExams}
         onLogout={onLogout}
         onProfileRefresh={onProfileRefresh}
       />
