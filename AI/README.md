@@ -88,7 +88,7 @@ python AI/scripts/export_litert.py --weights /path/to/best.pt --out /path/to/out
 | 모드 | 크기 | 정확도 손실 | 캘리브레이션 데이터 |
 | --- | --- | --- | --- |
 | int8 (기본) | ~1.5MB | 1~2%p | 필요 (data.yaml) |
-| fp16 | ~3MB | 거의 없음 | 불필요 |
+| fp16 | ~5.4MB | 거의 없음 | 불필요 |
 | fp32 | ~6MB | 없음 | 불필요 |
 | dynamic | ~1.8MB | 3~5%p | 불필요 |
 
@@ -99,14 +99,18 @@ pip install tensorflow onnx2tf sng4onnx onnx_graphsurgeon tflite_support
 
 변환 완료 후 로컬로 다운받아 안드로이드 asset 갱신:
 \`\`\`bash
-# 로컬에서 (예시)
-scp j-k14s301@<server>:/home/j-k14s301/anvi/runs/anvi_stage2_v2/weights/best_int8.tflite \
-    ANDROID/app/src/main/assets/yolo26n_int8.tflite
+# 로컬에서 (예시) — 현재 운영 모델은 FP16
+scp j-k14s301@<server>:/home/j-k14s301/anvi/runs/anvi_stage2_v2/weights/best_fp16.tflite \
+    ANDROID/app/src/main/assets/yolo26n_fp16.tflite
 \`\`\`
+
+> ⚠️ 파일명은 안드로이드 `ObjectDetector.modelPath` 기본값과 일치해야 함. 양자화 모드 변경 시
+> ① 새 파일을 적절한 이름 (`yolo26n_fp16.tflite` / `yolo26n_int8.tflite`) 으로 export
+> ② `ObjectDetector.kt` 의 `modelPath` 와 `PostureValidator` 의 주석을 같이 갱신.
 
 ## 모델 가중치 공유
 
-학습된 `best.pt` 및 `best_int8.tflite`는 본 레포에 커밋하지 않습니다.
+학습된 `best.pt` 및 `best_fp16.tflite` (또는 `best_int8.tflite`) 는 본 레포에 커밋하지 않습니다.
 
 업로드:
 [Google Drive](https://drive.google.com/drive/folders/1wLSjsiEPrCmY-onnlbDso_8wlHGtC8-M?usp=drive_link)
