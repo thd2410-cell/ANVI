@@ -8,6 +8,7 @@ import com.ssafy.anvi.app.domain.device.entity.PrecheckResult;
 import com.ssafy.anvi.app.domain.device.repository.ExamineeDeviceRepository;
 import com.ssafy.anvi.app.domain.device.repository.ExamineeDeviceStatusRepository;
 import com.ssafy.anvi.app.domain.exam.entity.Examinee;
+import com.ssafy.anvi.app.domain.exam.entity.ExamineeStatus;
 import com.ssafy.anvi.app.domain.exam.repository.ExamineeRepository;
 import com.ssafy.anvi.app.domain.exam.repository.ExamineeStatusRepository;
 import com.ssafy.anvi.app.global.exception.BusinessException;
@@ -15,6 +16,7 @@ import com.ssafy.anvi.app.global.exception.ErrorCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -29,8 +31,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class DeviceServiceImplTest {
@@ -249,5 +250,83 @@ class DeviceServiceImplTest {
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> assertThat(((BusinessException) ex).getErrorCode())
                         .isEqualTo(ErrorCode.DEVICE_INVALID_STATUS_TRANSITION));
+    }
+
+    @Test
+    void updateStatus_DEV_CMP_TKR_CON_응시자_TKR_CMP_자동_전이() {
+        // Given: 기기 = DEV_CON, 응시자 = TKR_CON
+        ExamineeStatus mockExamineeStatus = mock(ExamineeStatus.class);
+        given(deviceRepository.findByIdAndDeletedFalse(DEVICE_ID)).willReturn(Optional.of(mockDevice));
+        given(mockDevice.getExaminee()).willReturn(mockExaminee);
+        given(mockExaminee.getId()).willReturn(EXAMINEE_ID);
+        given(mockExaminee.getExamId()).willReturn(EXAM_ID);
+        given(mockDevice.getId()).willReturn(DEVICE_ID);
+        given(deviceStatusRepository.findTopByDeviceIdOrderByChangedAtDesc(DEVICE_ID))
+                .willReturn(Optional.of(mockDeviceStatus));
+        given(mockDeviceStatus.getCode()).willReturn("DEV_CON");
+        given(deviceStatusRepository.save(any())).willReturn(mockDeviceStatus);
+        given(mockDeviceStatus.getChangedAt()).willReturn(LocalDateTime.now());
+
+        given(examineeStatusRepository.findTopByExamineeIdOrderByChangedAtDesc(EXAMINEE_ID))
+                .willReturn(Optional.of(mockExamineeStatus));
+        given(mockExamineeStatus.getCode()).willReturn("TKR_CON");
+
+        // When
+        deviceService.updateStatus(
+                EXAMINEE_ID, DEVICE_ID, new DeviceRequestDto.UpdateStatus("DEV_CMP"));
+
+        // Then: examineeStatus 에 TKR_CMP 1건 INSERT
+        ArgumentCaptor<ExamineeStatus> captor = ArgumentCaptor.forClass(ExamineeStatus.class);
+        verify(examineeStatusRepository).save(captor.capture());
+        assertThat(captor.getValue().getCode()).isEqualTo("TKR_CMP");
+    }
+
+    @Test
+    void updateStatus_DEV_CMP_TKR_REG_응시자_TKR_CMP_INSERT_안함() {
+        // Given: 기기 = DEV_CON, 응시자 = TKR_REG (TKR_CON 이 아님 → skip 되어야 함)
+        ExamineeStatus mockExamineeStatus = mock(ExamineeStatus.class);
+        given(deviceRepository.findByIdAndDeletedFalse(DEVICE_ID)).willReturn(Optional.of(mockDevice));
+        given(mockDevice.getExaminee()).willReturn(mockExaminee);
+        given(mockExaminee.getId()).willReturn(EXAMINEE_ID);
+        given(mockExaminee.getExamId()).willReturn(EXAM_ID);
+        given(mockDevice.getId()).willReturn(DEVICE_ID);
+        given(deviceStatusRepository.findTopByDeviceIdOrderByChangedAtDesc(DEVICE_ID))
+                .willReturn(Optional.of(mockDeviceStatus));
+        given(mockDeviceStatus.getCode()).willReturn("DEV_CON");
+        given(deviceStatusRepository.save(any())).willReturn(mockDeviceStatus);
+        given(mockDeviceStatus.getChangedAt()).willReturn(LocalDateTime.now());
+
+        given(examineeStatusRepository.findTopByExamineeIdOrderByChangedAtDesc(EXAMINEE_ID))
+                .willReturn(Optional.of(mockExamineeStatus));
+        given(mockExamineeStatus.getCode()).willReturn("TKR_REG");
+
+        // When
+        deviceService.updateStatus(
+                EXAMINEE_ID, DEVICE_ID, new DeviceRequestDto.UpdateStatus("DEV_CMP"));
+
+        // Then: examineeStatus 추가 INSERT 없음
+        verify(examineeStatusRepository, never()).save(any(ExamineeStatus.class));
+    }
+
+    @Test
+    void updateStatus_DEV_CMP_Redis_heartbeat_키_삭제() {
+        // Given: 기기 = DEV_CON (응시자 상태 stub 생략 — Mockito 가 Optional.empty 기본 반환)
+        given(deviceRepository.findByIdAndDeletedFalse(DEVICE_ID)).willReturn(Optional.of(mockDevice));
+        given(mockDevice.getExaminee()).willReturn(mockExaminee);
+        given(mockExaminee.getId()).willReturn(EXAMINEE_ID);
+        given(mockExaminee.getExamId()).willReturn(EXAM_ID);
+        given(mockDevice.getId()).willReturn(DEVICE_ID);
+        given(deviceStatusRepository.findTopByDeviceIdOrderByChangedAtDesc(DEVICE_ID))
+                .willReturn(Optional.of(mockDeviceStatus));
+        given(mockDeviceStatus.getCode()).willReturn("DEV_CON");
+        given(deviceStatusRepository.save(any())).willReturn(mockDeviceStatus);
+        given(mockDeviceStatus.getChangedAt()).willReturn(LocalDateTime.now());
+
+        // When
+        deviceService.updateStatus(
+                EXAMINEE_ID, DEVICE_ID, new DeviceRequestDto.UpdateStatus("DEV_CMP"));
+
+        // Then: heartbeat 키 삭제 호출됨
+        verify(redisTemplate).delete("heartbeat:" + EXAM_ID + ":" + DEVICE_ID);
     }
 }

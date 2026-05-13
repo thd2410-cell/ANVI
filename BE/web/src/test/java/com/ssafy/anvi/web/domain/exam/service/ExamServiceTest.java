@@ -12,6 +12,7 @@ import com.ssafy.anvi.web.domain.exam.repository.ExamStatusRepository;
 import com.ssafy.anvi.web.domain.detection.repository.DetectionLogRepository;
 import com.ssafy.anvi.web.domain.device.service.DeviceService;
 import com.ssafy.anvi.web.domain.examinee.entity.Examinee;
+import com.ssafy.anvi.web.domain.examinee.entity.ExamineeStatus;
 import com.ssafy.anvi.web.domain.examinee.repository.ExamineeRepository;
 import com.ssafy.anvi.web.domain.examinee.repository.ExamineeStatusRepository;
 import com.ssafy.anvi.web.domain.examinee.service.ExamineeBulkResult;
@@ -460,6 +461,109 @@ class ExamServiceTest {
                 .publishEvent(new ExamStatusChangedEvent(EXAM_ID, ExamStatusCode.CANCELLED));
     }
 
+    @Test
+    @DisplayName("EXM_CMP 전이 시 응시자 전체가 최신 상태에 따라 TKR_CMP / TKR_ABS 로 일괄 INSERT 된다.")
+    void changeStatus_Completed_FinalizesExamineeStatuses_RegToAbsConToCmp() {
+        // Given
+        Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.of(statusOf(exam, ExamStatusCode.IN_PROGRESS.dbCode())));
+        given(examStatusRepository.save(any(ExamStatus.class)))
+                .willAnswer(inv -> inv.getArgument(0));
+
+        // 응시자 3명: e1=TKR_REG (미접속), e2/e3=TKR_CON (접속)
+        Examinee e1 = examineeWithId(1, exam);
+        Examinee e2 = examineeWithId(2, exam);
+        Examinee e3 = examineeWithId(3, exam);
+        given(examineeRepository.findAllByExamIdAndDeletedFalse(EXAM_ID))
+                .willReturn(List.of(e1, e2, e3));
+        given(examineeStatusRepository.findLatestByExamineeIds(List.of(1, 2, 3)))
+                .willReturn(List.<Object[]>of(
+                        new Object[]{1, ExamineeStatusCode.REGISTERED.dbCode(), LocalDateTime.now()},
+                        new Object[]{2, ExamineeStatusCode.CONNECTED.dbCode(), LocalDateTime.now()},
+                        new Object[]{3, ExamineeStatusCode.CONNECTED.dbCode(), LocalDateTime.now()}
+                ));
+
+        // When
+        examService.changeStatus(PROCTOR_ID, EXAM_ID,
+                changeStatusRequest(ExamStatusCode.COMPLETED.dbCode()));
+
+        // Then — saveAll 1회 + 3건 (TKR_ABS 1, TKR_CMP 2)
+        ArgumentCaptor<List<ExamineeStatus>> captor = ArgumentCaptor.forClass(List.class);
+        verify(examineeStatusRepository, times(1)).saveAll(captor.capture());
+
+        List<String> savedCodes = captor.getValue().stream()
+                .map(ExamineeStatus::getCode)
+                .toList();
+
+        assertThat(savedCodes).containsExactlyInAnyOrder(
+                ExamineeStatusCode.ABSENT.dbCode(),     // e1: REG → ABS
+                ExamineeStatusCode.COMPLETED.dbCode(),  // e2: CON → CMP
+                ExamineeStatusCode.COMPLETED.dbCode()   // e3: CON → CMP
+        );
+    }   // ← 메서드 닫는 중괄호
+
+    @Test
+    @DisplayName("EXM_CMP 전이 시 이미 TKR_CMP / TKR_ABS 인 응시자는 skip 되고 전이 가능한 응시자만 INSERT 된다.")
+    void changeStatus_Completed_SkipsAlreadyFinalizedExaminees() {
+        // Given
+        Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.of(statusOf(exam, ExamStatusCode.IN_PROGRESS.dbCode())));
+        given(examStatusRepository.save(any(ExamStatus.class)))
+                .willAnswer(inv -> inv.getArgument(0));
+
+        // 응시자 3명: e1=TKR_CMP (이미 완료, skip), e2=TKR_ABS (이미 결석, skip), e3=TKR_REG (→ ABS)
+        Examinee e1 = examineeWithId(1, exam);
+        Examinee e2 = examineeWithId(2, exam);
+        Examinee e3 = examineeWithId(3, exam);
+        given(examineeRepository.findAllByExamIdAndDeletedFalse(EXAM_ID))
+                .willReturn(List.of(e1, e2, e3));
+        given(examineeStatusRepository.findLatestByExamineeIds(List.of(1, 2, 3)))
+                .willReturn(List.<Object[]>of(
+                        new Object[]{1, ExamineeStatusCode.COMPLETED.dbCode(), LocalDateTime.now()},
+                        new Object[]{2, ExamineeStatusCode.ABSENT.dbCode(),    LocalDateTime.now()},
+                        new Object[]{3, ExamineeStatusCode.REGISTERED.dbCode(),LocalDateTime.now()}
+                ));
+
+        // When
+        examService.changeStatus(PROCTOR_ID, EXAM_ID,
+                changeStatusRequest(ExamStatusCode.COMPLETED.dbCode()));
+
+        // Then — saveAll 1회, 1건만 (e3: TKR_ABS)
+        ArgumentCaptor<List<ExamineeStatus>> captor = ArgumentCaptor.forClass(List.class);
+        verify(examineeStatusRepository, times(1)).saveAll(captor.capture());
+
+        List<ExamineeStatus> saved = captor.getValue();
+        assertThat(saved).hasSize(1);
+        assertThat(saved.get(0).getCode()).isEqualTo(ExamineeStatusCode.ABSENT.dbCode());
+    }
+
+    @Test
+    @DisplayName("응시자가 없는 시험을 종료해도 saveAll 호출 없이 정상 처리된다.")
+    void changeStatus_Completed_NoExaminees_DoesNotCallSaveAll() {
+        // Given
+        Exam exam = examWithId(EXAM_ID, proctorWithId(PROCTOR_ID));
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.of(statusOf(exam, ExamStatusCode.IN_PROGRESS.dbCode())));
+        given(examStatusRepository.save(any(ExamStatus.class)))
+                .willAnswer(inv -> inv.getArgument(0));
+
+        given(examineeRepository.findAllByExamIdAndDeletedFalse(EXAM_ID))
+                .willReturn(List.of());
+
+        // When
+        examService.changeStatus(PROCTOR_ID, EXAM_ID,
+                changeStatusRequest(ExamStatusCode.COMPLETED.dbCode()));
+
+        // Then — saveAll 호출 안 됨, findLatestByExamineeIds 도 호출 안 됨 (early return)
+        verify(examineeStatusRepository, never()).saveAll(any());
+        verify(examineeStatusRepository, never()).findLatestByExamineeIds(any());
+    }
+
     // ============================================================ getExamDetail
     @Test
     @DisplayName("존재하지 않는 examId 조회 시 EXAM_NOT_FOUND 예외가 발생한다.")
@@ -738,6 +842,18 @@ class ExamServiceTest {
     }
 
     // ============================================================ helpers
+
+    private static Examinee examineeWithId(Integer id, Exam exam) {
+        Examinee examinee = Examinee.builder()
+                .exam(exam)
+                .name("응시자" + id)
+                .email("e" + id + "@anvi.io")
+                .pinCode("00000" + id)  // CHAR(6) — 6자리 (id=1이면 "000001")
+                .build();
+        setId(examinee, "id", id);
+        return examinee;
+    }
+
     private static Proctor proctorWithId(Integer id) {
         Proctor proctor = Proctor.builder()
                 .email("p" + id + "@anvi.io")
