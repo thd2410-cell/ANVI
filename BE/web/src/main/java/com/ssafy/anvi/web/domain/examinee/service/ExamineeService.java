@@ -298,6 +298,31 @@ public class ExamineeService {
     }
 
     /**
+     * 응시자 삭제.
+     */
+    @Transactional
+    public ExamineeResponseDto.Message delete(Integer proctorId, Integer examineeId) {
+        Examinee examinee = loadExamineeOwned(proctorId, examineeId);
+        examinee.delete();
+        return ExamineeResponseDto.Message.of("응시자가 삭제되었습니다.");
+    }
+
+    /**
+     * 응시자 상태 이력 조회.
+     * 최신순으로 상태 변경 이력을 반환한다. code 는 DB raw 값 그대로 노출.
+     */
+    public ExamineeResponseDto.StatusHistory statusHistory(Integer proctorId, Integer examineeId) {
+        Examinee examinee = loadExamineeOwned(proctorId, examineeId);
+        List<ExamineeResponseDto.StatusHistoryItem> items = examineeStatusRepository
+                .findByExamineeIdOrderByChangedAtDescIdDesc(examinee.getId()).stream()
+                .map(ExamineeResponseDto.StatusHistoryItem::from)
+                .toList();
+        return ExamineeResponseDto.StatusHistory.of(items);
+    }
+
+    // ==================================================================== helpers
+
+    /**
      * device 도메인 DTO → 응시자 도메인 DTO 매핑.
      * 도메인 결합도 회피 위해 매핑 1단계 유지.
      */
@@ -327,31 +352,6 @@ public class ExamineeService {
                 .allPassed(src.getAllPassed())
                 .build();
     }
-
-    /**
-     * 응시자 삭제.
-     */
-    @Transactional
-    public ExamineeResponseDto.Message delete(Integer proctorId, Integer examineeId) {
-        Examinee examinee = loadExamineeOwned(proctorId, examineeId);
-        examinee.delete();
-        return ExamineeResponseDto.Message.of("응시자가 삭제되었습니다.");
-    }
-
-    /**
-     * 응시자 상태 이력 조회.
-     * 최신순으로 상태 변경 이력을 반환한다. code 는 DB raw 값 그대로 노출.
-     */
-    public ExamineeResponseDto.StatusHistory statusHistory(Integer proctorId, Integer examineeId) {
-        Examinee examinee = loadExamineeOwned(proctorId, examineeId);
-        List<ExamineeResponseDto.StatusHistoryItem> items = examineeStatusRepository
-                .findByExamineeIdOrderByChangedAtDescIdDesc(examinee.getId()).stream()
-                .map(ExamineeResponseDto.StatusHistoryItem::from)
-                .toList();
-        return ExamineeResponseDto.StatusHistory.of(items);
-    }
-
-    // ==================================================================== helpers
 
     /**
      * 시험 조회 + 소유권 검증.

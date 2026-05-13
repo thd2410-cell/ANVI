@@ -52,7 +52,7 @@ public class PrecheckService {
         return PrecheckResponseDto.Result.from(precheck);
     }
 
-    // ============================================================ stub helper
+    // ============================================================ read model helpers
     // ExamineeService가 호출. 권한 검증은 호출자가 이미 수행한 응시자 ID 가정.
 
     /**

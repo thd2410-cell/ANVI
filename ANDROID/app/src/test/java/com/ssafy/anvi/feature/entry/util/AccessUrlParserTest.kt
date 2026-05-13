@@ -7,7 +7,7 @@ import org.junit.Test
 class AccessUrlParserTest {
 
     @Test
-    fun `시험 URL에서 마지막 path segment를 accessUrl로 추출한다`() {
+    fun `exam 경로 URL에서 accessUrl을 추출한다`() {
         val result = AccessUrlParser.parse("http://localhost:9090/exam/06e3b225-306b-4cfb-a94d-cd4596e3b67d")
 
         assertTrue(result.isSuccess)
@@ -31,10 +31,26 @@ class AccessUrlParserTest {
     }
 
     @Test
-    fun `마지막 path segment가 없으면 실패한다`() {
-        val result = AccessUrlParser.parse("http://localhost:9090/")
+    fun `exam accessUrl이 없으면 실패한다`() {
+        val result = AccessUrlParser.parse("https://anvi.info/exam")
 
         assertTrue(result.isFailure)
-        assertEquals("시험 URL에서 accessUrl을 찾을 수 없습니다.", result.exceptionOrNull()?.message)
+        assertEquals("시험 URL 형식이 올바르지 않습니다. (/exam/{accessUrl})", result.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `exam이 아닌 경로면 실패한다`() {
+        val result = AccessUrlParser.parse("https://anvi.info/other/abc-123")
+
+        assertTrue(result.isFailure)
+        assertEquals("시험 URL 형식이 올바르지 않습니다. (/exam/{accessUrl})", result.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `exam 경로 뒤에 세그먼트가 더 있으면 실패한다`() {
+        val result = AccessUrlParser.parse("https://anvi.info/exam/abc-123/extra")
+
+        assertTrue(result.isFailure)
+        assertEquals("시험 URL 형식이 올바르지 않습니다. (/exam/{accessUrl})", result.exceptionOrNull()?.message)
     }
 }

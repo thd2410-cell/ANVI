@@ -346,6 +346,9 @@ public class ExamService {
             ExamStatusCode.CANCELLED,   3
     );
 
+    /**
+     * 두 시험 상태 중 달력 표시 우선순위가 더 높은 상태를 반환한다.
+     */
     private static ExamStatusCode higherPriority(ExamStatusCode a, ExamStatusCode b) {
         return PRIORITY.get(a) <= PRIORITY.get(b) ? a : b;
     }
@@ -544,6 +547,10 @@ public class ExamService {
         }
     }
 
+    /**
+     * 다음 페이지 cursor 인코딩.
+     * 정렬 기준인 scheduledStart epochMilli와 examId를 Base64Url 문자열로 압축한다.
+     */
     private String encodeCursor(LocalDateTime ts, Integer id) {
         long epoch = ts.toInstant(ZoneOffset.UTC).toEpochMilli();
         return Base64.getUrlEncoder().withoutPadding()

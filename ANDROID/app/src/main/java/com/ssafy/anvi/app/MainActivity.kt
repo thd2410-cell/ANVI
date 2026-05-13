@@ -1,6 +1,7 @@
 package com.ssafy.anvi.app
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ApplicationInfo
 import android.os.Build
@@ -68,6 +69,7 @@ import com.ssafy.anvi.feature.monitoring.ui.MonitoringScreen
 import com.ssafy.anvi.feature.entry.ui.AnviPinInputScreen
 import com.ssafy.anvi.feature.entry.ui.QrRegistrationScreen
 import com.ssafy.anvi.feature.entry.ui.UrlDirectInputScreen
+import com.ssafy.anvi.feature.entry.util.AccessUrlParser
 import com.ssafy.anvi.feature.monitoring.ui.ObjectDetectionTestScreen
 import com.ssafy.anvi.feature.entry.data.session.ExamEntrySessionStore
 import com.ssafy.anvi.feature.entry.model.ExamEntrySession
@@ -79,14 +81,23 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 class MainActivity : ComponentActivity() {
+    private var deepLinkUrl by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        deepLinkUrl = intent?.dataString
         enableEdgeToEdge()
         setContent {
             ANVITheme {
-                MainEntryPoint()
+                MainEntryPoint(deepLinkUrl = deepLinkUrl)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        deepLinkUrl = intent.dataString
     }
 }
 
@@ -122,7 +133,7 @@ private enum class PrecheckFlowMode {
 }
 
 @Composable
-private fun MainEntryPoint() {
+private fun MainEntryPoint(deepLinkUrl: String?) {
     val context = LocalContext.current
     val isDebugBuild = remember(context) {
         (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
@@ -218,7 +229,22 @@ private fun MainEntryPoint() {
         destination = TestDestination.DeviceCheck
     }
 
-    BackHandler(enabled = destination != rootDestination) {
+    fun openExamEntryPinInput(accessUrl: String) {
+        precheckFlowMode = PrecheckFlowMode.ExamEntry
+        resetExamEntryFlow()
+        enteredAccessUrl = accessUrl
+        destination = TestDestination.ExamPinInput
+    }
+
+    LaunchedEffect(deepLinkUrl) {
+        if (deepLinkUrl.isNullOrBlank()) return@LaunchedEffect
+
+        AccessUrlParser.parse(deepLinkUrl).onSuccess { accessUrl ->
+            openExamEntryPinInput(accessUrl)
+        }
+    }
+
+    BackHandler(enabled = destination != TestDestination.Launcher) {
         when (destination) {
             // release 빌드는 root=Home → 이 분기 미도달 (BackHandler disabled).
             // debug 빌드는 root=Launcher → Home 에서 뒤로가면 Launcher.
@@ -725,7 +751,11 @@ private fun MainEntryPoint() {
                     QrRegistrationScreen(
                         modifier = Modifier.fillMaxSize(),
                         onBack = { destination = TestDestination.Home },
-                        onUrlDirectInputClick = { destination = TestDestination.ExamUrlInput }
+                        onUrlDirectInputClick = { destination = TestDestination.ExamUrlInput },
+                        onQrScanned = { accessUrl ->
+                            examEntryLoginViewModel.clearError()
+                            openExamEntryPinInput(accessUrl)
+                        }
                     )
                 }
 
@@ -735,8 +765,7 @@ private fun MainEntryPoint() {
                         onBack = { destination = TestDestination.ExamQr },
                         onConnectClick = { accessUrl ->
                             examEntryLoginViewModel.clearError()
-                            enteredAccessUrl = accessUrl
-                            destination = TestDestination.ExamPinInput
+                            openExamEntryPinInput(accessUrl)
                         },
                         showMockEntryButton = isDebugBuild,
                         onMockEntryClick = { startMockExamEntry() },

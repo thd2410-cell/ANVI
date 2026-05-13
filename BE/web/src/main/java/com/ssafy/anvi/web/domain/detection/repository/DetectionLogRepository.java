@@ -34,7 +34,9 @@ public interface DetectionLogRepository extends JpaRepository<DetectionLog, Inte
               AND (:examineeId    IS NULL OR d.examinee_id = :examineeId)
               AND (:examId        IS NULL OR EXISTS (
                       SELECT 1 FROM examinee e
-                      WHERE e.examinee_id = d.examinee_id AND e.exam_id = :examId))
+                      WHERE e.examinee_id = d.examinee_id
+                        AND e.exam_id = :examId
+                        AND e.deleted = false))
               AND (:detectionType IS NULL OR d.detection_type = :detectionType)
               AND (:verdictFilter IS NULL
                    OR (:verdictFilter = 'PENDING'        AND d.verdict IS NULL)
@@ -47,7 +49,9 @@ public interface DetectionLogRepository extends JpaRepository<DetectionLog, Inte
               AND (:examineeId    IS NULL OR d.examinee_id = :examineeId)
               AND (:examId        IS NULL OR EXISTS (
                       SELECT 1 FROM examinee e
-                      WHERE e.examinee_id = d.examinee_id AND e.exam_id = :examId))
+                      WHERE e.examinee_id = d.examinee_id
+                        AND e.exam_id = :examId
+                        AND e.deleted = false))
               AND (:detectionType IS NULL OR d.detection_type = :detectionType)
               AND (:verdictFilter IS NULL
                    OR (:verdictFilter = 'PENDING'        AND d.verdict IS NULL)
@@ -144,11 +148,13 @@ public interface DetectionLogRepository extends JpaRepository<DetectionLog, Inte
      * 1번의 SELECT 로 N+1 회피.
      */
     @Query(value = """
-            SELECT examinee_id, detection_type, COUNT(*)
-            FROM detection_log
-            WHERE examinee_id IN (:examineeIds)
-              AND deleted = false
-            GROUP BY examinee_id, detection_type
+            SELECT d.examinee_id, d.detection_type, COUNT(*)
+            FROM detection_log d
+            JOIN examinee e ON e.examinee_id = d.examinee_id
+            WHERE d.examinee_id IN (:examineeIds)
+              AND d.deleted = false
+              AND e.deleted = false
+            GROUP BY d.examinee_id, d.detection_type
             """, nativeQuery = true)
     List<Object[]> countByExamineeIdsGroupByType(@Param("examineeIds") List<Integer> examineeIds);
 }

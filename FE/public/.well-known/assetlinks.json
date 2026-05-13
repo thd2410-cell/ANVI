@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.ssafy.anvi",
+      "sha256_cert_fingerprints": [
+        "65:99:A7:0C:C3:B0:45:00:6D:84:08:C2:4A:95:89:11:79:83:9F:F5:85:38:79:DE:7F:0E:B8:7A:C7:41:85:4F"
+      ]
+    }
+  }
+]
