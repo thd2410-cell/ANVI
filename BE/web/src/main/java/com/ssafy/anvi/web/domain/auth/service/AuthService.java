@@ -41,6 +41,10 @@ public class AuthService {
     private final RateLimitService rateLimitService;
     private final RateLimitProperties rateLimitProperties;
 
+    /**
+     * 감독관 회원가입.
+     * 이메일 중복을 검증하고 비밀번호를 BCrypt로 해시한 뒤 신규 감독관 계정을 생성한다.
+     */
     @Transactional
     public AuthResponseDto.SignUp signUp(AuthRequestDto.SignUp request) {
         String email = normalizeEmail(request.getEmail());
@@ -60,6 +64,10 @@ public class AuthService {
         return AuthResponseDto.SignUp.from(saved);
     }
 
+    /**
+     * 감독관 로그인.
+     * rate limit, 이메일/비밀번호 검증을 통과하면 access token과 refresh token을 발급한다.
+     */
     @Transactional
     public LoginResult login(AuthRequestDto.Login request) {
         String email = normalizeEmail(request.getEmail());
@@ -227,6 +235,12 @@ public class AuthService {
         log.info("password reset success proctorId={}", proctor.getId());
     }
 
+    // ==================================================================== helpers
+
+    /**
+     * 이메일 정규화.
+     * null은 그대로 두고, 값이 있으면 trim + lowercase로 저장/조회 기준을 통일한다.
+     */
     private String normalizeEmail(String email) {
         return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }

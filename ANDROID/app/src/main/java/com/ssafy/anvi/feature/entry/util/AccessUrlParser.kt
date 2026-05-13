@@ -22,12 +22,17 @@ object AccessUrlParser {
             return Result.failure(IllegalArgumentException("URL은 http:// 또는 https:// 로 시작해야 합니다."))
         }
 
-        // 시험 링크의 마지막 path segment를 accessUrl로 사용한다.
-        val accessUrl = uri.path
+        // 시험 링크는 /exam/{accessUrl} 형식만 허용한다.
+        val pathSegments = uri.path
             ?.split("/")
-            ?.lastOrNull { it.isNotBlank() }
-            ?.trim()
+            ?.filter { it.isNotBlank() }
             .orEmpty()
+
+        if (pathSegments.size != 2 || pathSegments[0] != "exam") {
+            return Result.failure(IllegalArgumentException("시험 URL 형식이 올바르지 않습니다. (/exam/{accessUrl})"))
+        }
+
+        val accessUrl = pathSegments[1].trim()
         if (accessUrl.isEmpty()) {
             return Result.failure(IllegalArgumentException("시험 URL에서 accessUrl을 찾을 수 없습니다."))
         }

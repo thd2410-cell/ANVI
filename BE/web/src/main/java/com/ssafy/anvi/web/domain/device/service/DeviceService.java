@@ -62,7 +62,7 @@ public class DeviceService {
         return DeviceResponseDto.StatusHistory.of(items);
     }
 
-    // ============================================================ stub helper
+    // ============================================================ read model helpers
     // ExamineeService/ExamService가 호출. 권한 검증은 호출자가 이미 수행한 응시자 ID 가정.
 
     /**

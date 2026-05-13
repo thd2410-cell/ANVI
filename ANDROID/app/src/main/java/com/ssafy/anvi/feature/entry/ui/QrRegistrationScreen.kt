@@ -7,6 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -59,6 +61,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppElevation
 import com.ssafy.anvi.core.designsystem.theme.AppRadius
@@ -67,12 +72,15 @@ import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppStroke
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
 import com.ssafy.anvi.core.ui.BackCircleButton
+import com.ssafy.anvi.feature.entry.util.AccessUrlParser
+import java.util.concurrent.Executors
 
 @Composable
 fun QrRegistrationScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
-    onUrlDirectInputClick: () -> Unit = {}
+    onUrlDirectInputClick: () -> Unit = {},
+    onQrScanned: (String) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
 
@@ -94,6 +102,12 @@ fun QrRegistrationScreen(
     }
     var torchEnabled by remember { mutableStateOf(false) }
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
+    var scannerError by remember { mutableStateOf<String?>(null) }
+    var isScanLocked by remember { mutableStateOf(false) }
+    val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
+    val barcodeScanner = remember {
+        BarcodeScanning.getClient()
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -110,12 +124,36 @@ fun QrRegistrationScreen(
                 val preview = Preview.Builder().build().also {
                     it.setSurfaceProvider(previewView.surfaceProvider)
                 }
+                val analysis = ImageAnalysis.Builder()
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .build()
+                    .also { useCase ->
+                        useCase.setAnalyzer(cameraExecutor) { imageProxy ->
+                            if (isScanLocked) {
+                                imageProxy.close()
+                            } else {
+                                analyzeQrFrame(
+                                    imageProxy = imageProxy,
+                                    barcodeScanner = barcodeScanner,
+                                    onParsed = { accessUrl ->
+                                        isScanLocked = true
+                                        scannerError = null
+                                        onQrScanned(accessUrl)
+                                    },
+                                    onInvalid = {
+                                        scannerError = it
+                                    }
+                                )
+                            }
+                        }
+                    }
 
                 cameraProvider.unbindAll()
                 boundCamera = cameraProvider.bindToLifecycle(
                     lifecycleOwner,
                     CameraSelector.DEFAULT_BACK_CAMERA,
-                    preview
+                    preview,
+                    analysis
                 )
                 boundCamera?.cameraControl?.enableTorch(torchEnabled)
             }, ContextCompat.getMainExecutor(context))
@@ -126,6 +164,13 @@ fun QrRegistrationScreen(
                 }
                 boundCamera = null
             }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            barcodeScanner.close()
+            cameraExecutor.shutdown()
         }
     }
 
@@ -200,6 +245,14 @@ fun QrRegistrationScreen(
                         style = AppTypographyTokens.heroBody,
                         modifier = Modifier.padding(top = AppSpacing.xs)
                     )
+                    scannerError?.let { error ->
+                        Text(
+                            text = error,
+                            color = Color(0xFFFFC5C5),
+                            style = AppTypographyTokens.heroBody,
+                            modifier = Modifier.padding(top = AppSpacing.xs)
+                        )
+                    }
                 }
             }
         }
@@ -251,6 +304,38 @@ fun QrRegistrationScreen(
             )
         }
     }
+}
+
+private fun analyzeQrFrame(
+    imageProxy: ImageProxy,
+    barcodeScanner: com.google.mlkit.vision.barcode.BarcodeScanner,
+    onParsed: (String) -> Unit,
+    onInvalid: (String) -> Unit
+) {
+    val mediaImage = imageProxy.image
+    if (mediaImage == null) {
+        imageProxy.close()
+        return
+    }
+
+    val image = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
+    barcodeScanner.process(image)
+        .addOnSuccessListener { barcodes ->
+            val raw = barcodes.firstNotNullOfOrNull { barcode ->
+                if (barcode.format == Barcode.FORMAT_QR_CODE) barcode.rawValue else null
+            }
+            if (raw != null) {
+                AccessUrlParser.parse(raw)
+                    .onSuccess(onParsed)
+                    .onFailure { onInvalid("시험 QR 코드 형식이 아닙니다.") }
+            }
+        }
+        .addOnFailureListener {
+            onInvalid("QR 인식 중 오류가 발생했습니다.")
+        }
+        .addOnCompleteListener {
+            imageProxy.close()
+        }
 }
 
 @Composable

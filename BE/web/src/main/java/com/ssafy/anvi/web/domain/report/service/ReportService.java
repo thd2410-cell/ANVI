@@ -107,8 +107,12 @@ public class ReportService {
         triggerInternal(exam, exam.getProctor(), examinees);
     }
 
-    // ============================================================ 공통 처리
+    // ==================================================================== helpers
 
+    /**
+     * 응시자별 리포트 생성/발송 공통 처리.
+     * 확정 감지 로그가 있는 응시자만 PDF를 생성해 발송하며, 개별 실패는 로그만 남기고 다음 응시자를 처리한다.
+     */
     private ReportResponseDto.Dispatched triggerInternal(
             Exam exam, Proctor proctor, List<Examinee> examinees) {
         LocalDateTime startedAt = LocalDateTime.now();
@@ -171,6 +175,10 @@ public class ReportService {
         );
     }
 
+    /**
+     * 감지 로그를 PDF 렌더링 항목으로 변환.
+     * S3 이미지 다운로드에 실패하면 이미지 없이 항목을 생성해 리포트 생성을 계속한다.
+     */
     private ExamineeReportContext.DetectionEntry toDetectionEntry(DetectionLog log) {
         // S3 이미지 다운로드 — 실패 시 null로 두고 PDF 생성 계속
         byte[] imageBytes = s3ImageDownloader.download(log.getImageUrl()).orElse(null);
@@ -205,8 +213,10 @@ public class ReportService {
         return cleaned.isEmpty() ? "report" : cleaned;
     }
 
-    // ============================================================ helpers
-
+    /**
+     * 시험 조회 + 소유권 검증.
+     * 시험이 존재하지 않거나 타 감독관 소유면 모두 EXAM_NOT_FOUND를 던진다.
+     */
     private Exam loadExamOwned(Integer proctorId, Integer examId) {
         Exam exam = examRepository.findByIdAndDeletedFalse(examId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.EXAM_NOT_FOUND));

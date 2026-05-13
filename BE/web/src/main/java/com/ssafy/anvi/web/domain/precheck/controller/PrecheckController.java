@@ -9,9 +9,11 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequestMapping("/api/v1/web")
 @RequiredArgsConstructor
 @Validated
 public class PrecheckController implements PrecheckControllerDocs {
@@ -19,7 +21,7 @@ public class PrecheckController implements PrecheckControllerDocs {
     private final PrecheckService precheckService;
 
     @Override
-    @GetMapping("/api/v1/web/examinee/{examineeId}/precheck")
+    @GetMapping("/examinee/{examineeId}/precheck")
     public PrecheckResponseDto.Result getByExaminee(
             @AuthenticationPrincipal CustomUserPrincipal principal,
             @PathVariable Integer examineeId) {

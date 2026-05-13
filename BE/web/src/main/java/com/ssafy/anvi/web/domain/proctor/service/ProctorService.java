@@ -27,6 +27,10 @@ public class ProctorService {
     private final RefreshTokenService refreshTokenService;
     private final TokenVersionService tokenVersionService;
 
+    /**
+     * 내 정보 조회.
+     * 인증된 감독관 ID로 프로필을 조회하며, 존재하지 않으면 PROCTOR_NOT_FOUND를 던진다.
+     */
     public ProctorResponseDto.Profile getMe(Integer proctorId) {
         Proctor proctor = proctorRepository.findByIdAndDeletedFalse(proctorId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PROCTOR_NOT_FOUND));
@@ -34,6 +38,10 @@ public class ProctorService {
         return ProctorResponseDto.Profile.from(proctor);
     }
 
+    /**
+     * 내 정보 수정.
+     * 인증된 감독관의 이름/전화번호/소속 기관 중 null이 아닌 값만 반영한다.
+     */
     @Transactional
     public ProctorResponseDto.Updated updateMe(Integer proctorId, ProctorRequestDto.Update request) {
         Proctor proctor = proctorRepository.findByIdAndDeletedFalse(proctorId)

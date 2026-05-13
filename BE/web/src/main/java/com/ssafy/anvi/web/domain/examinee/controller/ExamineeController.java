@@ -17,10 +17,12 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequestMapping("/api/v1/web")
 @RequiredArgsConstructor
 @Validated
 public class ExamineeController implements ExamineeControllerDocs {
@@ -28,7 +30,7 @@ public class ExamineeController implements ExamineeControllerDocs {
     private final ExamineeService examineeService;
 
     @Override
-    @PostMapping("/api/v1/web/exam/{examId}/examinee")
+    @PostMapping("/exam/{examId}/examinee")
     public ExamineeResponseDto.Created register(
             @AuthenticationPrincipal CustomUserPrincipal principal,
             @PathVariable Integer examId,
@@ -37,7 +39,7 @@ public class ExamineeController implements ExamineeControllerDocs {
     }
 
     @Override
-    @GetMapping("/api/v1/web/exam/{examId}/examinee")
+    @GetMapping("/exam/{examId}/examinee")
     public ExamineeResponseDto.ExamineeList list(
             @AuthenticationPrincipal CustomUserPrincipal principal,
             @PathVariable Integer examId,
@@ -49,7 +51,7 @@ public class ExamineeController implements ExamineeControllerDocs {
     }
 
     @Override
-    @GetMapping("/api/v1/web/examinee/{examineeId}/dashboard")
+    @GetMapping("/examinee/{examineeId}/dashboard")
     public ExamineeResponseDto.Dashboard dashboard(
             @AuthenticationPrincipal CustomUserPrincipal principal,
             @PathVariable Integer examineeId) {
@@ -57,7 +59,7 @@ public class ExamineeController implements ExamineeControllerDocs {
     }
 
     @Override
-    @GetMapping("/api/v1/web/examinee/{examineeId}")
+    @GetMapping("/examinee/{examineeId}")
     public ExamineeResponseDto.Detail detail(
             @AuthenticationPrincipal CustomUserPrincipal principal,
             @PathVariable Integer examineeId) {
@@ -65,7 +67,7 @@ public class ExamineeController implements ExamineeControllerDocs {
     }
 
     @Override
-    @PatchMapping("/api/v1/web/examinee/{examineeId}")
+    @PatchMapping("/examinee/{examineeId}")
     public ExamineeResponseDto.Updated update(
             @AuthenticationPrincipal CustomUserPrincipal principal,
             @PathVariable Integer examineeId,
@@ -74,7 +76,7 @@ public class ExamineeController implements ExamineeControllerDocs {
     }
 
     @Override
-    @PostMapping("/api/v1/web/examinee/{examineeId}/pin")
+    @PostMapping("/examinee/{examineeId}/pin")
     public ExamineeResponseDto.PinReissued reissuePin(
             @AuthenticationPrincipal CustomUserPrincipal principal,
             @PathVariable Integer examineeId) {
@@ -82,7 +84,7 @@ public class ExamineeController implements ExamineeControllerDocs {
     }
 
     @Override
-    @DeleteMapping("/api/v1/web/examinee/{examineeId}")
+    @DeleteMapping("/examinee/{examineeId}")
     public ExamineeResponseDto.Message delete(
             @AuthenticationPrincipal CustomUserPrincipal principal,
             @PathVariable Integer examineeId) {
@@ -90,7 +92,7 @@ public class ExamineeController implements ExamineeControllerDocs {
     }
 
     @Override
-    @GetMapping("/api/v1/web/examinee/{examineeId}/status/history")
+    @GetMapping("/examinee/{examineeId}/status/history")
     public ExamineeResponseDto.StatusHistory statusHistory(
             @AuthenticationPrincipal CustomUserPrincipal principal,
             @PathVariable Integer examineeId) {

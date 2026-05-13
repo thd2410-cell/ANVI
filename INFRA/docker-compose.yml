@@ -145,6 +145,7 @@ services:
       - "127.0.0.1:9090:9090"
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
+      ANVI_BASE_URL: ${ANVI_BASE_URL}
       DB_URL: ${DB_URL}
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
