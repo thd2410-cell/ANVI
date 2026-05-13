@@ -28,6 +28,7 @@ type DetectionHistoryPageProps = {
   onOpenDashboard?: () => void;
   onOpenExamList?: () => void;
   onOpenActiveExamManagement?: () => void;
+  initialExamId?: string | null;
 };
 
 type CandidateOption = {
@@ -198,7 +199,8 @@ export function DetectionHistoryPage({
   onBackHome,
   onOpenDashboard,
   onOpenExamList,
-  onOpenActiveExamManagement
+  onOpenActiveExamManagement,
+  initialExamId
 }: DetectionHistoryPageProps) {
   const [selectedExamId, setSelectedExamId] = useState('');
   const [selectedExamineeId, setSelectedExamineeId] = useState('');
@@ -237,6 +239,16 @@ export function DetectionHistoryPage({
   const pageCount = Math.max(1, totalPages);
   const safeCurrentPage = Math.min(currentPage, pageCount);
   const shouldFillTable = isLoading || Boolean(loadError) || (!selectedExamId && !selectedExamineeId) || logs.length === 0;
+
+  useEffect(() => {
+    if (!initialExamId) {
+      return;
+    }
+
+    const initialExam = finishedExams.find((exam) => exam.id === initialExamId);
+    setSelectedExamId(initialExamId);
+    setExamSearchKeyword(initialExam?.title ?? '');
+  }, [finishedExams, initialExamId]);
 
   const loadLogs = useCallback(async () => {
     if (!selectedExamId && !selectedExamineeId) {

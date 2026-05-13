@@ -140,7 +140,6 @@ export function DashboardPage({
   onOpenExamList: () => void;
   onLogout?: () => Promise<void> | void;
   onProfileRefresh?: () => Promise<ProctorMeResponse>;
-  onOpenManagedExams: () => void;
   onOpenActiveExamManagement: () => void;
 }) {
   const today = useMemo(() => getKoreaToday(), []);

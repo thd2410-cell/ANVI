@@ -14,7 +14,9 @@ export function LiveCandidateReportRoute({
   candidateId,
   onBack,
   onOpenDashboard,
-  onOpenExamList
+  onOpenExamList,
+  backLabel = '진행중시험',
+  currentLabel = '실시간 리포트'
 }: {
   exam: AppExam;
   userName?: string;
@@ -26,6 +28,8 @@ export function LiveCandidateReportRoute({
   onBack: () => void;
   onOpenDashboard?: () => void;
   onOpenExamList?: () => void;
+  backLabel?: string;
+  currentLabel?: string;
 }) {
   const { candidateReport, isLoading, loadError, refreshReport, setVerdict } = useCandidateLiveReport(exam, candidateId);
 
@@ -48,10 +52,10 @@ export function LiveCandidateReportRoute({
           </button>
           <LuChevronRight className="h-4 w-4 text-slate-300" />
           <button type="button" onClick={onBack} className="text-slate-500 transition hover:text-blue-600">
-            진행중시험
+            {backLabel}
           </button>
           <LuChevronRight className="h-4 w-4 text-slate-300" />
-          <span className="text-blue-600">실시간 리포트</span>
+          <span className="text-blue-600">{currentLabel}</span>
         </div>
         {isLoading && !candidateReport ? (
           <section className="flex min-h-0 flex-1 items-center justify-center rounded-[2rem] border border-slate-200 bg-white p-8 text-center">

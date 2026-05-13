@@ -54,9 +54,9 @@ export function LoginPage({
   };
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 lg:h-screen lg:overflow-hidden">
-      <div className="grid min-h-screen w-full grid-cols-1 lg:h-screen lg:grid-cols-[minmax(0,1fr)_auto]">
-        <section className="flex min-h-screen flex-col bg-white px-6 py-6 sm:px-10 lg:h-screen lg:px-12">
+    <div className="login-page text-slate-900">
+      <div className="login-stage">
+        <section className="login-pane login-pane--form bg-white">
           <div className="flex shrink-0 flex-col items-start gap-6">
             <button type="button" onClick={onBackToLanding}>
               <img src="/images/anvi_logoname.png" alt="ANVI" className="h-10 w-auto object-contain" />
@@ -72,8 +72,8 @@ export function LoginPage({
             </button>
           </div>
 
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto py-6 sm:py-8">
-            <div className="w-full max-w-xl">
+          <div className="login-form-body">
+            <div className="login-form-panel w-full max-w-[560px]">
               <div className="contents">
                 {mode === 'login' ? (
                   <>
@@ -337,11 +337,11 @@ export function LoginPage({
           <p className="shrink-0 text-xs text-slate-400">© 2026 ANVI. All rights reserved.</p>
         </section>
 
-        <aside className="flex items-center justify-center overflow-hidden px-6 pb-8 lg:h-screen lg:min-h-0 lg:justify-end lg:px-0 lg:py-4 lg:pr-4">
+        <aside className="login-pane login-pane--visual bg-white">
           <img
             src="/images/login-right-photo-ver6.png?v=6"
             alt="AI 시험 감독 서비스 소개"
-            className="h-auto w-full max-w-[720px] rounded-[1.5rem] object-contain lg:h-[calc(100vh-2rem)] lg:w-auto lg:max-w-full"
+            className="login-visual-image"
           />
         </aside>
       </div>

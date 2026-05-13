@@ -129,149 +129,159 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-@media (min-resolution: 1.95dppx) {
+.login-page {
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.login-stage {
+  width: 100vw;
+  height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.login-pane {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.login-pane--form {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(32px, 3.8vh, 48px) clamp(40px, 3.9vw, 76px) clamp(24px, 3.4vh, 40px);
+}
+
+.login-form-body {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: clamp(24px, 2.5vw, 40px) 0;
+}
+
+.login-form-panel {
+  transform: scale(0.9);
+  transform-origin: center;
+}
+
+.login-pane--visual {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: clamp(6px, 0.75vw, 14px);
+}
+
+.login-visual-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 14px;
+}
+
+@media (min-resolution: 1.95dppx) and (max-resolution: 2.05dppx) {
   :root {
-    --anvi-200-to-150-scale: 0.75;
-    --anvi-200-to-150-inverse: 1.3333333333;
+    --anvi-200-to-150-scale: 0.9;
+    --anvi-200-to-150-inverse: 1.1111111111;
   }
 
-  body {
-    overflow-x: hidden;
+  body[data-anvi-route="app"] {
+    width: 100%;
+    height: 100vh;
+    overflow: hidden;
   }
 
-  #root {
+  body[data-anvi-route="app"] #root {
+    position: fixed;
+    left: 0;
+    top: 0;
     width: calc(100vw * var(--anvi-200-to-150-inverse));
-    min-height: calc(100vh * var(--anvi-200-to-150-inverse));
+    height: calc(100vh * var(--anvi-200-to-150-inverse));
+    min-height: 0;
+    overflow: hidden;
     transform: scale(var(--anvi-200-to-150-scale));
     transform-origin: 0 0;
   }
 
-  #root :where(.h-screen) {
+  body[data-anvi-route="app"] #root :where(.h-screen) {
     height: calc(100vh * var(--anvi-200-to-150-inverse));
   }
 
-  #root :where(.min-h-screen) {
+  body[data-anvi-route="app"] #root :where(.lg\:h-screen) {
+    height: calc(100vh * var(--anvi-200-to-150-inverse));
+  }
+
+  body[data-anvi-route="app"] #root :where(.min-h-screen) {
     min-height: calc(100vh * var(--anvi-200-to-150-inverse));
   }
 
-  #root :where(.w-screen) {
+  body[data-anvi-route="app"] #root :where(.lg\:min-h-screen) {
+    min-height: calc(100vh * var(--anvi-200-to-150-inverse));
+  }
+
+  body[data-anvi-route="app"] #root :where(.w-screen) {
     width: calc(100vw * var(--anvi-200-to-150-inverse));
   }
 
-  #root [class~="h-[calc(100vh-56px)]"] {
+  body[data-anvi-route="app"] #root :where(.lg\:w-screen) {
+    width: calc(100vw * var(--anvi-200-to-150-inverse));
+  }
+
+  body[data-anvi-route="app"] #root [class~="h-[calc(100vh-56px)]"] {
     height: calc((100vh * var(--anvi-200-to-150-inverse)) - 56px);
   }
 
-  #root [class~="min-h-[calc(100vh-56px)]"] {
+  body[data-anvi-route="app"] #root [class~="min-h-[calc(100vh-56px)]"] {
     min-height: calc((100vh * var(--anvi-200-to-150-inverse)) - 56px);
   }
 
-  #root [class~="min-h-[calc(100vh-12rem)]"] {
+  body[data-anvi-route="app"] #root [class~="min-h-[calc(100vh-12rem)]"] {
     min-height: calc((100vh * var(--anvi-200-to-150-inverse)) - 12rem);
   }
 
-  #root [class~="lg:h-[calc(100vh-2rem)]"] {
+  body[data-anvi-route="app"] #root [class~="lg:h-[calc(100vh-2rem)]"] {
     height: calc((100vh * var(--anvi-200-to-150-inverse)) - 2rem);
   }
 
-  #root [class~="h-[46vh]"] {
+  body[data-anvi-route="app"] #root [class~="h-[46vh]"] {
     height: calc(46vh * var(--anvi-200-to-150-inverse));
   }
 
-  #root [class~="h-[820vh]"] {
-    height: calc(820vh * var(--anvi-200-to-150-inverse));
-  }
-
-  #root [class~="h-[min(72vh,720px)]"] {
+  body[data-anvi-route="app"] #root [class~="h-[min(72vh,720px)]"] {
     height: min(calc(72vh * var(--anvi-200-to-150-inverse)), 720px);
   }
 
-  #root [class~="w-[min(90vw,1240px)]"] {
+  body[data-anvi-route="app"] #root [class~="w-[min(90vw,1240px)]"] {
     width: min(calc(90vw * var(--anvi-200-to-150-inverse)), 1240px);
   }
 
-  #root [class~="w-[min(86vw,1240px)]"] {
+  body[data-anvi-route="app"] #root [class~="w-[min(86vw,1240px)]"] {
     width: min(calc(86vw * var(--anvi-200-to-150-inverse)), 1240px);
   }
 
-  #root [class~="w-[min(86vw,900px)]"] {
+  body[data-anvi-route="app"] #root [class~="w-[min(86vw,900px)]"] {
     width: min(calc(86vw * var(--anvi-200-to-150-inverse)), 900px);
   }
 
-  #root [class~="w-[min(72vw,352px)]"] {
+  body[data-anvi-route="app"] #root [class~="w-[min(72vw,352px)]"] {
     width: min(calc(72vw * var(--anvi-200-to-150-inverse)), 352px);
   }
 
-}
-
-@media (min-resolution: 1.2dppx) and (max-resolution: 1.94dppx) {
-  :root {
-    --anvi-zoom-out-width-inverse: 1.3333333333;
-  }
-
-  #root [class~="max-w-[1360px]"] {
-    max-width: calc(1360px * var(--anvi-zoom-out-width-inverse));
-  }
-
-  #root [class~="max-w-[980px]"] {
-    max-width: calc(980px * var(--anvi-zoom-out-width-inverse));
-  }
-
-  #root [class~="max-w-[820px]"] {
-    max-width: calc(820px * var(--anvi-zoom-out-width-inverse));
-  }
-
-  #root [class~="max-w-[720px]"] {
-    max-width: calc(720px * var(--anvi-zoom-out-width-inverse));
-  }
-
-  #root [class~="max-w-[620px]"] {
-    max-width: calc(620px * var(--anvi-zoom-out-width-inverse));
-  }
-
-  #root [class~="max-w-[340px]"] {
-    max-width: calc(340px * var(--anvi-zoom-out-width-inverse));
-  }
-
-  #root :where(.max-w-7xl) {
-    max-width: calc(80rem * var(--anvi-zoom-out-width-inverse));
-  }
-
-  #root :where(.max-w-5xl) {
-    max-width: calc(64rem * var(--anvi-zoom-out-width-inverse));
-  }
-
-  #root :where(.max-w-4xl) {
-    max-width: calc(56rem * var(--anvi-zoom-out-width-inverse));
-  }
-
-  #root :where(.max-w-3xl) {
-    max-width: calc(48rem * var(--anvi-zoom-out-width-inverse));
-  }
-
-  #root :where(.max-w-2xl) {
-    max-width: calc(42rem * var(--anvi-zoom-out-width-inverse));
-  }
-
-  #root :where(.max-w-xl) {
-    max-width: calc(36rem * var(--anvi-zoom-out-width-inverse));
-  }
-
-  #root :where(.max-w-lg) {
-    max-width: calc(32rem * var(--anvi-zoom-out-width-inverse));
-  }
-
-  #root :where(.max-w-md) {
-    max-width: calc(28rem * var(--anvi-zoom-out-width-inverse));
-  }
-
-  #root :where(.max-w-sm) {
-    max-width: calc(24rem * var(--anvi-zoom-out-width-inverse));
-  }
-
-  #root :where(.max-w-xs) {
-    max-width: calc(20rem * var(--anvi-zoom-out-width-inverse));
-  }
 }
 
 button,
