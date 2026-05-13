@@ -25,9 +25,14 @@ interface ProctoringEvidenceSink {
  * ```
  * adb pull /data/data/com.ssafy.anvi/files/proctoring_evidence/ ./dump/
  * ```
+ *
+ * @param maxFiles 디렉토리에 보관할 evidence 짝(.json + .jpg) 최대 개수.
+ *                 send 직후 초과분은 가장 오래된 timestamp 부터 짝으로 함께 삭제.
+ *                 기본 100건 ≈ 폴더 ~20MB 상한.
  */
 class LocalFileEvidenceSink(
     private val context: Context,
+    private val maxFiles: Int = DEFAULT_MAX_FILES,
 ) : ProctoringEvidenceSink {
 
     override suspend fun send(evidence: ProctoringEvidence) {
@@ -44,11 +49,28 @@ class LocalFileEvidenceSink(
                     "judgement=${evidence.judgement?.category ?: "?"}/${evidence.judgement?.confidence ?: "?"}%) " +
                     "→ ${jsonFile.absolutePath} + ${imgFile.length() / 1024}KB jpg",
             )
+            enforceRetention(dir)
         }
+    }
+
+    // .json 기준으로 lastModified 내림차순 정렬 후 maxFiles 초과분 + 짝 jpg 삭제.
+    // 짝이 깨진 (.jpg 만 남은) 경우는 다음 호출에서 정리.
+    private fun enforceRetention(dir: File) {
+        val jsons = dir.listFiles { f -> f.extension == "json" } ?: return
+        if (jsons.size <= maxFiles) return
+        jsons.sortedByDescending { it.lastModified() }
+            .drop(maxFiles)
+            .forEach { json ->
+                val ts = json.nameWithoutExtension.removePrefix("evidence_")
+                val jpg = File(dir, "evidence_${ts}.jpg")
+                json.delete()
+                if (jpg.exists()) jpg.delete()
+            }
     }
 
     private companion object {
         const val DIR_NAME = "proctoring_evidence"
         const val TAG = "ProctoringSink"
+        const val DEFAULT_MAX_FILES = 100
     }
 }

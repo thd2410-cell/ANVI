@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ssafy.anvi.BuildConfig
 import com.ssafy.anvi.core.ai.AnviQueryGenerator
 import com.ssafy.anvi.core.ai.FaceBlurEngine
 import com.ssafy.anvi.core.designsystem.theme.AppColors
@@ -50,9 +51,14 @@ import com.ssafy.anvi.core.designsystem.theme.AppRadius
 import com.ssafy.anvi.core.designsystem.theme.AppSize
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
+import com.ssafy.anvi.core.network.NetworkClient
+import com.ssafy.anvi.feature.monitoring.data.CompositeEvidenceSink
+import com.ssafy.anvi.feature.monitoring.data.HttpEvidenceSink
 import com.ssafy.anvi.feature.monitoring.data.LocalFileEvidenceSink
+import com.ssafy.anvi.feature.monitoring.data.ProctoringEvidenceSink
 import com.ssafy.anvi.feature.monitoring.data.ProctoringPipeline
 import com.ssafy.anvi.feature.monitoring.data.Stage
+import com.ssafy.anvi.feature.monitoring.data.remote.DetectionLogApi
 import com.ssafy.anvi.feature.monitoring.ui.component.ProctoringDebugOverlay
 import com.ssafy.anvi.feature.monitoring.vlm_test.VlmViewModel
 import kotlinx.coroutines.launch
@@ -114,7 +120,12 @@ fun ExamMainScreen(
     val vlmViewModel: VlmViewModel = viewModel()
     val queryGenerator = remember { AnviQueryGenerator() }
     val blurEngine = remember { FaceBlurEngine(context) }
-    val sink = remember { LocalFileEvidenceSink(context) }
+    // Sink 구성 정책 (plan 참고):
+    //   debug 빌드 + 토큰 채워짐 → Composite(LocalFile + Http)
+    //   debug 빌드 + 토큰 비어있음 → LocalFile 단독 (기존 동작)
+    //   release 빌드 + 토큰 채워짐 → Http 단독 (단말 누적 0)
+    //   release 빌드 + 토큰 비어있음 → LocalFile 단독 (안전 fallback)
+    val sink = remember { buildEvidenceSink(context) }
     val pipeline = remember(vlmViewModel) {
         ProctoringPipeline(
             vlmEngine = vlmViewModel.vlmEngine,
@@ -281,5 +292,38 @@ private tailrec fun Context.findActivity(): Activity? {
         is Activity -> this
         is ContextWrapper -> baseContext.findActivity()
         else -> null
+    }
+}
+
+/**
+ * Sink 구성 정책 (BuildConfig.DEBUG × dev 토큰 유무):
+ *
+ * | DEBUG | token 채움 | sink                                            |
+ * |-------|-----------|-------------------------------------------------|
+ * | true  | true      | Composite(LocalFile + Http)                     |
+ * | true  | false     | LocalFile 단독                                  |
+ * | false | true      | Http 단독 (단말 저장 X — 운영 단말 누적 0)      |
+ * | false | false     | LocalFile 단독 (운영 fallback — 토큰 누락 안전망) |
+ *
+ * dev 토큰 (`local.properties` 의 devAccessToken / devExamineeId) 은
+ * 팀원 PIN 로그인 작업이 토큰 저장소를 만들기 전까지의 임시 공급원.
+ */
+private fun buildEvidenceSink(context: Context): ProctoringEvidenceSink {
+    val token = BuildConfig.DEV_ACCESS_TOKEN
+    val examineeId = BuildConfig.DEV_EXAMINEE_ID
+    val hasDevAuth = token.isNotBlank() && examineeId > 0
+
+    val localSink = LocalFileEvidenceSink(context)
+    if (!hasDevAuth) return localSink
+
+    val httpSink = HttpEvidenceSink(
+        api = NetworkClient.retrofit.create(DetectionLogApi::class.java),
+        accessToken = token,
+        examineeId = examineeId,
+    )
+    return if (BuildConfig.DEBUG) {
+        CompositeEvidenceSink(localSink, httpSink)
+    } else {
+        httpSink
     }
 }
