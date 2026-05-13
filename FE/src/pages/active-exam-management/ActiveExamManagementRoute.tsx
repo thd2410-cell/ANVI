@@ -1,4 +1,4 @@
-import { ActiveExamManagementPage, getActiveExamManagementData } from '@features/active-exam-management';
+import { ActiveExamManagementPage, useActiveExamManagementData } from '@features/active-exam-management';
 import { LuChevronRight } from 'react-icons/lu';
 import type { ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
@@ -26,6 +26,8 @@ export function ActiveExamManagementRoute({
   onOpenDashboard?: () => void;
   onOpenExamList?: () => void;
 }) {
+  const { data } = useActiveExamManagementData(exam);
+
   return (
     <main className="flex h-screen flex-col overflow-hidden bg-[#f4f8fc] text-slate-900">
       <AdminTopNav
@@ -48,7 +50,7 @@ export function ActiveExamManagementRoute({
             진행중시험
           </button>
         </div>
-        <ActiveExamManagementPage exam={exam} data={getActiveExamManagementData(exam)} onOpenCandidateReport={onOpenCandidateReport} />
+        <ActiveExamManagementPage exam={exam} data={data} onOpenCandidateReport={onOpenCandidateReport} />
       </div>
     </main>
   );

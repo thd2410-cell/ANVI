@@ -32,6 +32,7 @@ export type ActiveExamManagementData = {
   examLabel: string;
   examWindow: string;
   elapsedTime: string;
+  sourceLabel?: string;
   stats: ActiveExamSummaryStat[];
   candidates: ActiveExamCandidateRow[];
   alerts: ActiveExamAlert[];

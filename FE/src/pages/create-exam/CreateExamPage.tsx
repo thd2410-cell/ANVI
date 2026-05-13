@@ -3,7 +3,7 @@ import { BsArrowLeftShort, BsArrowRightShort } from 'react-icons/bs';
 import { LuCalendarDays, LuChevronRight, LuClock3, LuClipboardList, LuFileText, LuUpload, LuUserPlus, LuUsers } from 'react-icons/lu';
 import * as XLSX from 'xlsx';
 
-import type { CreateExamExamineeFailure, CreateExamResponse, ProctorMeResponse } from '@shared/api';
+import type { CreateExamExamineeFailure, CreateExamResponse, ProctorMeResponse, ReissueExamExamineePinResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
 import { AdminTopNav } from '@shared/ui/admin-mock';
 
@@ -224,6 +224,7 @@ export function CreateExamPage({
   onOpenDashboard,
   onOpenExamList,
   onSubmit,
+  onReissueCandidatePin,
   onLogout,
   onProfileRefresh
 }: {
@@ -237,6 +238,7 @@ export function CreateExamPage({
   onOpenDashboard?: () => void;
   onOpenExamList?: () => void;
   onSubmit: (payload: CreateExamPayload) => Promise<CreateExamSubmitResult | void> | CreateExamSubmitResult | void;
+  onReissueCandidatePin?: (examineeId: number) => Promise<ReissueExamExamineePinResponse>;
   onLogout?: () => Promise<void> | void;
   onProfileRefresh?: () => Promise<ProctorMeResponse>;
 }) {
@@ -259,6 +261,7 @@ export function CreateExamPage({
   const [candidateName, setCandidateName] = useState('');
   const [candidateEmail, setCandidateEmail] = useState('');
   const [candidateSearchQuery, setCandidateSearchQuery] = useState('');
+  const [pinReissueLoadingId, setPinReissueLoadingId] = useState<number | null>(null);
   const [candidatePage, setCandidatePage] = useState(1);
   const [candidatePageSize, setCandidatePageSize] = useState(DEFAULT_CANDIDATE_PAGE_SIZE);
   const [uploadedFileName, setUploadedFileName] = useState('');
@@ -356,6 +359,20 @@ export function CreateExamPage({
 
   const removeCandidate = (id: string) => {
     setCandidates((current) => current.filter((candidate) => candidate.id !== id));
+  };
+
+  const handleReissuePin = async (candidate: Candidate) => {
+    if (!candidate.examineeId || !onReissueCandidatePin) {
+      return;
+    }
+
+    setPinReissueLoadingId(candidate.examineeId);
+    try {
+      const result = await onReissueCandidatePin(candidate.examineeId);
+      window.alert(`${candidate.name} PIN 코드가 재발급되었습니다: ${result.pinCode}`);
+    } finally {
+      setPinReissueLoadingId(null);
+    }
   };
 
   const clearCandidates = () => {
@@ -925,9 +942,21 @@ export function CreateExamPage({
                       <p className="truncate text-sm font-black">{candidate.name}</p>
                       <p className="truncate text-xs font-semibold text-slate-500">{candidate.email}</p>
                     </div>
-                    <button type="button" onClick={() => removeCandidate(candidate.id)} className="text-sm font-bold text-blue-600">
-                      삭제
-                    </button>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {candidate.examineeId && onReissueCandidatePin ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleReissuePin(candidate)}
+                          disabled={pinReissueLoadingId === candidate.examineeId}
+                          className="text-sm font-bold text-amber-600 transition hover:text-amber-500 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {pinReissueLoadingId === candidate.examineeId ? '재발급 중' : 'PIN 재발급'}
+                        </button>
+                      ) : null}
+                      <button type="button" onClick={() => removeCandidate(candidate.id)} className="text-sm font-bold text-blue-600">
+                        삭제
+                      </button>
+                    </div>
                   </div>
                 ))
               ) : (
