@@ -19,13 +19,14 @@ class PostureValidatorTest {
         score: Float = 0.9f,
     ) = DetectionResult(xmin, ymin, xmax, ymax, score, classId = 3, className = "examinee")
 
-    private fun extraPerson(score: Float = 0.9f) =
-        DetectionResult(0.0f, 0.0f, 0.2f, 0.4f, score, classId = 4, className = "extra_person")
+    // extra_person 은 모델에서 제거되어 examinee 로 병합됨 — 동일 클래스로 두 번째 사람 검출.
+    private fun secondExaminee(score: Float = 0.9f) =
+        DetectionResult(0.0f, 0.0f, 0.2f, 0.4f, score, classId = 3, className = "examinee")
 
     private fun laptop(
         xmin: Float = 0.3f, ymin: Float = 0.6f, xmax: Float = 0.7f, ymax: Float = 0.9f,
         score: Float = 0.9f,
-    ) = DetectionResult(xmin, ymin, xmax, ymax, score, classId = 5, className = "laptop")
+    ) = DetectionResult(xmin, ymin, xmax, ymax, score, classId = 4, className = "laptop")
 
     @Test
     fun `정석 자세 — 모든 게이트 PASS`() {
@@ -42,8 +43,8 @@ class PostureValidatorTest {
     }
 
     @Test
-    fun `사람 2명 (응시자 + 추가 인원) — EXTRA_PERSON 사유로 FAIL`() {
-        val result = validator.validate(listOf(examinee(), extraPerson(), laptop()))
+    fun `사람 2명 (examinee 2개 검출) — EXTRA_PERSON 사유로 FAIL`() {
+        val result = validator.validate(listOf(examinee(), secondExaminee(), laptop()))
         assertTrue(result.failed(PostureValidator.Gate.EXAMINEE_DETECTED))
         assertTrue(PostureValidator.Reason.EXTRA_PERSON in result.failureReasons)
     }

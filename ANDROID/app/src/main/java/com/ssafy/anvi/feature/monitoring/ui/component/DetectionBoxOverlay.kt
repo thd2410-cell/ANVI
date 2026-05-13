@@ -1,6 +1,7 @@
 package com.ssafy.anvi.feature.monitoring.ui.component
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -31,6 +32,10 @@ object DetectionBoxStyle {
  * @param labelPaddingPx 라벨 chip 내부 padding (px)
  * @param labelCornerPx 라벨 chip 모서리 둥글기 (px)
  * @param mirrorX 전면 카메라처럼 좌우 반전 보정이 필요할 때 true
+ * @param viewport 정규화 좌표 [0~1] 가 매핑될 캔버스 내 영역 (px).
+ *                 null 이면 캔버스 전체 사용. PreviewView FILL_CENTER 처럼
+ *                 영상이 잘려 보이는 경우 호출처가 실제 영상 영역을 계산해 전달.
+ *                 viewport 가 캔버스 밖으로 확장되면 그 부분은 자연 클립됨.
  */
 fun DrawScope.drawDetectionBox(
     xmin: Float,
@@ -44,14 +49,16 @@ fun DrawScope.drawDetectionBox(
     labelPaddingPx: Float,
     labelCornerPx: Float,
     mirrorX: Boolean = false,
+    viewport: Rect? = null,
 ) {
-    val w = size.width
-    val h = size.height
+    val vp = viewport ?: Rect(0f, 0f, size.width, size.height)
+    val w = vp.width
+    val h = vp.height
 
-    val left = if (mirrorX) (1f - xmax) * w else xmin * w
-    val right = if (mirrorX) (1f - xmin) * w else xmax * w
-    val top = ymin * h
-    val bottom = ymax * h
+    val left = vp.left + (if (mirrorX) (1f - xmax) * w else xmin * w)
+    val right = vp.left + (if (mirrorX) (1f - xmin) * w else xmax * w)
+    val top = vp.top + ymin * h
+    val bottom = vp.top + ymax * h
 
     drawRect(
         color = color,
@@ -83,10 +90,11 @@ fun DrawScope.drawDetectionBox(
     val chipW = textWidth + labelPaddingPx * 2
     val chipH = textHeight + labelPaddingPx * 2
 
-    // 라벨 chip 은 박스 좌상단 외부에 부착 (위에 공간 부족하면 박스 안쪽 상단으로 fallback)
+    // 라벨 chip 은 박스 좌상단 외부에 부착 (위에 공간 부족하면 박스 안쪽 상단으로 fallback).
+    // 가시 영역 (캔버스) 기준으로 위·오른쪽 경계 검사 — viewport 가 캔버스 밖으로 잘려도 chip 은 화면에 머물도록.
     val chipLeft = left
-    val chipTop = if (top - chipH >= 0f) top - chipH else top
-    val chipRight = (chipLeft + chipW).coerceAtMost(w)
+    val chipTop = if (top - chipH >= 0f) top - chipH else top.coerceAtLeast(0f)
+    val chipRight = (chipLeft + chipW).coerceAtMost(size.width)
     val chipBottom = chipTop + chipH
 
     drawContext.canvas.nativeCanvas.apply {

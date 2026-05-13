@@ -26,10 +26,11 @@ import kotlin.math.abs
  * 2. FaceLandmarker — 정면 얼굴 정밀 bbox. Pose가 놓치는 작은 정면을 보강.
  * 3. 두 결과를 union 으로 모아 픽셀화 영역 산출.
  *
- * **블러 정책 (negative filter)**
- * - extra_person YOLO bbox 안의 머리 → 클리어 유지 (감독관이 식별해야 함)
- * - 그 외 모든 머리 (examinee 포함, 미분류 포함) → 픽셀화
- * - extraPersonBoxes 가 비어있으면 모든 머리 픽셀화 (privacy-first 안전 기본값)
+ * **블러 정책 (privacy-first)**
+ * - 화면에 잡힌 모든 머리 (응시자·다른 사람 모두) → 픽셀화
+ * - 모델이 extra_person 을 examinee 로 병합한 이후, 사람 구분 없이 일괄 블러.
+ * - extraPersonBoxes 파라미터는 호환성 유지용 — 현재 호출처는 항상 빈 리스트 전달.
+ *   (감독관은 형체·자세로 사람 수만 판정하면 충분 — 신원 식별 불필요)
  *
  * **모델**: 두 .task 모두 assets에 번들되어 있어야 함.
  * - face_landmarker.task (기존)
@@ -63,8 +64,8 @@ class FaceBlurEngine(
 
     /**
      * @param input 원본 프레임
-     * @param extraPersonBoxes 정규화 (0~1) 좌표의 extra_person bbox.
-     *                         비어있으면 모든 머리 블러.
+     * @param extraPersonBoxes 호환성 유지용 — 비어있으면 모든 머리 블러 (현재 권장 동작).
+     *                         과거 정책에서 extra_person bbox 안의 머리만 블러 제외했던 인터페이스 잔재.
      * @return 픽셀화된 새 Bitmap (원본 유지)
      */
     suspend fun blurFaces(

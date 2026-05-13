@@ -7,10 +7,9 @@ import com.ssafy.anvi.feature.monitoring.data.ObjectDetector
  * YOLO 검출 결과를 받아 거치 자세가 정석 기준에 부합하는지 5 개 게이트로 판정한다.
  * (안정성 카운터는 Story 2 의 ViewModel 에서 처리 — 본 모듈은 단일 프레임 평가만 담당)
  *
- * ANVI 8 클래스 모델 기준:
- *   - examinee (3): 응시자 본인
- *   - extra_person (4): 다른 사람 (거부 사유)
- *   - laptop (5): 노트북
+ * ANVI 7 클래스 모델 기준 (extra_person 은 examinee 로 병합):
+ *   - examinee (3): 응시자 본인 — 사람 형체는 모두 이 클래스. 2개 이상 검출 시 "다른 사람" 으로 판정.
+ *   - laptop (4): 노트북
  */
 class PostureValidator {
 
@@ -24,7 +23,7 @@ class PostureValidator {
 
     enum class Reason {
         NO_EXAMINEE,            // 응시자 미검출
-        EXTRA_PERSON,           // 다른 사람 동시 검출
+        EXTRA_PERSON,           // examinee 가 2명 이상 검출 (병합 모델 기준 "다른 사람" 동시 검출)
         EXAMINEE_TOO_SMALL,     // 응시자가 너무 작음 (멀거나 잘림)
         EXAMINEE_TOO_LARGE,     // 응시자가 너무 큼 (가까움)
         EXAMINEE_HEAD_CUT,      // 머리가 화면 위쪽에서 잘림
@@ -58,22 +57,20 @@ class PostureValidator {
         val passed = mutableSetOf<Gate>()
         val reasons = mutableListOf<Reason>()
 
-        // 분류별 필터링 — ANVI 8 클래스 매핑 기준 (인덱스 + 이름 모두 매칭, 라벨 배열 변경 시 안전)
+        // 분류별 필터링 — ANVI 7 클래스 매핑 기준 (인덱스 + 이름 모두 매칭, 라벨 배열 변경 시 안전)
         val examinees = detections
             .filter { (it.classId == EXAMINEE_CLASS_ID || it.className == EXAMINEE_NAME) &&
-                it.score >= PostureConfig.MIN_DETECTION_SCORE }
-        val extraPersons = detections
-            .filter { (it.classId == EXTRA_PERSON_CLASS_ID || it.className == EXTRA_PERSON_NAME) &&
                 it.score >= PostureConfig.MIN_DETECTION_SCORE }
         val laptops = detections
             .filter { (it.classId == LAPTOP_CLASS_ID || it.className == LAPTOP_NAME) &&
                 it.score >= PostureConfig.MIN_DETECTION_SCORE }
 
-        // === Gate 1: 응시자 정확히 1명, 다른 사람 0명 ===
+        // === Gate 1: 응시자 정확히 1명 ===
+        // extra_person 은 모델에서 examinee 로 병합됨 — 사람이 2명 이상 검출되면 "다른 사람" 으로 판정.
         val examinee: DetectionResult? = examinees.maxByOrNull { it.score }
         when {
             examinee == null -> reasons.add(Reason.NO_EXAMINEE)
-            extraPersons.isNotEmpty() -> reasons.add(Reason.EXTRA_PERSON)
+            examinees.size > 1 -> reasons.add(Reason.EXTRA_PERSON)
             else -> passed.add(Gate.EXAMINEE_DETECTED)
         }
 
@@ -129,15 +126,13 @@ class PostureValidator {
     private fun DetectionResult.toBBox() = BBox(xmin, ymin, xmax, ymax)
 
     companion object {
-        // ANVI 부정행위 탐지 모델(yolo26n_fp16.tflite, 8 클래스)을 사용한다.
-        // 라벨 examinee / extra_person / laptop 모두 멘토 제공 모델에 포함되어 있어 별도 검출기 도입 없이 그대로 활용 가능.
+        // ANVI 부정행위 탐지 모델(yolo26n_fp16.tflite, 7 클래스)을 사용한다.
+        // 라벨 examinee / laptop 모두 모델에 포함됨. extra_person 은 examinee 로 병합되어
+        // "다른 사람" 검출은 examinees.size > 1 로 판정한다.
         // ObjectDetector.ANVI_CLASSES 가 변경(추가/재정렬)될 가능성에 대비해 인덱스 + 이름을 둘 다 매칭한다.
-        // (공개 COCO YOLO 로 폴백할 경우 person/laptop 만 있고 extra_person 분류가 사라지므로 인원수 카운트 기반 검사로 전환해야 함.)
         private const val EXAMINEE_CLASS_ID = 3
-        private const val EXTRA_PERSON_CLASS_ID = 4
-        private const val LAPTOP_CLASS_ID = 5
+        private const val LAPTOP_CLASS_ID = 4
         private const val EXAMINEE_NAME = "examinee"
-        private const val EXTRA_PERSON_NAME = "extra_person"
         private const val LAPTOP_NAME = "laptop"
     }
 }

@@ -130,7 +130,15 @@ private fun MainEntryPoint() {
     val examEntrySession by ExamEntrySessionStore.session.collectAsState()
     val deviceCheckApiViewModel: DeviceCheckApiViewModel = viewModel()
     val deviceCheckApiUiState by deviceCheckApiViewModel.uiState.collectAsState()
-    var destination by rememberSaveable { mutableStateOf(TestDestination.Launcher) }
+    // release 빌드는 LauncherScreen(테스트 진입로) 자체를 노출하지 않고 HomeScreen 으로 직행.
+    // debug 만 LauncherScreen 으로 시작 — 이후 BackHandler 도 root 기준으로 분기.
+    val rootDestination = remember(isDebugBuild) {
+        if (isDebugBuild) TestDestination.Launcher else TestDestination.Home
+    }
+    var destination by rememberSaveable { mutableStateOf(rootDestination) }
+    // Launcher 의 "전체 시험 진행 (Mock E2E)" 단축 진입 플래그.
+    // true 일 때 ExamMain 은 디버그 오버레이 + 카메라 전환 버튼 노출, ExamEnd 종료는 Launcher 로 복귀.
+    var isMockFullFlow by rememberSaveable { mutableStateOf(false) }
     // 사용자가 시험 입장인지 단독 점검을 실행하는지 저장.
     var precheckFlowMode by rememberSaveable { mutableStateOf(PrecheckFlowMode.Standalone) }
     var enteredAccessUrl by rememberSaveable { mutableStateOf("") }
@@ -204,8 +212,10 @@ private fun MainEntryPoint() {
         destination = TestDestination.DeviceCheck
     }
 
-    BackHandler(enabled = destination != TestDestination.Launcher) {
+    BackHandler(enabled = destination != rootDestination) {
         when (destination) {
+            // release 빌드는 root=Home → 이 분기 미도달 (BackHandler disabled).
+            // debug 빌드는 root=Launcher → Home 에서 뒤로가면 Launcher.
             TestDestination.Home -> destination = TestDestination.Launcher
             // DeviceCheck 는 시험 시작에서 pin 입력으로 들어가고,
             // 단독 점검에서는 홈으로 종료되도록
@@ -233,8 +243,14 @@ private fun MainEntryPoint() {
                 examEntryLoginViewModel.clearError()
                 destination = TestDestination.ExamUrlInput
             }
-            TestDestination.ExamMain -> destination = TestDestination.ExamPinInput
-            TestDestination.ExamEnd -> destination = TestDestination.Home
+            // Mock E2E 진입은 entry chain 을 건너뛰므로 ExamPinInput 으로 돌아가면 안 됨 → Launcher 로.
+            TestDestination.ExamMain -> {
+                destination = if (isMockFullFlow) TestDestination.Launcher else TestDestination.ExamPinInput
+            }
+            TestDestination.ExamEnd -> {
+                destination = if (isMockFullFlow) TestDestination.Launcher else TestDestination.Home
+                isMockFullFlow = false
+            }
             TestDestination.MonitoringGate -> destination = TestDestination.Launcher
             TestDestination.Monitoring -> destination = TestDestination.Launcher
             TestDestination.VlmTest -> destination = TestDestination.Launcher
@@ -277,6 +293,12 @@ private fun MainEntryPoint() {
                             precheckFlowMode = PrecheckFlowMode.Standalone
                             resetIdentityFlow()
                             destination = TestDestination.IdentityCapture
+                        },
+                        // entry 단계 건너뛰고 ExamMain → ExamEnd 만 빠르게 검증.
+                        // proctoringDebugMode=true → 디버그 오버레이/카메라 전환 노출.
+                        onMockFullFlowClick = {
+                            isMockFullFlow = true
+                            destination = TestDestination.ExamMain
                         }
                     )
                 }
@@ -697,14 +719,19 @@ private fun MainEntryPoint() {
                 TestDestination.ExamMain -> {
                     ExamMainScreen(
                         modifier = Modifier.fillMaxSize(),
-                        onEndExamClick = { destination = TestDestination.ExamEnd }
+                        onEndExamClick = { destination = TestDestination.ExamEnd },
+                        // Mock E2E 진입 시에만 디버그 오버레이 + 카메라 전환 노출
+                        proctoringDebugMode = isMockFullFlow,
                     )
                 }
 
                 TestDestination.ExamEnd -> {
                     ExamEndScreen(
                         modifier = Modifier.fillMaxSize(),
-                        onHomeClick = { destination = TestDestination.Home }
+                        onHomeClick = {
+                            destination = if (isMockFullFlow) TestDestination.Launcher else TestDestination.Home
+                            isMockFullFlow = false
+                        }
                     )
                 }
 
@@ -830,6 +857,7 @@ private fun LauncherScreen(
     onProctoringPipelineTestClick: () -> Unit,
     onObjectDetectionTestClick: () -> Unit,
     onIdentityTestClick: () -> Unit,
+    onMockFullFlowClick: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -851,6 +879,14 @@ private fun LauncherScreen(
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(AppSpacing.lg)) {
+                // 전체 시험 진행(ExamMain → ExamEnd) E2E mock — 디버그 오버레이/카메라 전환 노출.
+                Button(
+                    onClick = onMockFullFlowClick,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("전체 시험 진행 (Mock E2E)")
+                }
+                Spacer(modifier = Modifier.height(AppSpacing.md))
                 Button(
                     onClick = onHomeClick,
                     modifier = Modifier.fillMaxWidth(),
