@@ -73,7 +73,9 @@ import com.ssafy.anvi.feature.entry.util.AccessUrlParser
 import com.ssafy.anvi.feature.monitoring.ui.ObjectDetectionTestScreen
 import com.ssafy.anvi.feature.entry.data.session.ExamEntrySessionStore
 import com.ssafy.anvi.feature.entry.model.ExamEntrySession
+import com.ssafy.anvi.feature.entry.viewmodel.AiDelegateViewModel
 import com.ssafy.anvi.feature.entry.viewmodel.ExamEntryLoginViewModel
+import com.ssafy.anvi.feature.monitoring.data.ObjectDetector
 import com.ssafy.anvi.feature.monitoring.ui.ProctoringPipelineTestScreen
 import com.ssafy.anvi.feature.monitoring.vlm_test.VlmTestScreen
 import com.ssafy.anvi.feature.privacy.ui.FaceBlurTestScreen
@@ -143,6 +145,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
     val examEntrySession by ExamEntrySessionStore.session.collectAsState()
     val deviceCheckApiViewModel: DeviceCheckApiViewModel = viewModel()
     val deviceCheckApiUiState by deviceCheckApiViewModel.uiState.collectAsState()
+    val aiDelegateViewModel: AiDelegateViewModel = viewModel()
     // release 빌드는 LauncherScreen(테스트 진입로) 자체를 노출하지 않고 HomeScreen 으로 직행.
     // debug 만 LauncherScreen 으로 시작 — 이후 BackHandler 도 root 기준으로 분기.
     val rootDestination = remember(isDebugBuild) {
@@ -723,11 +726,14 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                                 return@CameraSettingRoute
                             }
 
-                            // ExamEntry — 카메라 위치 점검 결과 저장 후 다음 단계 이동.
+                            // ExamEntry — 카메라 위치 점검 PATCH 성공 후, AI delegate PATCH 를 fire-and-forget 으로 전송.
+                            // ObjectDetector.setup() 이 NPU→GPU→CPU fallback 한 실제 결과값을 그대로 전달.
+                            // AI delegate 는 실패해도 사용자 흐름을 막지 않는다 (ViewModel 내부에서 로그만 남김).
                             cameraPrecheckViewModel.saveCameraPrecheck(
                                 accessToken = session.accessToken,
                                 deviceId = session.deviceId!!
                             ) {
+                                aiDelegateViewModel.updateAiDelegate(ObjectDetector.latestDelegate)
                                 goToNext()
                             }
                         }

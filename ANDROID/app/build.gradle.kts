@@ -41,6 +41,22 @@ android {
             "API_BASE_URL",
             "\"${localProperty("apiBaseUrl", "http://10.0.2.2:8090/")}\""
         )
+
+        // 감지 로그 API 임시 인증 — PIN 로그인 연동 완료 전까지 사용.
+        // ANDROID/local.properties 에 다음 두 줄 추가하면 HttpEvidenceSink 활성화:
+        //   devAccessToken=eyJhbGciOi...
+        //   devExamineeId=1
+        // 비워두면 LocalFileEvidenceSink 단독으로 동작 (debug 빌드 한정).
+        buildConfigField(
+            "String",
+            "DEV_ACCESS_TOKEN",
+            "\"${localProperty("devAccessToken", "")}\""
+        )
+        buildConfigField(
+            "int",
+            "DEV_EXAMINEE_ID",
+            localProperty("devExamineeId", "0")
+        )
     }
 
     buildTypes {
@@ -84,6 +100,7 @@ dependencies {
     implementation(libs.okhttp.logging.interceptor)
 
     implementation(libs.litert)
+    implementation(libs.litert.gpu)
 
     // CameraX
     implementation(libs.androidx.camera.camera2)

@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.ssafy.anvi.core.network.ApiResponse
 import com.ssafy.anvi.core.network.NetworkClient
+import com.ssafy.anvi.feature.entry.data.dto.AiDelegateRequest
 import com.ssafy.anvi.feature.entry.data.dto.BatteryPrecheckRequest
 import com.ssafy.anvi.feature.entry.data.dto.CameraPrecheckRequest
 import com.ssafy.anvi.feature.entry.data.dto.DeviceRegisterRequest
@@ -156,6 +157,30 @@ class DevicePrecheckRepositoryImpl(
             val parsedError = body ?: parseErrorBody(response.errorBody()?.string())
             val errorCode = parsedError?.code ?: "NETWORK-001"
             val errorMessage = parsedError?.message ?: "카메라 위치 점검 저장 요청에 실패했습니다."
+            throw EntryAuthException(errorCode = errorCode, message = errorMessage)
+        }
+    }
+
+    override suspend fun updateAiDelegate(
+        accessToken: String,
+        deviceId: Int,
+        aiDelegate: String
+    ): Result<Unit> {
+        return runCatching {
+            val response = api.updateAiDelegate(
+                authorization = "Bearer $accessToken",
+                deviceId = deviceId,
+                request = AiDelegateRequest(aiDelegate = aiDelegate)
+            )
+
+            val body = response.body()
+            if (response.isSuccessful && body?.success == true) {
+                return@runCatching Unit
+            }
+
+            val parsedError = body ?: parseErrorBody(response.errorBody()?.string())
+            val errorCode = parsedError?.code ?: "NETWORK-001"
+            val errorMessage = parsedError?.message ?: "AI 추론 자원 정보를 저장하지 못했습니다."
             throw EntryAuthException(errorCode = errorCode, message = errorMessage)
         }
     }

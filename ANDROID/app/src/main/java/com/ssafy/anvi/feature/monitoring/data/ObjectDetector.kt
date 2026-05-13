@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
 import org.tensorflow.lite.Interpreter
+import org.tensorflow.lite.gpu.GpuDelegate
+import org.tensorflow.lite.nnapi.NnApiDelegate
 import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -38,6 +40,11 @@ class ObjectDetector(
     private val classNames: Array<String> = ANVI_CLASSES,
 ) {
     private var interpreter: Interpreter? = null
+
+    // Interpreter 가 참조하는 native delegate. interpreter.close() 보다 먼저 close 되면 안 되므로
+    // 인스턴스에서 함께 보관하다가 close() 에서 일괄 해제한다.
+    private var ownedDelegates: List<AutoCloseable> = emptyList()
+
     var onDetections: ((List<DetectionResult>) -> Unit)? = null
 
     init {
@@ -45,6 +52,24 @@ class ObjectDetector(
     }
 
     companion object {
+        private const val TAG = "ObjectDetector"
+
+        // BE 의 AiDelegate enum 미러. PATCH /devices/{id}/ai-delegate 가 이 셋 외 값은 거부한다.
+        const val DELEGATE_NPU = "NPU"
+        const val DELEGATE_GPU = "GPU"
+        const val DELEGATE_CPU = "CPU"
+
+        /**
+         * 가장 최근에 setup() 이 결정한 delegate. 카메라 세팅 완료 시 BE 로 PATCH 하는 값.
+         *
+         * 여러 흐름이 ObjectDetector 를 공유하지만 모두 같은 모델·옵션을 쓰므로 마지막 인스턴스
+         * 결과가 곧 현재 기기의 추론 자원이다. 인스턴스를 통하지 않고 MainActivity 의
+         * onCompletedHomeClick 에서 바로 참조 가능하도록 정적 노출.
+         */
+        @Volatile
+        var latestDelegate: String = DELEGATE_CPU
+            private set
+
         /**
          * ANVI 부정행위 탐지 모델의 7 클래스. 인덱스 = YOLO 모델 출력 classId.
          * extra_person 은 examinee 로 병합됨 — 사람 형체는 모두 examinee 로 분류된다.
@@ -79,23 +104,56 @@ class ObjectDetector(
     private fun setup() {
         try {
             val model: MappedByteBuffer = loadModelFile(context, modelPath)
-            val options = Interpreter.Options().apply {
-                setNumThreads(4)
-            }
-            interpreter = Interpreter(model, options)
 
-            // 모델의 입출력 텐서 정보 로그 출력
-            interpreter?.let {
+            // NPU(NNAPI) → GPU → CPU 순서로 시도해서 가장 빠른 자원을 사용한다.
+            //  - NNAPI 는 디바이스 내부 NPU/DSP/GPU 중 OS 가 자동 선택하므로 BE enum 의 "NPU" 와 매핑.
+            //  - GpuDelegate 는 OpenGL/OpenCL 명시적 GPU 가속 (litert-gpu 의존성 필요).
+            //  - 셋 다 실패해도 setNumThreads(4) CPU fallback 으로 항상 동작 보장.
+            // 어떤 delegate 든 native 자원이라 인스턴스에서 함께 보관 후 close() 시 일괄 해제.
+            val (interp, used, delegates) = createInterpreterWithFallback(model)
+            interpreter = interp
+            ownedDelegates = delegates
+            latestDelegate = used
+            Log.e(TAG, "!!! YOLO engine setup successful — delegate=$used")
+
+            interp.let {
                 val inputTensor = it.getInputTensor(0)
                 val outputTensor = it.getOutputTensor(0)
-                Log.e("ObjectDetector", "!!! Input Tensor: name=${inputTensor.name()}, shape=${inputTensor.shape().contentToString()}, dataType=${inputTensor.dataType()}")
-                Log.e("ObjectDetector", "!!! Output Tensor: name=${outputTensor.name()}, shape=${outputTensor.shape().contentToString()}, dataType=${outputTensor.dataType()}")
+                Log.e(TAG, "!!! Input Tensor: name=${inputTensor.name()}, shape=${inputTensor.shape().contentToString()}, dataType=${inputTensor.dataType()}")
+                Log.e(TAG, "!!! Output Tensor: name=${outputTensor.name()}, shape=${outputTensor.shape().contentToString()}, dataType=${outputTensor.dataType()}")
             }
-            
-            Log.e("ObjectDetector", "!!! YOLO engine setup successful")
         } catch (e: Exception) {
-            Log.e("ObjectDetector", "YOLO engine setup failed: ${e.message}")
+            Log.e(TAG, "YOLO engine setup failed: ${e.message}")
         }
+    }
+
+    /**
+     * NPU → GPU → CPU 순서로 Interpreter 생성을 시도하고 첫 성공 결과를 반환한다.
+     *
+     * @return (Interpreter, 사용한 delegate 이름, 닫아야 할 delegate 리소스)
+     */
+    private fun createInterpreterWithFallback(
+        model: MappedByteBuffer
+    ): Triple<Interpreter, String, List<AutoCloseable>> {
+        // 1) NPU (NNAPI delegate). API 27+ 부터 동작, 미지원 op 는 자동 CPU fallback.
+        runCatching {
+            val delegate = NnApiDelegate()
+            val options = Interpreter.Options().apply { addDelegate(delegate) }
+            val interp = Interpreter(model, options)
+            return Triple(interp, DELEGATE_NPU, listOf(delegate))
+        }.onFailure { Log.w(TAG, "NNAPI delegate unavailable: ${it.message}") }
+
+        // 2) GPU delegate. OpenGL/OpenCL 가속, GPU 없거나 op 미지원 시 실패.
+        runCatching {
+            val delegate = GpuDelegate()
+            val options = Interpreter.Options().apply { addDelegate(delegate) }
+            val interp = Interpreter(model, options)
+            return Triple(interp, DELEGATE_GPU, listOf(delegate))
+        }.onFailure { Log.w(TAG, "GPU delegate unavailable: ${it.message}") }
+
+        // 3) CPU fallback. 항상 가능.
+        val options = Interpreter.Options().apply { setNumThreads(4) }
+        return Triple(Interpreter(model, options), DELEGATE_CPU, emptyList())
     }
 
     /**
@@ -206,5 +264,7 @@ class ObjectDetector(
     fun close() {
         interpreter?.close()
         interpreter = null
+        ownedDelegates.forEach { runCatching { it.close() } }
+        ownedDelegates = emptyList()
     }
 }
