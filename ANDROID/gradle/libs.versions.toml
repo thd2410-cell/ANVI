@@ -46,6 +46,8 @@ androidx-camera-view = { group = "androidx.camera", name = "camera-view", versio
 
 # LiteRT (TFLite). .aar/.so 로 번들되는 로컬 라이브러리. (litert-support 는 namespace 충돌로 미사용)
 litert = { group = "com.google.ai.edge.litert", name = "litert", version.ref = "litert" }
+# LiteRT GPU delegate — NPU(NNAPI) 실패 시 GPU 가속 fallback 용
+litert-gpu = { group = "com.google.ai.edge.litert", name = "litert-gpu", version.ref = "litert" }
 
 # VLM (LiteRT-LM) 및 코루틴
 litertlm-android = { group = "com.google.ai.edge.litertlm", name = "litertlm-android", version.ref = "litertlm" }

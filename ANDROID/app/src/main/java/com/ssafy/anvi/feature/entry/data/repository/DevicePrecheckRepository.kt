@@ -38,4 +38,12 @@ interface DevicePrecheckRepository {
         deviceId: Int,
         cameraPositionVerified: Boolean
     ): Result<Unit>
+
+    // TFLite 초기화가 끝난 직후 실제 사용된 delegate 를 서버에 알린다.
+    // delegate 는 "NPU" / "GPU" / "CPU" 중 하나 — 그 외는 BE 가 400 으로 거부한다.
+    suspend fun updateAiDelegate(
+        accessToken: String,
+        deviceId: Int,
+        aiDelegate: String
+    ): Result<Unit>
 }

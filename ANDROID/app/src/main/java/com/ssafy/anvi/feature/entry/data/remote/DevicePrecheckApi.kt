@@ -1,6 +1,8 @@
 package com.ssafy.anvi.feature.entry.data.remote
 
 import com.ssafy.anvi.core.network.ApiResponse
+import com.ssafy.anvi.feature.entry.data.dto.AiDelegateRequest
+import com.ssafy.anvi.feature.entry.data.dto.AiDelegateResponse
 import com.ssafy.anvi.feature.entry.data.dto.BatteryPrecheckRequest
 import com.ssafy.anvi.feature.entry.data.dto.CameraPrecheckRequest
 import com.ssafy.anvi.feature.entry.data.dto.DeviceRegisterRequest
@@ -52,4 +54,13 @@ interface DevicePrecheckApi {
         @Path("deviceId") deviceId: Int,
         @Body request: CameraPrecheckRequest
     ): Response<ApiResponse<Unit>>
+
+    // TFLite delegate 초기화 후 실제 선택된 추론 자원(NPU/GPU/CPU)을 서버에 알린다.
+    // 서버는 허용값 외에는 400 을 반환하므로 클라이언트도 동일 enum 만 보낼 것.
+    @PATCH("api/v1/app/devices/{deviceId}/ai-delegate")
+    suspend fun updateAiDelegate(
+        @Header("Authorization") authorization: String,
+        @Path("deviceId") deviceId: Int,
+        @Body request: AiDelegateRequest
+    ): Response<ApiResponse<AiDelegateResponse>>
 }
