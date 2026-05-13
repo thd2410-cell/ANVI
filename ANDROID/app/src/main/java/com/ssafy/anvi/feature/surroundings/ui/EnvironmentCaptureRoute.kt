@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ssafy.anvi.feature.surroundings.model.EnvironmentPrecheckUiState
 import kotlinx.coroutines.delay
 
 /**
@@ -36,6 +37,8 @@ private enum class EnvironmentPhase { CAPTURING, RESULT }
 fun EnvironmentCaptureRoute(
     onHomeClick: () -> Unit = {},
     onCompletedHomeClick: () -> Unit = {},
+    precheckUiState: EnvironmentPrecheckUiState = EnvironmentPrecheckUiState(),
+    onPrecheckErrorDismiss: () -> Unit = {},
     viewModel: EnvironmentScanViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -70,7 +73,9 @@ fun EnvironmentCaptureRoute(
         EnvironmentPhase.RESULT -> {
             EnvironmentResultScreen(
                 state = resultState,
+                precheckUiState = precheckUiState,
                 onRetake = {
+                    onPrecheckErrorDismiss()
                     viewModel.reset()
                     phase = EnvironmentPhase.CAPTURING
                 },
@@ -78,6 +83,7 @@ fun EnvironmentCaptureRoute(
                     onCompletedHomeClick()
                 },
                 onHomeClick = onHomeClick,
+                onPrecheckErrorDismiss = onPrecheckErrorDismiss,
             )
         }
     }

@@ -49,7 +49,9 @@ import com.ssafy.anvi.core.ai.face.FaceReferenceStore
 import com.ssafy.anvi.core.designsystem.theme.ANVITheme
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.feature.camerasetting.ui.CameraSettingRoute
+import com.ssafy.anvi.feature.camerasetting.viewmodel.CameraPrecheckViewModel
 import com.ssafy.anvi.feature.surroundings.ui.EnvironmentCaptureRoute
+import com.ssafy.anvi.feature.surroundings.viewmodel.EnvironmentPrecheckViewModel
 import com.ssafy.anvi.feature.devicecheck.ui.DeviceCheckScreen
 import com.ssafy.anvi.feature.devicecheck.viewmodel.DeviceCheckApiViewModel
 import com.ssafy.anvi.feature.home.ui.HomeScreen
@@ -139,6 +141,10 @@ private fun MainEntryPoint() {
     // Launcher 의 "전체 시험 진행 (Mock E2E)" 단축 진입 플래그.
     // true 일 때 ExamMain 은 디버그 오버레이 + 카메라 전환 버튼 노출, ExamEnd 종료는 Launcher 로 복귀.
     var isMockFullFlow by rememberSaveable { mutableStateOf(false) }
+    val environmentPrecheckViewModel: EnvironmentPrecheckViewModel = viewModel()
+    val environmentPrecheckUiState by environmentPrecheckViewModel.uiState.collectAsState()
+    val cameraPrecheckViewModel: CameraPrecheckViewModel = viewModel()
+    val cameraPrecheckUiState by cameraPrecheckViewModel.uiState.collectAsState()
     // 사용자가 시험 입장인지 단독 점검을 실행하는지 저장.
     var precheckFlowMode by rememberSaveable { mutableStateOf(PrecheckFlowMode.Standalone) }
     var enteredAccessUrl by rememberSaveable { mutableStateOf("") }
@@ -618,15 +624,38 @@ private fun MainEntryPoint() {
                         },
 
                         // 환경 점검 완료
-                        // 시험 입장 : 카메라 세팅으로 이동
-                        // 단독 검사 : 홈으로 이동
+                        // 시험 입장 : PATCH environment 후 성공 시 카메라 세팅으로 이동
+                        // 단독 검사 : 홈으로 즉시 이동 (API 호출 없음)
                         onCompletedHomeClick = {
-                            destination = if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
+                            val nextDest = if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
                                 TestDestination.CameraSetting
                             } else {
                                 TestDestination.Home
                             }
-                        }
+
+                            val session = examEntrySession
+
+                            // Standalone 또는 세션 미보유 → API 스킵하고 즉시 라우팅.
+                            if (
+                                precheckFlowMode != PrecheckFlowMode.ExamEntry ||
+                                session == null ||
+                                session.accessToken.isBlank() ||
+                                session.deviceId == null
+                            ) {
+                                destination = nextDest
+                                return@EnvironmentCaptureRoute
+                            }
+
+                            // ExamEntry — 환경 점검 결과 저장 후 다음 단계 이동.
+                            environmentPrecheckViewModel.saveEnvironmentPrecheck(
+                                accessToken = session.accessToken,
+                                deviceId = session.deviceId!!
+                            ) {
+                                destination = nextDest
+                            }
+                        },
+                        precheckUiState = environmentPrecheckUiState,
+                        onPrecheckErrorDismiss = environmentPrecheckViewModel::clearError,
                     )
                 }
 
@@ -643,14 +672,37 @@ private fun MainEntryPoint() {
                             destination = TestDestination.Home
                         },
 
-                        //  시험 입장 : 시험 입장 대기 화면으로 이동
-                        //  단독 점검 : 홈으로 이동
+                        //  시험 입장 : PATCH camera 후 성공 시 시험 입장 대기 화면으로 이동
+                        //  단독 점검 : 홈으로 즉시 이동 (API 호출 없음)
                         onCompletedHomeClick = {
-                            if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
-                                scheduledStartMillis = System.currentTimeMillis() + 10_000L
-                                destination = TestDestination.ExamWaiting
-                            } else {
-                                destination = TestDestination.Home
+                            val goToNext: () -> Unit = {
+                                if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
+                                    scheduledStartMillis = System.currentTimeMillis() + 10_000L
+                                    destination = TestDestination.ExamWaiting
+                                } else {
+                                    destination = TestDestination.Home
+                                }
+                            }
+
+                            val session = examEntrySession
+
+                            // Standalone 또는 세션 미보유 → API 스킵하고 즉시 라우팅.
+                            if (
+                                precheckFlowMode != PrecheckFlowMode.ExamEntry ||
+                                session == null ||
+                                session.accessToken.isBlank() ||
+                                session.deviceId == null
+                            ) {
+                                goToNext()
+                                return@CameraSettingRoute
+                            }
+
+                            // ExamEntry — 카메라 위치 점검 결과 저장 후 다음 단계 이동.
+                            cameraPrecheckViewModel.saveCameraPrecheck(
+                                accessToken = session.accessToken,
+                                deviceId = session.deviceId!!
+                            ) {
+                                goToNext()
                             }
                         }
                     )

@@ -9,11 +9,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -34,16 +34,6 @@ import com.ssafy.anvi.core.designsystem.theme.AppRadius
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.feature.camerasetting.ui.CameraSettingUiState
 
-/**
- * 사전점검 카메라 세팅 화면의 미니멀 평가 패널.
- *
- * 자세 교정 시야를 가리지 않도록 작은 칩 3개만 노출:
- *  - 미통과: 펄스 도트 (AI 측정 중)
- *  - 통과: 초록 체크
- * 3 가지 모두 통과 시 상단에 "자세교정 완료" 배너가 추가로 표시된다.
- *
- * 카메라가 가로 거치된 상황에서 정자세로 보이도록 호출 측에서 graphicsLayer { rotationZ = 90f } 회전.
- */
 @Composable
 fun PostureAssessmentPanel(
     state: CameraSettingUiState,
@@ -55,7 +45,6 @@ fun PostureAssessmentPanel(
         verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // 모두 통과 시 상단 배너로 노출 (페이드 인/아웃)
         AnimatedVisibility(
             visible = state.isReady,
             enter = fadeIn(animationSpec = tween(durationMillis = 250)),
@@ -64,7 +53,6 @@ fun PostureAssessmentPanel(
             CompletionBanner(onNextClick = onNextClick)
         }
 
-        // 미통과 시 우선순위 한 줄 가이드 멘트 (PostureGuide 가 결정)
         AnimatedVisibility(
             visible = !state.isReady,
             enter = fadeIn(animationSpec = tween(durationMillis = 200)),
@@ -162,7 +150,6 @@ private fun StatusDot(ok: Boolean) {
     }
 }
 
-/** 0.3 ~ 1.0 알파를 왕복하는 펄스 점. AI 분석 중임을 시각적으로 알린다. */
 @Composable
 private fun PulsingDot(color: Color, size: Dp) {
     val transition = rememberInfiniteTransition(label = "posture-pulse")
@@ -188,6 +175,7 @@ private fun CompletionBanner(onNextClick: () -> Unit) {
         modifier = Modifier
             .clip(RoundedCornerShape(AppRadius.md))
             .background(AppColors.controlSuccess)
+            .clickable(onClick = onNextClick)
             .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.smPlus),
     ) {
         Text(
@@ -197,6 +185,4 @@ private fun CompletionBanner(onNextClick: () -> Unit) {
             fontWeight = FontWeight.Bold,
         )
     }
-    // 클릭 핸들러는 향후 NextButton 통합 시 사용. 현재는 상단 홈 버튼이 onCompletedHomeClick 으로
-    // 동작하므로 별도 클릭 영역 없이 배너로만 표시.
 }

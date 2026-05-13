@@ -95,7 +95,7 @@ fun CameraSettingScreen(
 
         IdentityFlowTopBar(
             onBackClick = null,
-            onHomeClick = if (uiState.isReady) onCompletedHomeClick else onHomeClick,
+            onHomeClick = onHomeClick,
             rotateButtons = false,
             modifier = Modifier
                 .align(Alignment.TopStart)

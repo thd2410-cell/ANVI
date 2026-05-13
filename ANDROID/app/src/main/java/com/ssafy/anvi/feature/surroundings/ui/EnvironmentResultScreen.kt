@@ -39,6 +39,7 @@ import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppStroke
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
+import com.ssafy.anvi.feature.surroundings.model.EnvironmentPrecheckUiState
 import com.ssafy.anvi.feature.surroundings.ui.component.SnapshotWithBoxes
 
 @Composable
@@ -47,6 +48,8 @@ fun EnvironmentResultScreen(
     onRetake: () -> Unit,
     onNext: () -> Unit,
     onHomeClick: () -> Unit,
+    precheckUiState: EnvironmentPrecheckUiState = EnvironmentPrecheckUiState(),
+    onPrecheckErrorDismiss: () -> Unit = {},
 ) {
     LockPortrait()
 
@@ -104,12 +107,40 @@ fun EnvironmentResultScreen(
                 }
             }
 
+            if (precheckUiState.errorMessage != null) {
+                PrecheckErrorBanner(
+                    message = precheckUiState.errorMessage,
+                    onDismiss = onPrecheckErrorDismiss,
+                )
+            }
+
             ResultFooter(
                 state = state,
+                precheckUiState = precheckUiState,
                 onRetake = onRetake,
                 onNext = onNext,
             )
         }
+    }
+}
+
+@Composable
+private fun PrecheckErrorBanner(
+    message: String,
+    onDismiss: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AppColors.errorContainer)
+            .clickable(onClick = onDismiss)
+            .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.md),
+    ) {
+        Text(
+            text = message,
+            style = AppTypographyTokens.bodySmall,
+            color = AppColors.errorText,
+        )
     }
 }
 
@@ -203,11 +234,13 @@ private fun ResultHomeActionButton(
 @Composable
 private fun ResultFooter(
     state: EnvironmentResultUiState,
+    precheckUiState: EnvironmentPrecheckUiState,
     onRetake: () -> Unit,
     onNext: () -> Unit,
 ) {
-    val canProceed = state.isClean && !state.isAnalyzing
+    val canProceed = state.isClean && !state.isAnalyzing && !precheckUiState.isSaving
     val hasViolation = state.violatedSnapshots > 0
+    val nextLabel = if (precheckUiState.isSaving) "저장 중..." else "다음 단계"
 
     if (hasViolation) {
         Row(
@@ -250,7 +283,7 @@ private fun ResultFooter(
                 modifier = Modifier
                     .weight(1f)
                     .size(width = 0.dp, height = 56.dp),
-                enabled = !state.isAnalyzing,
+                enabled = !state.isAnalyzing && !precheckUiState.isSaving,
             ) {
                 Text("재촬영", style = AppTypographyTokens.bodyMedium)
             }
@@ -266,7 +299,7 @@ private fun ResultFooter(
                 ),
             ) {
                 Text(
-                    text = "다음 단계",
+                    text = nextLabel,
                     style = AppTypographyTokens.bodyMedium,
                     color = Color.White,
                     textAlign = TextAlign.Center,
