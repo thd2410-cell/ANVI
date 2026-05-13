@@ -123,7 +123,7 @@ services:
     image: ${APP_IMAGE}
     container_name: anvi-app
     ports:
-      - "127.0.0.1:9091:9091"
+      - "127.0.0.1:8090:8090"
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
       DB_URL: ${DB_URL}

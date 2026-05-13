@@ -12,5 +12,5 @@ RUN useradd -ms /bin/bash spring
 USER spring
 COPY --from=builder /workspace/build/libs/*.jar /app/app.jar
 ENV SPRING_PROFILES_ACTIVE=prod
-EXPOSE 9091
+EXPOSE 8090
 ENTRYPOINT ["sh", "-c", "java ${JAVA_OPTS} -jar /app/app.jar --spring.profiles.active=${SPRING_PROFILES_ACTIVE}"]

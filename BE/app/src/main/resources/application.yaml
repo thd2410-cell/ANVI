@@ -11,7 +11,7 @@ spring:
       max-request-size: 10MB
 
 server:
-  port: 9091
+  port: 8090
 
 springdoc:
   api-docs:
