@@ -39,7 +39,7 @@ android {
         buildConfigField(
             "String",
             "API_BASE_URL",
-            "\"${localProperty("apiBaseUrl", "http://10.0.2.2:9090/")}\""
+            "\"${localProperty("apiBaseUrl", "http://10.0.2.2:8090/")}\""
         )
     }
 

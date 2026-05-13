@@ -18,17 +18,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * 사전점검 카메라 세팅 화면의 ViewModel.
- *
- * **책임 범위**
- * 1. CameraX 가 흘려주는 매 프레임을 받아 YOLO(ObjectDetector) 추론 → PostureValidator 평가
- * 2. 평가 결과를 [StabilityCounter] 로 누적해 3 초 안정성 검사
- * 3. 결과를 [uiState] 로 노출 (게이트 PASS/FAIL / 진행도 / 다음 버튼 활성화 여부)
- *
- * **백프레셔**: detectBlocking 은 100ms+ 걸릴 수 있어 CameraX 의 KEEP_ONLY_LATEST 만으론 부족.
- * [isProcessing] AtomicBoolean 으로 추론 중 새 프레임을 추가로 드롭한다.
- */
 class CameraSettingViewModel(
     application: Application,
 ) : AndroidViewModel(application) {
@@ -50,19 +39,10 @@ class CameraSettingViewModel(
     @Volatile
     private var started: Boolean = false
 
-    /** 사용자가 "AI 자세 교정 시작" 을 눌러 추론 단계로 진입할 때 호출. */
     fun start() {
         started = true
     }
 
-    /**
-     * CameraX ImageAnalysis 콜백에서 호출. 추론은 Dispatchers.Default 에서 비동기 실행.
-     * [start] 호출 전이거나 이미 추론 중이면 즉시 반환해 프레임을 드롭한다.
-     *
-     * **회전 처리**: ANVI YOLO 모델은 가로 시점 (extract_frames.py 로 추출한 가로 영상 프레임) 으로
-     * 학습되어 있어 imageInfo 의 rotationDegrees 를 무시하고 센서 원본 가로 비트맵을 그대로 모델에 넣는다.
-     * EnvironmentScanViewModel 도 동일한 패턴으로 rotationDegrees = 0 을 전달.
-     */
     fun onFrame(bitmap: Bitmap, rotationDegrees: Int) {
         if (!started) return
         if (!isProcessing.compareAndSet(false, true)) return
@@ -79,7 +59,6 @@ class CameraSettingViewModel(
         }
     }
 
-    /** 화면 진입 시 호출 — 이전 세션의 카운터/잠금 상태 모두 초기화. */
     fun reset() {
         started = false
         stabilityCounter.reset()

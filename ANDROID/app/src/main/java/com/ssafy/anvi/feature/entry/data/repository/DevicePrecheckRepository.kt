@@ -24,4 +24,18 @@ interface DevicePrecheckRepository {
         deviceId: Int,
         extractedName: String
     ): Result<Boolean>
+
+    // 환경 촬영 통과 결과를 서버에 저장한다. 통과한 경우에만 호출되며 항상 true 가 전송된다.
+    suspend fun saveEnvironmentPrecheck(
+        accessToken: String,
+        deviceId: Int,
+        environmentVerified: Boolean
+    ): Result<Unit>
+
+    // 카메라 위치 점검 통과 결과를 서버에 저장한다. AI 3단계 판정 통과 후에만 호출되며 항상 true.
+    suspend fun saveCameraPrecheck(
+        accessToken: String,
+        deviceId: Int,
+        cameraPositionVerified: Boolean
+    ): Result<Unit>
 }

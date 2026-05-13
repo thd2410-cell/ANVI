@@ -5,8 +5,10 @@ import com.google.gson.reflect.TypeToken
 import com.ssafy.anvi.core.network.ApiResponse
 import com.ssafy.anvi.core.network.NetworkClient
 import com.ssafy.anvi.feature.entry.data.dto.BatteryPrecheckRequest
+import com.ssafy.anvi.feature.entry.data.dto.CameraPrecheckRequest
 import com.ssafy.anvi.feature.entry.data.dto.DeviceRegisterRequest
 import com.ssafy.anvi.feature.entry.data.dto.DeviceRegisterResponse
+import com.ssafy.anvi.feature.entry.data.dto.EnvironmentPrecheckRequest
 import com.ssafy.anvi.feature.entry.data.dto.IdentityPrecheckRequest
 import com.ssafy.anvi.feature.entry.data.remote.DevicePrecheckApi
 
@@ -98,6 +100,62 @@ class DevicePrecheckRepositoryImpl(
             val parsedError = body ?: parseErrorBody(response.errorBody()?.string())
             val errorCode = parsedError?.code ?: "NETWORK-001"
             val errorMessage = parsedError?.message ?: "본인 확인 요청에 실패했습니다."
+            throw EntryAuthException(errorCode = errorCode, message = errorMessage)
+        }
+    }
+
+    // 360도 환경 촬영 통과 결과를 서버에 저장한다.
+    // 위반 시 재촬영을 강제하므로 호출 시점에 environmentVerified 는 항상 true.
+    override suspend fun saveEnvironmentPrecheck(
+        accessToken: String,
+        deviceId: Int,
+        environmentVerified: Boolean
+    ): Result<Unit> {
+        return runCatching {
+            val response = api.saveEnvironmentPrecheck(
+                authorization = "Bearer $accessToken",
+                deviceId = deviceId,
+                request = EnvironmentPrecheckRequest(
+                    environmentVerified = environmentVerified
+                )
+            )
+
+            val body = response.body()
+            if (response.isSuccessful && body?.success == true) {
+                return@runCatching Unit
+            }
+
+            val parsedError = body ?: parseErrorBody(response.errorBody()?.string())
+            val errorCode = parsedError?.code ?: "NETWORK-001"
+            val errorMessage = parsedError?.message ?: "환경 점검 저장 요청에 실패했습니다."
+            throw EntryAuthException(errorCode = errorCode, message = errorMessage)
+        }
+    }
+
+    // 카메라 위치 점검 통과 결과를 서버에 저장한다.
+    // AI 3단계 판정 통과 후 완료 버튼 클릭 시에만 호출되므로 항상 true.
+    override suspend fun saveCameraPrecheck(
+        accessToken: String,
+        deviceId: Int,
+        cameraPositionVerified: Boolean
+    ): Result<Unit> {
+        return runCatching {
+            val response = api.saveCameraPrecheck(
+                authorization = "Bearer $accessToken",
+                deviceId = deviceId,
+                request = CameraPrecheckRequest(
+                    cameraPositionVerified = cameraPositionVerified
+                )
+            )
+
+            val body = response.body()
+            if (response.isSuccessful && body?.success == true) {
+                return@runCatching Unit
+            }
+
+            val parsedError = body ?: parseErrorBody(response.errorBody()?.string())
+            val errorCode = parsedError?.code ?: "NETWORK-001"
+            val errorMessage = parsedError?.message ?: "카메라 위치 점검 저장 요청에 실패했습니다."
             throw EntryAuthException(errorCode = errorCode, message = errorMessage)
         }
     }
