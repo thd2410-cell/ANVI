@@ -8,10 +8,12 @@ type TimelineVerdict = 'false-positive' | 'confirmed';
 
 export function CandidateLiveReportPage({
   exam,
-  candidateReport
+  candidateReport,
+  onUpdateVerdict
 }: {
   exam: AppExam;
   candidateReport: CandidateLiveReport | null;
+  onUpdateVerdict?: (logId: number, verdict: boolean) => Promise<void> | void;
 }) {
   const timelineItemRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const timelineListRef = useRef<HTMLDivElement>(null);
@@ -118,11 +120,15 @@ export function CandidateLiveReportPage({
     verdict === 'false-positive'
       ? { label: '오탐', className: 'border-slate-200 bg-slate-100 text-slate-700' }
       : { label: '부정', className: 'border-rose-200 bg-rose-50 text-rose-700' };
-  const handleResolveTimelineItem = (itemId: string, action: string) => {
+  const handleResolveTimelineItem = async (item: CandidateTimelineItem, action: string) => {
+    const nextVerdict: TimelineVerdict = action.includes('오탐') ? 'false-positive' : 'confirmed';
     setTimelineVerdicts((current) => ({
       ...current,
-      [itemId]: action.includes('오탐') ? 'false-positive' : 'confirmed'
+      [item.id]: nextVerdict
     }));
+    if (item.logId !== undefined && onUpdateVerdict) {
+      await onUpdateVerdict(item.logId, nextVerdict === 'confirmed');
+    }
   };
   const examTitle = exam.title;
   const scenarioTotal = candidateReport?.scenarioDistribution.reduce((total, row) => total + row.count, 0) ?? 0;
@@ -155,8 +161,8 @@ export function CandidateLiveReportPage({
     return (
       <section className="rounded-[2rem] border border-slate-200 bg-white p-8">
         <p className="text-sm font-semibold text-slate-900">응시자 리포트 없음</p>
-        <p className="mt-2 text-2xl font-semibold text-slate-900">선택한 응시자의 mock 리포트가 아직 준비되지 않았습니다.</p>
-        <p className="mt-4 text-sm leading-7 text-slate-600">다음 단계에서 다른 응시자용 데이터도 확장할 수 있습니다. 현재는 이OO 응시자 상세 리포트만 와이어프레임 기준으로 구성했습니다.</p>
+        <p className="mt-2 text-2xl font-semibold text-slate-900">선택한 응시자의 리포트 데이터가 없습니다.</p>
+        <p className="mt-4 text-sm leading-7 text-slate-600">응시자 현황에서 실제 응시자를 선택해 주세요.</p>
       </section>
     );
   }
@@ -289,7 +295,7 @@ export function CandidateLiveReportPage({
                             <button
                               key={action}
                               type="button"
-                              onClick={() => handleResolveTimelineItem(item.id, action)}
+                              onClick={() => void handleResolveTimelineItem(item, action)}
                               className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${getActionButtonClass(action)}`}
                             >
                               {action}

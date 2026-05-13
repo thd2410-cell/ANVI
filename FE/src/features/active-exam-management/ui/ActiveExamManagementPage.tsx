@@ -170,7 +170,6 @@ export function ActiveExamManagementPage({
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-2xl font-black tracking-tight text-slate-900">{data.examLabel}</h2>
               <span className="rounded-full bg-emerald-50 px-3 py-1 text-sm font-bold text-emerald-700">실시간</span>
-              <span className="rounded-full bg-blue-50 px-3 py-1 text-sm font-bold text-blue-700">Mock 데이터</span>
             </div>
             <p className="mt-2 text-sm font-semibold text-slate-500">
               {exam.date} · 응시자 {exam.applicants}명 · 감지 {exam.alerts}건

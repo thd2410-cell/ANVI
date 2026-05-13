@@ -5,6 +5,7 @@ export type AppExam = {
   time: string;
   endTime?: string;
   status: 'scheduled' | 'in-progress' | 'finished';
+  serverStatus?: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
   applicants: number;
   alerts: number;
 };

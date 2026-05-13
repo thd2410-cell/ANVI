@@ -21,6 +21,8 @@ type ApiSuccessResponse<T> = {
   errors?: FieldErrorDetail[] | null;
 };
 
+type ApiWrappedOrRaw<T> = ApiSuccessResponse<T> | T;
+
 type RequestOptions = {
   auth?: boolean;
   retryOnUnauthorized?: boolean;
@@ -102,19 +104,32 @@ async function refreshAccessToken(): Promise<string | null> {
     return null;
   }
 
-  const data = (await parseJson(response)) as Partial<TokenResponse> | null;
-  if (!data?.accessToken) {
+  const responseBody = (await parseJson(response)) as ApiWrappedOrRaw<TokenResponse> | null;
+  const token = unwrapApiData(responseBody)?.accessToken;
+  if (!token) {
     return null;
   }
 
-  localStorage.setItem(ACCESS_TOKEN_KEY, data.accessToken);
-  return data.accessToken;
+  localStorage.setItem(ACCESS_TOKEN_KEY, token);
+  return token;
 }
 
 function clearAuthStorage() {
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem('proctorId');
   localStorage.removeItem('proctorName');
+}
+
+function unwrapApiData<TResponse>(body: ApiWrappedOrRaw<TResponse> | null): TResponse | null {
+  if (!body) {
+    return null;
+  }
+
+  if (typeof body === 'object' && 'data' in body) {
+    return (body as ApiSuccessResponse<TResponse>).data;
+  }
+
+  return body as TResponse;
 }
 
 export function postJson<TResponse, TBody>(path: string, body: TBody, options?: RequestOptions): Promise<TResponse> {
@@ -304,6 +319,7 @@ export type DeleteExamResponse = {
 export type DetectionTypeValue = 'SUSPICIOUS' | 'CHEATING';
 
 export type ExamStatusValue = 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+export type ExamStatusCodeValue = 'EXM_SCH' | 'EXM_PRG' | 'EXM_CMP' | 'EXM_CAN';
 
 export type ExamInfoResponse = {
   examId: number;
@@ -335,6 +351,42 @@ export type ExamListResponse = {
   totalPages: number;
   isLast: boolean;
   exams: ExamInfoResponse[];
+};
+
+export type ExamDashboardResponse = {
+  exam: {
+    examId: number;
+    title: string;
+    scheduledStart: string;
+    scheduledEnd: string;
+    currentStatus: ExamStatusValue;
+  };
+  examineeCounts: {
+    total: number;
+    registered: number;
+    connected: number;
+    completed: number;
+    absent: number;
+    disconnected: number;
+  };
+  detectionCounts: {
+    total: number;
+    cheating: number;
+    suspicious: number;
+    pending: number;
+    confirmed: number;
+    falsePositive: number;
+  };
+};
+
+export type ChangeExamStatusRequest = {
+  code: ExamStatusCodeValue;
+};
+
+export type ChangeExamStatusResponse = {
+  examId: number;
+  statusCode: ExamStatusCodeValue;
+  changedAt: string;
 };
 
 export type ExamDetailResponse = {
@@ -376,6 +428,75 @@ export type ExamExamineeListResponse = {
   examinees: ExamExamineeInfoResponse[];
 };
 
+export type ExamineeDeviceInfoResponse = {
+  deviceModel: string | null;
+  osVersion: string | null;
+  appVersion: string | null;
+  aiDelegate: string | null;
+  deviceInfo: string | null;
+  lastHeartbeat: string | null;
+};
+
+export type ExamineePrecheckInfoResponse = {
+  identityVerified: boolean | null;
+  environmentVerified: boolean | null;
+  cameraPositionVerified: boolean | null;
+  batteryOptimizationOff: boolean | null;
+  allPassed: boolean | null;
+};
+
+export type ExamineeDetailResponse = {
+  examineeId: number;
+  name: string;
+  email: string;
+  currentStatus: string;
+  device: ExamineeDeviceInfoResponse | null;
+  precheck: ExamineePrecheckInfoResponse | null;
+};
+
+export type ExamineeDashboardResponse = {
+  examinee: {
+    examineeId: number;
+    name: string;
+    currentStatus: string;
+    connectedAt: string | null;
+    deviceConnectionStatus: string | null;
+  };
+  exam: {
+    examId: number;
+    title: string;
+    scheduledStart: string;
+    scheduledEnd: string;
+    currentStatus: ExamStatusValue | string;
+  };
+  detectionStats: {
+    total: number;
+    byType: {
+      cheating: number;
+      suspicious: number;
+    };
+    byVerdict: {
+      pending: number;
+      confirmed: number;
+      falsePositive: number;
+    };
+    byVlmScenario: Array<{
+      code: string;
+      count: number;
+    }>;
+  };
+};
+
+export type ExamineeStatusHistoryItemResponse = {
+  examineeStatusId: number;
+  code: string;
+  changedAt: string;
+};
+
+export type ExamineeStatusHistoryResponse = {
+  statusHistory: ExamineeStatusHistoryItemResponse[];
+};
+
 export type UpdateExamExamineeRequest = {
   name: string;
   email: string;
@@ -388,6 +509,12 @@ export type UpdateExamExamineeResponse = {
 
 export type DeleteExamExamineeResponse = {
   message: string;
+};
+
+export type ReissueExamExamineePinResponse = {
+  examineeId: number;
+  pinCode: string;
+  createdAt: string;
 };
 
 export type CreateExamRequest = {
@@ -473,8 +600,24 @@ export function updateExamExaminee(examineeId: number | string, payload: UpdateE
   return patchJson<UpdateExamExamineeResponse, UpdateExamExamineeRequest>(`/api/v1/web/examinee/${encodeURIComponent(String(examineeId))}`, payload);
 }
 
+export function reissueExamExamineePin(examineeId: number | string) {
+  return postJson<ReissueExamExamineePinResponse, Record<string, never>>(`/api/v1/web/examinee/${encodeURIComponent(String(examineeId))}/pin`, {});
+}
+
 export function deleteExamExaminee(examineeId: number | string) {
   return deleteJson<DeleteExamExamineeResponse>(`/api/v1/web/examinee/${encodeURIComponent(String(examineeId))}`);
+}
+
+export function getExamineeDashboard(examineeId: number | string) {
+  return getJson<ExamineeDashboardResponse>(`/api/v1/web/examinee/${encodeURIComponent(String(examineeId))}/dashboard`);
+}
+
+export function getExamineeDetail(examineeId: number | string) {
+  return getJson<ExamineeDetailResponse>(`/api/v1/web/examinee/${encodeURIComponent(String(examineeId))}`);
+}
+
+export function getExamineeStatusHistory(examineeId: number | string) {
+  return getJson<ExamineeStatusHistoryResponse>(`/api/v1/web/examinee/${encodeURIComponent(String(examineeId))}/status/history`);
 }
 
 export function getExamCursorList(params?: {
@@ -516,6 +659,14 @@ export function getExamsByDate(params: { date: string; page?: number; size?: num
 
 export function deleteExam(examId: number | string) {
   return deleteJson<DeleteExamResponse>(`/api/v1/web/exam/${encodeURIComponent(String(examId))}`);
+}
+
+export function changeExamStatus(examId: number | string, code: ExamStatusCodeValue) {
+  return postJson<ChangeExamStatusResponse, ChangeExamStatusRequest>(`/api/v1/web/exam/${encodeURIComponent(String(examId))}/status`, { code });
+}
+
+export function getExamDashboard(examId: number | string) {
+  return getJson<ExamDashboardResponse>(`/api/v1/web/exam/${encodeURIComponent(String(examId))}/dashboard`);
 }
 
 export type DetectionLogInfoResponse = {
@@ -601,4 +752,186 @@ export function updateDetectionLogVerdict(logId: number | string, verdict: boole
 
 export function getDetectionLogStatusHistory(logId: number | string) {
   return getJson<DetectionLogStatusHistoryResponse>(`/api/v1/web/detection-log/${encodeURIComponent(String(logId))}/status/history`);
+}
+
+export type ExamSseEventType =
+  | 'CONNECTED'
+  | 'EXAMINEE_CONNECTED'
+  | 'EXAMINEE_DISCONNECTED'
+  | 'EXAMINEE_PAUSED'
+  | 'DETECTION_ALERT'
+  | string;
+
+export type ExamSsePayload = {
+  type?: ExamSseEventType;
+  examId?: number;
+  examineeId?: number;
+  deviceId?: number;
+  logId?: number;
+  detectionType?: DetectionTypeValue;
+  confidence?: number | string;
+  serverTime?: string;
+  message?: string;
+  [key: string]: unknown;
+};
+
+export type ExamSseEvent = {
+  event: ExamSseEventType;
+  data: ExamSsePayload;
+  raw: string;
+};
+
+export type ExamEventStreamOptions = {
+  onOpen?: () => void;
+  onEvent: (event: ExamSseEvent) => void;
+  onError?: (error: unknown) => void;
+};
+
+export function subscribeExamEvents(examId: number | string, options: ExamEventStreamOptions): () => void {
+  const controller = new AbortController();
+  let closed = false;
+  let reconnectTimer: number | null = null;
+
+  const clearReconnectTimer = () => {
+    if (reconnectTimer !== null) {
+      window.clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+  };
+
+  const scheduleReconnect = () => {
+    if (closed) {
+      return;
+    }
+
+    clearReconnectTimer();
+    reconnectTimer = window.setTimeout(() => {
+      void connect(false);
+    }, 3000);
+  };
+
+  const connect = async (retriedAfterRefresh: boolean) => {
+    try {
+      const headers = new Headers({ Accept: 'text/event-stream' });
+      const accessToken = localStorage.getItem(ACCESS_TOKEN_KEY);
+      if (accessToken) {
+        headers.set('Authorization', `Bearer ${accessToken}`);
+      }
+
+      const response = await fetch(`/api/v1/web/exam/${encodeURIComponent(String(examId))}/events`, {
+        method: 'GET',
+        headers,
+        credentials: 'include',
+        signal: controller.signal
+      });
+
+      if (response.status === 401 && !retriedAfterRefresh) {
+        const refreshed = await refreshAccessToken();
+        if (refreshed) {
+          await connect(true);
+          return;
+        }
+      }
+
+      if (!response.ok || !response.body) {
+        throw new ApiError(response.status, ((await parseJson(response)) ?? {}) as ApiErrorResponse);
+      }
+
+      options.onOpen?.();
+      await readSseStream(response.body, options.onEvent);
+      scheduleReconnect();
+    } catch (error) {
+      if (closed || (error instanceof DOMException && error.name === 'AbortError')) {
+        return;
+      }
+
+      options.onError?.(error);
+      scheduleReconnect();
+    }
+  };
+
+  void connect(false);
+
+  return () => {
+    closed = true;
+    clearReconnectTimer();
+    controller.abort();
+  };
+}
+
+async function readSseStream(stream: ReadableStream<Uint8Array>, onEvent: (event: ExamSseEvent) => void) {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let eventName = 'message';
+  let dataLines: string[] = [];
+
+  const dispatchEvent = () => {
+    if (dataLines.length === 0) {
+      eventName = 'message';
+      return;
+    }
+
+    const raw = dataLines.join('\n');
+    let parsed: ExamSsePayload;
+
+    try {
+      parsed = JSON.parse(raw) as ExamSsePayload;
+    } catch {
+      parsed = { message: raw };
+    }
+
+    onEvent({
+      event: parsed.type ?? eventName,
+      data: parsed,
+      raw
+    });
+
+    eventName = 'message';
+    dataLines = [];
+  };
+
+  const processLine = (line: string) => {
+    const normalizedLine = line.endsWith('\r') ? line.slice(0, -1) : line;
+
+    if (normalizedLine === '') {
+      dispatchEvent();
+      return;
+    }
+
+    if (normalizedLine.startsWith(':')) {
+      return;
+    }
+
+    const separatorIndex = normalizedLine.indexOf(':');
+    const field = separatorIndex === -1 ? normalizedLine : normalizedLine.slice(0, separatorIndex);
+    const value = separatorIndex === -1 ? '' : normalizedLine.slice(separatorIndex + 1).replace(/^ /, '');
+
+    if (field === 'event') {
+      eventName = value || 'message';
+    } else if (field === 'data') {
+      dataLines.push(value);
+    }
+  };
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) {
+      break;
+    }
+
+    buffer += decoder.decode(value, { stream: true });
+
+    let lineBreakIndex = buffer.indexOf('\n');
+    while (lineBreakIndex !== -1) {
+      processLine(buffer.slice(0, lineBreakIndex));
+      buffer = buffer.slice(lineBreakIndex + 1);
+      lineBreakIndex = buffer.indexOf('\n');
+    }
+  }
+
+  buffer += decoder.decode();
+  if (buffer) {
+    processLine(buffer);
+  }
 }

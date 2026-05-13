@@ -1,4 +1,4 @@
-export { getCandidateLiveReport } from './model/mock';
+export { useCandidateLiveReport } from './model/live';
 export { CandidateLiveReportPage } from './ui/CandidateLiveReportPage';
 export type {
   CandidateLiveReport,

@@ -1,4 +1,4 @@
-import { CandidateLiveReportPage, getCandidateLiveReport } from '@features/live-candidate-report';
+import { CandidateLiveReportPage, useCandidateLiveReport } from '@features/live-candidate-report';
 import { LuChevronRight } from 'react-icons/lu';
 import type { ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
@@ -27,6 +27,8 @@ export function LiveCandidateReportRoute({
   onOpenDashboard?: () => void;
   onOpenExamList?: () => void;
 }) {
+  const { candidateReport, isLoading, loadError, refreshReport, setVerdict } = useCandidateLiveReport(exam, candidateId);
+
   return (
     <main className="flex h-screen flex-col overflow-hidden bg-[#f4f8fc] text-slate-900">
       <AdminTopNav
@@ -51,7 +53,25 @@ export function LiveCandidateReportRoute({
           <LuChevronRight className="h-4 w-4 text-slate-300" />
           <span className="text-blue-600">실시간 리포트</span>
         </div>
-        <CandidateLiveReportPage exam={exam} candidateReport={getCandidateLiveReport(exam.id, candidateId)} />
+        {isLoading && !candidateReport ? (
+          <section className="flex min-h-0 flex-1 items-center justify-center rounded-[2rem] border border-slate-200 bg-white p-8 text-center">
+            <div>
+              <p className="text-sm font-bold text-slate-500">응시자 상세 정보를 불러오는 중입니다.</p>
+              <p className="mt-2 text-2xl font-black text-slate-900">잠시만 기다려주세요.</p>
+            </div>
+          </section>
+        ) : loadError && !candidateReport ? (
+          <section className="flex min-h-0 flex-1 items-center justify-center rounded-[2rem] border border-slate-200 bg-white p-8 text-center">
+            <div>
+              <p className="text-sm font-bold text-rose-600">응시자 상세 정보를 불러오지 못했습니다.</p>
+              <button type="button" onClick={() => void refreshReport()} className="mt-5 rounded-xl bg-sky-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-sky-500">
+                다시 불러오기
+              </button>
+            </div>
+          </section>
+        ) : (
+          <CandidateLiveReportPage exam={exam} candidateReport={candidateReport} onUpdateVerdict={setVerdict} />
+        )}
       </div>
     </main>
   );

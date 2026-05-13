@@ -6,6 +6,7 @@ export type CandidateReportStat = {
 
 export type CandidateTimelineItem = {
   id: string;
+  logId?: number;
   category: string;
   title: string;
   time: string;
@@ -14,6 +15,7 @@ export type CandidateTimelineItem = {
   imageUrl?: string;
   tone: 'danger' | 'warning';
   actions: string[];
+  verdict?: boolean | null;
 };
 
 export type CandidateSummaryRow = {

@@ -1,11 +1,11 @@
-﻿import { useCallback, useEffect, useMemo, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { LandingPage } from '@components/landing/LandingPage';
 import { ActiveExamManagementRoute } from '@/pages/active-exam-management/ActiveExamManagementRoute';
 import { CreateExamPage, type CreateExamInitialCandidate, type CreateExamInitialDetail, type CreateExamPayload, type CreateExamSubmitResult } from '@/pages/create-exam/CreateExamPage';
 import { DashboardPage } from '@/pages/dashboard/DashboardPage';
-import { CandidateFinalReportPage, type CandidateFinalReport } from '@/pages/final-report/CandidateFinalReportPage';
+import { CandidateFinalReportPage } from '@/pages/final-report/CandidateFinalReportPage';
 import { DetectionHistoryPage } from '@/pages/history/DetectionHistoryPage';
 import { LiveCandidateReportRoute } from '@/pages/live-candidate-report/LiveCandidateReportRoute';
 import { LoginPage } from '@/pages/login/LoginPage';
@@ -13,9 +13,8 @@ import { ManagedExamsPage } from '@/pages/managed-exams/ManagedExamsPage';
 import { MonitoringPage } from '@/pages/monitoring/MonitoringPage';
 import { ReportPage } from '@/pages/report/ReportPage';
 import { SignUpPage } from '@/pages/signup/SignUpPage';
-import { createExam, deleteExam, deleteExamExaminee, getExamCalendar, getExamCursorList, getExamDetail, getExamExaminees, getExamsByDate, getMe, login, logout, registerExamExaminee, signUp, updateExam, updateExamExaminee, type ExamCalendarItemResponse, type ExamDetailResponse, type ExamInfoResponse, type ProctorMeResponse } from '@shared/api';
-import { initialReports } from '@shared/mocks/adminFlow';
-import type { AppExam, ExamReport } from '@shared/types/admin-mock';
+import { changeExamStatus, createExam, deleteExam, deleteExamExaminee, getExamCalendar, getExamCursorList, getExamDetail, getExamExaminees, getExamsByDate, getMe, login, logout, registerExamExaminee, reissueExamExamineePin, signUp, updateExam, updateExamExaminee, type ExamCalendarItemResponse, type ExamDetailResponse, type ExamInfoResponse, type ExamStatusCodeValue, type ExamStatusValue, type ProctorMeResponse } from '@shared/api';
+import type { AppExam } from '@shared/types/admin-mock';
 
 type CurrentUser = {
   proctorId: ProctorMeResponse['proctorId'];
@@ -74,6 +73,70 @@ function mapExamStatus(status: ExamInfoResponse['currentStatus'], scheduledStart
   return 'finished';
 }
 
+function toExamDateTime(date: string, time?: string) {
+  if (!time) return Number.NaN;
+  const normalizedTime = time.length === 5 ? `${time}:00` : time;
+  return new Date(`${date}T${normalizedTime}`).getTime();
+}
+
+function normalizeExamStatusByTime(exam: AppExam): AppExam['status'] {
+  const now = Date.now();
+  const startTime = toExamDateTime(exam.date, exam.time);
+  const endTime = toExamDateTime(exam.date, exam.endTime);
+
+  if (!Number.isFinite(startTime) || !Number.isFinite(endTime)) return exam.status;
+  if (now >= endTime) return 'finished';
+  if (exam.status === 'finished') return 'finished';
+  if (now >= startTime) return 'in-progress';
+  return 'scheduled';
+}
+
+function normalizeExamByTime(exam: AppExam): AppExam {
+  const nextStatus = normalizeExamStatusByTime(exam);
+  return nextStatus === exam.status ? exam : { ...exam, status: nextStatus };
+}
+
+function normalizeExamsByTime(exams: AppExam[]) {
+  return exams.map(normalizeExamByTime);
+}
+
+const EXAM_STATUS_BY_DB_CODE: Record<ExamStatusCodeValue, ExamStatusValue> = {
+  EXM_SCH: 'SCHEDULED',
+  EXM_PRG: 'IN_PROGRESS',
+  EXM_CMP: 'COMPLETED',
+  EXM_CAN: 'CANCELLED'
+};
+
+function getBaseUiStatus(serverStatus: ExamStatusValue): AppExam['status'] {
+  if (serverStatus === 'IN_PROGRESS') return 'in-progress';
+  if (serverStatus === 'SCHEDULED') return 'scheduled';
+  return 'finished';
+}
+
+function withServerStatus(exam: AppExam, serverStatus: ExamStatusValue): AppExam {
+  return normalizeExamByTime({ ...exam, serverStatus, status: getBaseUiStatus(serverStatus) });
+}
+
+function updateExamServerStatus(exams: AppExam[], examId: string, serverStatus: ExamStatusValue) {
+  return exams.map((exam) => (exam.id === examId ? withServerStatus(exam, serverStatus) : exam));
+}
+
+function getDueExamStatusSteps(exam: AppExam, now = Date.now()): ExamStatusCodeValue[] {
+  if (!/^\d+$/.test(exam.id) || !exam.serverStatus || exam.serverStatus === 'COMPLETED' || exam.serverStatus === 'CANCELLED') return [];
+
+  const startTime = toExamDateTime(exam.date, exam.time);
+  const endTime = toExamDateTime(exam.date, exam.endTime);
+  if (!Number.isFinite(startTime) || !Number.isFinite(endTime)) return [];
+
+  if (now >= endTime) {
+    if (exam.serverStatus === 'SCHEDULED') return ['EXM_PRG', 'EXM_CMP'];
+    if (exam.serverStatus === 'IN_PROGRESS') return ['EXM_CMP'];
+  }
+
+  if (now >= startTime && exam.serverStatus === 'SCHEDULED') return ['EXM_PRG'];
+  return [];
+}
+
 function mapExamInfoToAppExam(exam: ExamInfoResponse): AppExam {
   const [date, startTimeWithSeconds] = exam.scheduledStart.split('T');
   const [, endTimeWithSeconds] = exam.scheduledEnd.split('T');
@@ -84,6 +147,7 @@ function mapExamInfoToAppExam(exam: ExamInfoResponse): AppExam {
     time: startTimeWithSeconds.slice(0, 5),
     endTime: endTimeWithSeconds.slice(0, 5),
     status: mapExamStatus(exam.currentStatus, exam.scheduledStart, exam.scheduledEnd),
+    serverStatus: exam.currentStatus,
     applicants: exam.examineeCount,
     alerts: 0
   };
@@ -99,6 +163,7 @@ function mapExamDetailToAppExam(exam: ExamDetailResponse): AppExam {
     time: startTimeWithSeconds.slice(0, 5),
     endTime: endTimeWithSeconds.slice(0, 5),
     status: mapExamStatus(exam.currentStatus, exam.scheduledStart, exam.scheduledEnd),
+    serverStatus: exam.currentStatus,
     applicants: 0,
     alerts: 0
   };
@@ -118,19 +183,6 @@ function getKoreaTodayKey() {
 
 function getYearMonthFromDateKey(dateKey: string) {
   return dateKey.slice(0, 7);
-}
-
-function createActiveExamUiMock(): AppExam {
-  return {
-    id: 'mock-active-exam',
-    title: '진행중 시험 UI 확인용 mock',
-    date: getKoreaTodayKey(),
-    time: '14:00',
-    endTime: '16:00',
-    status: 'in-progress',
-    applicants: 48,
-    alerts: 7
-  };
 }
 
 function AuthLoadingScreen() {
@@ -188,9 +240,10 @@ export function App() {
   const [exams, setExams] = useState<AppExam[]>([]);
   const [dashboardExams, setDashboardExams] = useState<AppExam[]>([]);
   const [dashboardCalendarItems, setDashboardCalendarItems] = useState<ExamCalendarItemResponse[]>([]);
-  const [, setReports] = useState<Record<string, ExamReport>>(initialReports);
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const statusSyncInFlightRef = useRef(new Set<string>());
+  const statusSyncRetryAtRef = useRef(new Map<string, number>());
 
   const refreshCurrentUser = async () => {
     const user = await getMe();
@@ -214,7 +267,7 @@ export function App() {
       pageCount += 1;
     } while (cursor && pageCount < 5);
 
-    setExams(loadedExams);
+    setExams(normalizeExamsByTime(loadedExams));
   }, []);
 
   const refreshDashboardCalendar = useCallback(async (yearMonth: string) => {
@@ -234,12 +287,44 @@ export function App() {
       page += 1;
     } while (!isLast && page < 10);
 
-    setDashboardExams(loadedExams);
+    setDashboardExams(normalizeExamsByTime(loadedExams));
   }, []);
 
   const refreshDashboardData = useCallback(async (date = getKoreaTodayKey()) => {
     await Promise.all([refreshDashboardCalendar(getYearMonthFromDateKey(date)), refreshDashboardDateExams(date)]);
   }, [refreshDashboardCalendar, refreshDashboardDateExams]);
+
+  const syncDueExamStatuses = useCallback(async (sourceExams: AppExam[]) => {
+    const uniqueExams = Array.from(new Map(sourceExams.map((exam) => [exam.id, exam])).values());
+    const now = Date.now();
+
+    for (const exam of uniqueExams) {
+      const steps = getDueExamStatusSteps(exam, now);
+
+      for (const code of steps) {
+        const syncKey = `${exam.id}:${code}`;
+        const retryAt = statusSyncRetryAtRef.current.get(syncKey) ?? 0;
+        if (statusSyncInFlightRef.current.has(syncKey) || retryAt > Date.now()) continue;
+
+        statusSyncInFlightRef.current.add(syncKey);
+        try {
+          const response = await changeExamStatus(exam.id, code);
+          const serverStatus = EXAM_STATUS_BY_DB_CODE[response.statusCode];
+          const responseExamId = String(response.examId);
+          statusSyncRetryAtRef.current.delete(syncKey);
+          setExams((current) => updateExamServerStatus(current, responseExamId, serverStatus));
+          setDashboardExams((current) => updateExamServerStatus(current, responseExamId, serverStatus));
+        } catch {
+          statusSyncRetryAtRef.current.set(syncKey, Date.now() + 30_000);
+          void refreshExams();
+          void refreshDashboardData();
+          break;
+        } finally {
+          statusSyncInFlightRef.current.delete(syncKey);
+        }
+      }
+    }
+  }, [refreshDashboardData, refreshExams]);
 
   useEffect(() => {
     const accessToken = localStorage.getItem('accessToken');
@@ -287,6 +372,22 @@ export function App() {
       isMounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!currentUser) return;
+
+    const intervalId = window.setInterval(() => {
+      setExams((current) => normalizeExamsByTime(current));
+      setDashboardExams((current) => normalizeExamsByTime(current));
+    }, 10_000);
+
+    return () => window.clearInterval(intervalId);
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    void syncDueExamStatuses([...exams, ...dashboardExams]);
+  }, [currentUser, dashboardExams, exams, syncDueExamStatuses]);
 
   const handleCreateExam = async (payload: CreateExamPayload): Promise<CreateExamSubmitResult> => {
     // CreateExamPage에서 넘긴 폼 값을 백엔드 시험 생성 API 스펙으로 변환한다.
@@ -364,10 +465,6 @@ export function App() {
       await deleteExam(examId);
       await refreshExams();
     }
-    setReports((current) => {
-      const { [examId]: _deletedReport, ...nextReports } = current;
-      return nextReports;
-    });
   };
 
   const handleLogout = async () => {
@@ -508,47 +605,6 @@ export function App() {
     </Routes>
   );
 }
-
-const finalCandidateReports: Record<string, Record<string, CandidateFinalReport>> = {
-  'exam-3': {
-    'candidate-lee': {
-      examId: 'exam-3',
-      examLabel: '프론트엔드 화면 구현 평가',
-      examWindow: '2026.04.24 15:30 ~ 17:00',
-      candidateId: 'candidate-lee',
-      candidateName: '이OO',
-      candidateBadge: '이',
-      finalVerdict: '부정행위 의심',
-      summaryStats: [
-        { label: '부정 확정', value: '2건', tone: 'danger' },
-        { label: '의심 행위', value: '3건', tone: 'warning' }
-      ],
-      infoRows: [
-        { label: '응시자', value: '이OO' },
-        { label: '시험명', value: '프론트엔드 화면 구현 평가' },
-        { label: '시험 일시', value: '2026.04.24' },
-        { label: '시험 시간', value: '15:30 ~ 17:00' },
-        { label: '응시 시간', value: '13:52' },
-        { label: '감독 시간', value: '1시간 48분' },
-        { label: '연결 끊김', value: '0회' },
-        { label: '총 감지', value: '5건' }
-      ],
-      scenarioDistribution: [
-        { label: '휴대폰 사용', count: 1, widthPercent: 45 },
-        { label: '시선 이탈', count: 2, widthPercent: 72 },
-        { label: '다른 사람 등장', count: 1, widthPercent: 45 },
-        { label: '응시자 이탈', count: 1, widthPercent: 45 }
-      ],
-      events: [
-        { id: 'final-1', time: '14:25:03', scenario: '휴대폰 사용', verdict: '부정 행위 확정', confidence: '92%', resolution: 'confirmed' },
-        { id: 'final-2', time: '14:22:17', scenario: '시선 이탈', verdict: '의심 행위', confidence: '71%', resolution: 'pending' },
-        { id: 'final-3', time: '14:18:42', scenario: '시선 이탈', verdict: '의심 행위', confidence: '63%', resolution: 'false-positive' },
-        { id: 'final-4', time: '14:10:55', scenario: '다른 사람 등장', verdict: '부정 행위 확정', confidence: '88%', resolution: 'confirmed' },
-        { id: 'final-5', time: '14:05:31', scenario: '응시자 이탈', verdict: '의심 행위', confidence: '67%', resolution: 'pending' }
-      ]
-    }
-  }
-};
 
 function LandingRoute() {
   const navigate = useNavigate();
@@ -847,6 +903,7 @@ function EditExamRoute({
       onBack={() => navigate(`/dashboard?date=${formExam.date}`)}
       onOpenDashboard={() => navigate('/dashboard')}
       onOpenExamList={() => navigate('/history')}
+      onReissueCandidatePin={reissueExamExamineePin}
       onSubmit={async (payload) => {
         await onUpdateExam(formExam.id, payload);
         navigate(`/dashboard?date=${payload.date}`);
@@ -869,7 +926,11 @@ function ActiveExamManagementPageRoute({
   const navigate = useNavigate();
   const selectedExam = useSelectedExam(exams);
   const activeExam = useMemo(() => exams.find((exam) => exam.status === 'in-progress') ?? null, [exams]);
-  const exam = selectedExam ?? activeExam ?? createActiveExamUiMock();
+  const exam = selectedExam ?? activeExam;
+
+  if (selectedExam?.status === 'finished') {
+    return <Navigate to={`/history?examId=${selectedExam.id}`} replace />;
+  }
 
   return (
     <ActiveExamManagementRoute
@@ -936,9 +997,8 @@ function LiveReportRoute({
 }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { examId } = useParams();
   const selectedExam = useSelectedExam(exams);
-  const exam = selectedExam ?? (examId === 'mock-active-exam' ? createActiveExamUiMock() : null);
+  const exam = selectedExam;
 
   if (!exam) {
     return <Navigate to="/dashboard" replace />;
@@ -1093,7 +1153,8 @@ function FinalCandidateReportRoute({
 
   return (
     <CandidateFinalReportPage
-      report={finalCandidateReports[examId]?.[candidateId] ?? null}
+      exam={selectedExam}
+      candidateId={candidateId}
       userName={currentUser?.name}
       userEmail={currentUser?.email}
       userOrganization={currentUser?.organization}
