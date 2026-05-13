@@ -72,7 +72,7 @@ class DetectionServiceImplTest {
                 "CHEATING",
                 "VLM 판단: 휴대폰 사용 의심",
                 "PHN_001",
-                0.9345,
+                new BigDecimal("0.9345"),
                 Map.of("class", "phone", "bbox", "[100,200,300,400]")
         );
     }

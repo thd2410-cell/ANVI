@@ -101,23 +101,39 @@ public class DeviceServiceImpl implements DeviceService {
 
         ExamineeDeviceStatus saved = deviceStatusRepository.save(ExamineeDeviceStatus.of(deviceId, target.dbCode()));
 
+
         // 상태별 Redis 이벤트 발행
         // DEV_PAU: 백그라운드 전환 -> 부정행위 가능성. 감독관 즉시 알림 필요
         // DEV_DIS, DEV_CMP: 연결 끊김 또는 완료
+        Integer examIdOfDevice = device.getExaminee().getExamId();
+        Integer examineeIdOfDevice = device.getExaminee().getId();
         if(target == DeviceStatusCode.PAUSED) {
             redisTemplate.convertAndSend(CHANNEL_PAUSED, Map.of(
                     "type", "EXAMINEE_PAUSED",
-                    "examId", device.getExaminee().getExamId(),
-                    "examineeId", device.getExaminee().getId(),
+                    "examId", examIdOfDevice,
+                    "examineeId", examineeIdOfDevice,
                     "deviceId", device.getId()
             ));
         } else if(target == DeviceStatusCode.DISCONNECTED || target == DeviceStatusCode.COMPLETED) {
             redisTemplate.convertAndSend(CHANNEL_DISCONNECTED, Map.of(
                     "type", "EXAMINEE_DISCONNECTED",
-                    "examId", device.getExaminee().getExamId(),
-                    "examineeId", device.getExaminee().getId(),
+                    "examId", examIdOfDevice,
+                    "examineeId", examineeIdOfDevice,
                     "deviceId", device.getId()
             ));
+
+            // DEV_CMP 인 경우 (사용자가 명시적으로 시험 종료를 했을 경우) 추가 처리
+            // - Redis Heartbeat 키 명시 삭제
+            // - 응시자 상태 TKR_CON -> TKR_CMP 전이
+            if(target == DeviceStatusCode.COMPLETED) {
+                redisTemplate.delete("heartbeat:" + examIdOfDevice + ":" + deviceId);
+
+                examineeStatusRepository.findTopByExamineeIdOrderByChangedAtDesc(examineeIdOfDevice)
+                        .filter(s -> ExamineeStatusCode.CONNECTED.dbCode().equals(s.getCode()))
+                        .ifPresent(s -> examineeStatusRepository.save(
+                                ExamineeStatus.of(examineeIdOfDevice, ExamineeStatusCode.COMPLETED.dbCode())
+                        ));
+            }
         }
 
         return DeviceResponseDto.StatusChanged.of(

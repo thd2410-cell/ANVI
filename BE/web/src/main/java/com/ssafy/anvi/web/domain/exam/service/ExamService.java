@@ -11,6 +11,8 @@ import com.ssafy.anvi.web.domain.exam.repository.ExamStatusRepository;
 import com.ssafy.anvi.web.domain.detection.repository.DetectionLogRepository;
 import com.ssafy.anvi.web.domain.detection.type.DetectionType;
 import com.ssafy.anvi.web.domain.device.service.DeviceService;
+import com.ssafy.anvi.web.domain.examinee.entity.Examinee;
+import com.ssafy.anvi.web.domain.examinee.entity.ExamineeStatus;
 import com.ssafy.anvi.web.domain.examinee.repository.ExamineeRepository;
 import com.ssafy.anvi.web.domain.examinee.repository.ExamineeStatusRepository;
 import com.ssafy.anvi.web.domain.examinee.service.ExamineeBulkResult;
@@ -49,6 +51,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -305,6 +308,10 @@ public class ExamService {
 
         ExamStatus saved = examStatusRepository.save(ExamStatus.of(exam, target.dbCode()));
 
+        if(target == ExamStatusCode.COMPLETED) {
+            finalizeExamineeStatuses(exam.getId());
+        }
+
         // 상태 전이 이벤트 publish.
         // ExamStatusRedisPublishListener(AFTER_COMMIT)가 수신해 Redis 채널로 발행한다.
         // 트랜잭션 커밋 후에만 publish 되므로 롤백 시 false alert가 발생하지 않는다.
@@ -335,6 +342,49 @@ public class ExamService {
     }
 
     // ==================================================================== helpers
+
+    /**
+     * 시험 종료 시 시험에 속한 응시자 전체의 최종 상태를 일괄 insert
+     *
+     * - 최신 상태가 TKR_REG -> TKR_ABS (응시 안함 => 결석)
+     * - 최신 상태가 TKR_CON -> TKR_CMP
+     * - 이미 종료 상태 (TKR_ABS, TKR_CMP) -> skip
+     *
+     * findLatestByExamineeIDs 일괄 쿼리로 N+1 회피
+     */
+    private void finalizeExamineeStatuses(Integer examId) {
+        List<Examinee> examinees = examineeRepository.findAllByExamIdAndDeletedFalse(examId);
+        if(examinees.isEmpty()) return;
+
+        List<Integer> examineeIds = examinees.stream()
+                .map(Examinee::getId)
+                .toList();
+
+        // (examineeId, code) 매핑 - findLatestByExamineeIds 는 Object[] { examineeId, code ,changedAt } 반환
+        Map<Integer, String> latestCodeByExamineeId = examineeStatusRepository
+                .findLatestByExamineeIds(examineeIds).stream()
+                .collect(Collectors.toMap(
+                         row -> (Integer) row[0],
+                        row -> (String) row[1]
+                ));
+
+        List<ExamineeStatus> newStatus = new ArrayList<>();
+        for(Examinee examinee : examinees) {
+            String currentCode = latestCodeByExamineeId.get(examinee.getId());
+            if(currentCode == null) continue;
+
+            String targetCode;
+            if(ExamineeStatusCode.REGISTERED.dbCode().equals(currentCode)) {
+                targetCode = ExamineeStatusCode.ABSENT.dbCode();
+            } else if(ExamineeStatusCode.CONNECTED.dbCode().equals(currentCode)) {
+                targetCode = ExamineeStatusCode.COMPLETED.dbCode();
+            } else continue; // 이미 TKR_CMP 혹은 TKR_ABS 라면 스킵
+
+            newStatus.add(ExamineeStatus.of(examinee, targetCode));
+        }
+
+        if(!newStatus.isEmpty()) examineeStatusRepository.saveAll(newStatus);
+    }
 
     /**
      * 우선순위: IN_PROGRESS > SCHEDULED > COMPLETED > CANCELLED. 더 우선인 쪽을 반환.

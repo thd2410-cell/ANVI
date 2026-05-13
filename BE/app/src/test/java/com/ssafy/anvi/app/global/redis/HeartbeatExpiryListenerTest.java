@@ -12,6 +12,7 @@ import org.springframework.data.redis.connection.Message;
 import org.springframework.data.redis.core.RedisTemplate;
 
 import java.util.Map;
+import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -71,5 +72,43 @@ class HeartbeatExpiryListenerTest {
         // then
         verify(deviceStatusRepository, never()).save(any());
         verify(redisTemplate, never()).convertAndSend(any(), any());
+    }
+
+    @Test
+    @DisplayName("이미 DEV_CMP 상태인 기기의 TTL 만료 이벤트는 무시된다.")
+    void onMessage_AlreadyCompleted_Skips() {
+        // given
+        Message message = mock(Message.class);
+        given(message.getBody()).willReturn("heartbeat:7:42".getBytes());
+        ExamineeDeviceStatus latest = mock(ExamineeDeviceStatus.class);
+        given(deviceStatusRepository.findTopByDeviceIdOrderByChangedAtDesc(42))
+                .willReturn(Optional.of(latest));
+        given(latest.getCode()).willReturn("DEV_CMP");
+
+        // when
+        listener.onMessage(message, null);
+
+        // then: 추가 INSERT 와 Redis publish 모두 일어나지 않음
+        verify(deviceStatusRepository, never()).save(any(ExamineeDeviceStatus.class));
+        verify(redisTemplate, never()).convertAndSend(any(String.class), any(Map.class));
+    }
+
+    @Test
+    @DisplayName("이미 DEV_DIS 상태인 기기의 TTL 만료 이벤트는 무시된다.")
+    void onMessage_AlreadyDisconnected_Skips() {
+        // given
+        Message message = mock(Message.class);
+        given(message.getBody()).willReturn("heartbeat:7:42".getBytes());
+        ExamineeDeviceStatus latest = mock(ExamineeDeviceStatus.class);
+        given(deviceStatusRepository.findTopByDeviceIdOrderByChangedAtDesc(42))
+                .willReturn(Optional.of(latest));
+        given(latest.getCode()).willReturn("DEV_DIS");
+
+        // when
+        listener.onMessage(message, null);
+
+        // then: 추가 INSERT 와 Redis publish 모두 일어나지 않음
+        verify(deviceStatusRepository, never()).save(any(ExamineeDeviceStatus.class));
+        verify(redisTemplate, never()).convertAndSend(any(String.class), any(Map.class));
     }
 }

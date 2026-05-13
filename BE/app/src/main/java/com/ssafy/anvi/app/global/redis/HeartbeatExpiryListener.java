@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
+import java.util.Optional;
 
 @Slf4j
 @Component
@@ -35,6 +36,16 @@ public class HeartbeatExpiryListener implements MessageListener {
 
         Integer examId   = Integer.parseInt(parts[1]);
         Integer deviceId = Integer.parseInt(parts[2]);
+
+        // 이미 종료상태라면 TTL 만료 감지를 skip => 비정상적 접근에 대한 방어 코드
+        Optional<ExamineeDeviceStatus> latestOpt = deviceStatusRepository.findTopByDeviceIdOrderByChangedAtDesc(deviceId);
+        if(latestOpt.isPresent()) {
+            String currentCode = latestOpt.get().getCode();
+            if(DeviceStatusCode.COMPLETED.dbCode().equals(currentCode) || DeviceStatusCode.DISCONNECTED.dbCode().equals(currentCode)) {
+                log.info("[Heartbeat] 이미 종료된 기기 입니다. -> 만료 이벤트 무시 deviceId={} currentCode={}", deviceId, currentCode);
+                return;
+            }
+        }
 
         log.warn("[Heartbeat] TTL 만료 감지 examId={}, deviceId={}", examId, deviceId);
 
