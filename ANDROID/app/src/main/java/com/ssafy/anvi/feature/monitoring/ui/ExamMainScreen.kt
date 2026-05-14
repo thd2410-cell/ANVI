@@ -6,22 +6,27 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -34,11 +39,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ssafy.anvi.BuildConfig
 import com.ssafy.anvi.core.ai.AnviQueryGenerator
@@ -97,11 +106,24 @@ fun ExamMainScreen(
                     onResult = { granted -> hasCameraPermission = granted }
             )
 
+    // 단일 LANDSCAPE 로 잠금 — SENSOR_LANDSCAPE 는 두 가로 방향 사이를 회전해
+    // 카메라 프레임/뷰 좌표계가 어긋나면서 bbox 가 잘못된 위치에 그려졌음.
+    // 동시에 시스템 바를 모두 숨겨 풀스크린으로 통일 (응시자 시야 깨끗하게).
+    // FLAG_KEEP_SCREEN_ON: 시험 진행 중 디스플레이 자동 절전 차단 — 카메라 감독이 끊기지 않도록.
     DisposableEffect(activity) {
         val originalOrientation = activity?.requestedOrientation
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+
+        val window = activity?.window
+        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        controller?.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller?.hide(WindowInsetsCompat.Type.systemBars())
 
         onDispose {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             if (activity != null && originalOrientation != null) {
                 activity.requestedOrientation = originalOrientation
             }
@@ -137,6 +159,7 @@ fun ExamMainScreen(
             }
     val pipelineState by pipeline.state.collectAsState()
     val coroutineScope = rememberCoroutineScope()
+    var showDebugDialog by remember { mutableStateOf(false) }
 
     // 모델 다운로드는 MainActivity.onCreate 의 ModelPreloader 가 책임진다.
     // 여기서는 READY 가 된 시점에만 VLM init 을 트리거 — 시험에 들어왔을 때
@@ -175,26 +198,40 @@ fun ExamMainScreen(
             )
         }
 
-        Button(
-                onClick = onEndExamClick,
-                modifier =
-                        Modifier.align(Alignment.TopEnd).systemBarsPadding().padding(AppSpacing.sm),
+        // 짧게 탭 → 시험 종료, 길게 누르기 → VLM/감독 진단 다이얼로그.
+        // 응시자 입장에서는 평범한 종료 버튼으로 보이고, 운영자/개발자가 long-press 로 상태 확인.
+        Surface(
+                modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .systemBarsPadding()
+                        .padding(AppSpacing.sm)
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                    onTap = { onEndExamClick() },
+                                    onLongPress = { showDebugDialog = true },
+                            )
+                        },
                 shape = RoundedCornerShape(AppRadius.pill),
-                contentPadding =
-                        PaddingValues(
-                                horizontal = AppSpacing.sm,
-                                vertical = AppSpacing.xs,
-                        ),
-                colors =
-                        ButtonDefaults.buttonColors(
-                                containerColor = Color(0x99000000),
-                                contentColor = Color.White,
-                        ),
+                color = Color(0x99000000),
         ) {
             Text(
                     text = "시험 종료",
+                    modifier = Modifier.padding(
+                            horizontal = AppSpacing.sm,
+                            vertical = AppSpacing.xs,
+                    ),
+                    color = Color.White,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
+            )
+        }
+
+        if (showDebugDialog) {
+            ProctoringDiagnosticDialog(
+                    state = pipelineState,
+                    vlmReady = vlmViewModel.vlmEngine.isReady,
+                    modelStateLabel = modelState.name,
+                    onDismiss = { showDebugDialog = false },
             )
         }
 
@@ -236,6 +273,58 @@ fun ExamMainScreen(
             }
         }
     }
+}
+
+/**
+ * 시험 종료 버튼 long-press 시 노출되는 진단 다이얼로그.
+ * 응시자에게는 보이지 않으며, 운영자/개발자가 현재 VLM·감독 파이프라인 상태를 즉석 확인하기 위함.
+ */
+@Composable
+private fun ProctoringDiagnosticDialog(
+        state: com.ssafy.anvi.feature.monitoring.data.ProctoringPipelineState,
+        vlmReady: Boolean,
+        modelStateLabel: String,
+        onDismiss: () -> Unit,
+) {
+    AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("VLM / 감독 진단") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+                    Text("VLM Ready: $vlmReady")
+                    Text("모델 상태: $modelStateLabel")
+                    Text("현재 단계: ${state.stage}")
+                    Text("전송 성공: ${state.sentCount}건")
+                    Text(
+                            text = "전송 실패: ${state.failCount}건",
+                            color = if (state.failCount > 0) AppColors.errorText else AppColors.textPrimary,
+                    )
+                    Text("스킵(부정아님): ${state.skippedNotCheating}건")
+                    Text("스킵(busy): ${state.skippedDueToBusy}회")
+                    state.lastSinkError?.let {
+                        Text("최근 실패: $it", color = AppColors.errorText, fontSize = 12.sp)
+                    }
+                    val ev = state.lastEvidence
+                    if (ev != null) {
+                        HorizontalDivider()
+                        Text("마지막 evidence", fontWeight = FontWeight.Bold)
+                        Text("- 클래스: ${ev.detection.className}")
+                        Text(
+                                "- 판정: ${ev.judgement?.category ?: "(파싱 실패)"} " +
+                                        "(${ev.judgement?.confidence ?: "-"}%)"
+                        )
+                        Text("- VLM ${ev.vlmLatencyMs}ms / Blur ${ev.blurLatencyMs}ms")
+                        Text(
+                                "- 응답: ${ev.vlmRawResponse.take(160)}",
+                                fontSize = 12.sp,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = onDismiss) { Text("닫기") }
+            },
+    )
 }
 
 @Composable

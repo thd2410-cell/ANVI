@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -33,6 +31,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.ssafy.anvi.core.designsystem.theme.ANVITheme
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
@@ -48,6 +49,7 @@ fun ExamWaitingScreen(
     onHomeClick: () -> Unit,
 ) {
     LockLandscape()
+    HideSystemBars()
 
     var showLeaveDialog by remember { mutableStateOf(false) }
     var currentTimeMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -113,8 +115,6 @@ private fun ExamWaitingContent(
         modifier = modifier
             .fillMaxSize()
             .background(Color.White)
-            .statusBarsPadding()
-            .navigationBarsPadding()
             .padding(horizontal = AppSpacing.xlPlus, vertical = AppSpacing.xxxl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(AppSpacing.xl),
@@ -227,6 +227,27 @@ private fun ExamWaitingLeaveDialogPreview() {
             onDismissLeaveDialog = {},
             onConfirmLeave = {},
         )
+    }
+}
+
+/**
+ * 화면 진입 동안 시스템 바(상태바·네비게이션바)를 숨겨 풀스크린으로 표시하고
+ * 이탈 시 다시 노출. 시험 대기/진행 흐름에서 응시자 시야 정리 + 시스템 UI 통일.
+ * swipe-from-edge 로 일시 노출은 가능 (BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE).
+ */
+@Composable
+private fun HideSystemBars() {
+    val context = LocalContext.current
+    DisposableEffect(Unit) {
+        val activity = context.findActivity() ?: return@DisposableEffect onDispose { }
+        val window = activity.window
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
     }
 }
 
