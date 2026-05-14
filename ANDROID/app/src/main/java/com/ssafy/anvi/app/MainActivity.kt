@@ -1437,11 +1437,14 @@ private fun LandingScreen(
 
                 when (state) {
                     ModelPreloader.State.DOWNLOADING -> {
+                        // drawStopIndicator = {} : Material3 1.3+ 가 진행률 바 끝에 그리는
+                        // stop indicator dot 제거. 0% 일 때도 오른쪽 끝이 칠해져 보이는 시각적 노이즈 차단.
                         LinearProgressIndicator(
                             progress = { progress.coerceIn(0, 100) / 100f },
                             modifier = Modifier.fillMaxWidth(),
                             color = AppColors.primary,
                             trackColor = AppColors.progressTrack,
+                            drawStopIndicator = {},
                         )
                         Text(
                             text = "AI 감독 모델 다운로드 중 — $progress%",
