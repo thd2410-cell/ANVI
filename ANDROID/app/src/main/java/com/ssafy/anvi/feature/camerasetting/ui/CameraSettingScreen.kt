@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import android.media.MediaPlayer
 import androidx.camera.core.CameraSelector
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +35,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ssafy.anvi.BuildConfig
+import com.ssafy.anvi.R
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppRadius
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
@@ -79,6 +82,19 @@ fun CameraSettingScreen(
     // 화면 떠날 때 VM 카운터/잠금 상태 초기화 — 재진입 시 다시 검증해야 함.
     DisposableEffect(Unit) {
         onDispose { viewModel.reset() }
+    }
+
+    // 자세 교정 완료 (isReady = false → true) 순간 한 번만 효과음 재생.
+    // isReady 는 sticky 이므로 LaunchedEffect 가 두 번 호출될 일은 없다.
+    val context = LocalContext.current
+    LaunchedEffect(uiState.isReady) {
+        if (uiState.isReady) {
+            val player = MediaPlayer.create(context, R.raw.posture_complete)
+            player?.apply {
+                setOnCompletionListener { it.release() }
+                start()
+            }
+        }
     }
 
     Box(
