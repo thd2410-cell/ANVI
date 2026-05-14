@@ -1,6 +1,7 @@
 package com.ssafy.anvi.feature.monitoring.data
 
 import android.util.Log
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.google.gson.Gson
 import com.ssafy.anvi.feature.monitoring.data.dto.DetectionLogRequestDto
 import com.ssafy.anvi.feature.monitoring.data.remote.DetectionLogApi
@@ -29,9 +30,12 @@ class HttpEvidenceSink(
 ) : ProctoringEvidenceSink {
 
     override suspend fun send(evidence: ProctoringEvidence) {
+        val crashlytics = FirebaseCrashlytics.getInstance()
         val dto = evidence.toDto(examineeId)
         val dataPart = gson.toJson(dto).toRequestBody(JSON_MEDIA_TYPE)
         val imagePart = evidence.blurredImageJpeg.toImagePart()
+
+        crashlytics.log("HttpEvidenceSink → POST detection-logs (examineeId=$examineeId, type=${dto.detectionType})")
 
         val response = api.submit(
             authorization = "Bearer $accessToken",
@@ -40,18 +44,21 @@ class HttpEvidenceSink(
         )
 
         if (!response.isSuccessful) {
+            val errBody = response.errorBody()?.string().orEmpty()
+            crashlytics.log("HttpEvidenceSink ← HTTP ${response.code()} ${response.message()} — $errBody")
             throw IOException(
-                "detection-log HTTP ${response.code()} ${response.message()} — " +
-                    response.errorBody()?.string().orEmpty()
+                "detection-log HTTP ${response.code()} ${response.message()} — $errBody"
             )
         }
         val body = response.body()
         if (body == null || !body.success) {
+            crashlytics.log("HttpEvidenceSink ← API failure code=${body?.code} message=${body?.message}")
             throw IOException(
                 "detection-log API failure — code=${body?.code} message=${body?.message}"
             )
         }
         val data = body.data
+        crashlytics.log("HttpEvidenceSink ← OK logId=${data?.logId} imageS3Key=${data?.imageS3Key}")
         Log.d(
             TAG,
             "posted detection-log → logId=${data?.logId} imageS3Key=${data?.imageS3Key}",
