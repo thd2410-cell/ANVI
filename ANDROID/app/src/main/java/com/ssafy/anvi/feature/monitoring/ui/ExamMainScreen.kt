@@ -52,6 +52,8 @@ import com.ssafy.anvi.core.designsystem.theme.AppSize
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
 import com.ssafy.anvi.core.network.NetworkClient
+import com.ssafy.anvi.feature.entry.data.session.ExamEntrySessionStore
+import com.ssafy.anvi.feature.entry.model.ExamEntrySession
 import com.ssafy.anvi.feature.monitoring.data.CompositeEvidenceSink
 import com.ssafy.anvi.feature.monitoring.data.HttpEvidenceSink
 import com.ssafy.anvi.feature.monitoring.data.LocalFileEvidenceSink
@@ -120,12 +122,13 @@ fun ExamMainScreen(
     val vlmViewModel: VlmViewModel = viewModel()
     val queryGenerator = remember { AnviQueryGenerator() }
     val blurEngine = remember { FaceBlurEngine(context) }
-    // Sink 구성 정책 (plan 참고):
-    //   debug 빌드 + 토큰 채워짐 → Composite(LocalFile + Http)
-    //   debug 빌드 + 토큰 비어있음 → LocalFile 단독 (기존 동작)
-    //   release 빌드 + 토큰 채워짐 → Http 단독 (단말 누적 0)
-    //   release 빌드 + 토큰 비어있음 → LocalFile 단독 (안전 fallback)
-    val sink = remember { buildEvidenceSink(context) }
+    // Sink 구성 정책 (buildEvidenceSink 참고):
+    //   세션 있음 (PIN 로그인 정상 진입) → debug=Composite(LocalFile+Http) / release=Http 단독
+    //   세션 없음 (Mock E2E 직진 진입)   → LocalFile 단독 (네트워크 호출 X)
+    val session by ExamEntrySessionStore.session.collectAsState()
+    val sink = remember(session?.accessToken, session?.examineeId) {
+        buildEvidenceSink(context, session)
+    }
     val pipeline = remember(vlmViewModel) {
         ProctoringPipeline(
             vlmEngine = vlmViewModel.vlmEngine,
@@ -296,25 +299,28 @@ private tailrec fun Context.findActivity(): Activity? {
 }
 
 /**
- * Sink 구성 정책 (BuildConfig.DEBUG × dev 토큰 유무):
+ * Sink 구성 정책 (세션 유무 × BuildConfig.DEBUG):
  *
- * | DEBUG | token 채움 | sink                                            |
- * |-------|-----------|-------------------------------------------------|
- * | true  | true      | Composite(LocalFile + Http)                     |
- * | true  | false     | LocalFile 단독                                  |
- * | false | true      | Http 단독 (단말 저장 X — 운영 단말 누적 0)      |
- * | false | false     | LocalFile 단독 (운영 fallback — 토큰 누락 안전망) |
+ * | 세션      | DEBUG | sink                                           |
+ * |-----------|-------|------------------------------------------------|
+ * | 있음      | true  | Composite(LocalFile + Http) — 두 곳 동시 검증  |
+ * | 있음      | false | Http 단독 — 운영 단말 누적 0                   |
+ * | 없음/무효 | -     | LocalFile 단독 — Mock E2E 등 로그인 건너뛴 진입 |
  *
- * dev 토큰 (`local.properties` 의 devAccessToken / devExamineeId) 은
- * 팀원 PIN 로그인 작업이 토큰 저장소를 만들기 전까지의 임시 공급원.
+ * 세션은 PIN 로그인(`POST /api/v1/app/auth/{accessUrl}/login`) 성공 시
+ * [ExamEntrySessionStore] 에 보관됨. ExamMain 진입 시점엔 정상 흐름이라면
+ * 항상 채워져 있고, Mock E2E (LauncherScreen → ExamMain 직진) 시에만 null.
  */
-private fun buildEvidenceSink(context: Context): ProctoringEvidenceSink {
-    val token = BuildConfig.DEV_ACCESS_TOKEN
-    val examineeId = BuildConfig.DEV_EXAMINEE_ID
-    val hasDevAuth = token.isNotBlank() && examineeId > 0
+private fun buildEvidenceSink(
+    context: Context,
+    session: ExamEntrySession?,
+): ProctoringEvidenceSink {
+    val token = session?.accessToken.orEmpty()
+    val examineeId = session?.examineeId ?: -1
+    val hasAuth = token.isNotBlank() && examineeId > 0
 
     val localSink = LocalFileEvidenceSink(context)
-    if (!hasDevAuth) return localSink
+    if (!hasAuth) return localSink
 
     val httpSink = HttpEvidenceSink(
         api = NetworkClient.retrofit.create(DetectionLogApi::class.java),
