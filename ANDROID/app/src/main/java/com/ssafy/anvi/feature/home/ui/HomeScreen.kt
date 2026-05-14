@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -102,7 +100,6 @@ fun HomeScreen(
     val sectionTitleStyle = AppTypographyTokens.sectionTitle.scaled(layoutScale)
     // 시험 시작 배너는 본문과 겹쳐 보이는 비율이 중요해서 오프셋에도 같은 스케일을 적용한다.
     val examBannerOffset = AppSize.examBannerOffset * layoutScale
-    val scrollState = rememberScrollState()
     var currentBannerIndex by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(currentBannerIndex) {
@@ -115,7 +112,6 @@ fun HomeScreen(
         modifier = modifier
             .fillMaxSize()
             .background(AppColors.surface)
-            .verticalScroll(scrollState)
             .navigationBarsPadding(),
     ) {
         Box(

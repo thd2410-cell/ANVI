@@ -1,9 +1,14 @@
 package com.ssafy.anvi.feature.monitoring.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -14,6 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -23,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -40,6 +47,8 @@ fun ExamWaitingScreen(
     onEnterExamClick: () -> Unit,
     onHomeClick: () -> Unit,
 ) {
+    LockLandscape()
+
     var showLeaveDialog by remember { mutableStateOf(false) }
     var currentTimeMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var hasEnteredExam by remember { mutableStateOf(false) }
@@ -122,13 +131,14 @@ private fun ExamWaitingContent(
             style = AppTypographyTokens.screenTitle.copy(fontWeight = FontWeight.ExtraBold),
         )
 
-        Text(
-            text = "모든 사전점검이 완료되었습니다. 시험 시작 시간이 되면 자동으로 시험장에 입장합니다.",
-            color = AppColors.textPrimary,
-            style = AppTypographyTokens.bodyStrong,
-            textAlign = TextAlign.Center,
+        Column(
             modifier = Modifier.fillMaxWidth(),
-        )
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+        ) {
+            ExamWaitingBullet("모든 사전 점검이 완료되었습니다.")
+            ExamWaitingBullet("감독관이 시험 시작을 하면 시험 감독 페이지로 넘어갑니다.")
+            ExamWaitingBullet("시험 중 해당 페이지 이탈 시 재입장이 불가합니다.")
+        }
 
         Button(onClick = onRequestHome) {
             Text("홈으로")
@@ -159,12 +169,33 @@ private fun ExamWaitingContent(
     }
 }
 
+@Composable
+private fun ExamWaitingBullet(text: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            text = "•",
+            color = AppColors.textPrimary,
+            style = AppTypographyTokens.bodyStrong,
+        )
+        Text(
+            text = text,
+            color = AppColors.textPrimary,
+            style = AppTypographyTokens.bodyStrong,
+            textAlign = TextAlign.Start,
+            modifier = Modifier.padding(start = AppSpacing.sm),
+        )
+    }
+}
+
 @Preview(
     showBackground = true,
     backgroundColor = 0xFFFFFFFF,
-    widthDp = 412,
-    heightDp = 915,
-    name = "Exam Waiting",
+    widthDp = 915,
+    heightDp = 412,
+    name = "Exam Waiting (Landscape)",
 )
 @Composable
 private fun ExamWaitingScreenPreview() {
@@ -182,9 +213,9 @@ private fun ExamWaitingScreenPreview() {
 @Preview(
     showBackground = true,
     backgroundColor = 0xFFFFFFFF,
-    widthDp = 412,
-    heightDp = 915,
-    name = "Exam Waiting Leave Dialog",
+    widthDp = 915,
+    heightDp = 412,
+    name = "Exam Waiting Leave Dialog (Landscape)",
 )
 @Composable
 private fun ExamWaitingLeaveDialogPreview() {
@@ -197,4 +228,30 @@ private fun ExamWaitingLeaveDialogPreview() {
             onConfirmLeave = {},
         )
     }
+}
+
+/**
+ * 화면 진입 동안 Activity orientation 을 LANDSCAPE 로 잠그고 이탈 시 원복.
+ * 직전 화면(CameraSettingScreen)과 동일 패턴 — 시험 진행 흐름의 가로 일관성 유지.
+ */
+@Composable
+private fun LockLandscape() {
+    val context = LocalContext.current
+    DisposableEffect(Unit) {
+        val activity = context.findActivity() ?: return@DisposableEffect onDispose { }
+        val original = activity.requestedOrientation
+        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        onDispose {
+            activity.requestedOrientation = original
+        }
+    }
+}
+
+private fun Context.findActivity(): Activity? {
+    var ctx: Context? = this
+    while (ctx is ContextWrapper) {
+        if (ctx is Activity) return ctx
+        ctx = ctx.baseContext
+    }
+    return null
 }
