@@ -117,6 +117,9 @@ dependencies {
     implementation(libs.litertlm.android)
     implementation(libs.kotlinx.coroutines.android)
 
+    // WorkManager — VLM 모델(2.5GB) 다운로드를 앱 종료 후에도 이어서 진행
+    implementation(libs.androidx.work.runtime.ktx)
+
     // Firebase (Crashlytics & Analytics)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.crashlytics)
