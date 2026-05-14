@@ -23,6 +23,22 @@ android {
 
     val gitlabVersionCode = System.getenv("CI_PIPELINE_IID")?.toInt() ?: 1
 
+    // Release 서명 설정 — local.properties 의 releaseStoreFile/Password/KeyAlias/KeyPassword 가
+    // 모두 채워진 빌드 환경에서만 활성화된다. 비어 있으면 release buildType 은 미서명 상태로
+    // 빌드되어 CI 등 키 미보유 환경에서도 컴파일은 통과한다 (App Link 검증은 실패).
+    val releaseStoreFile = localProperty("releaseStoreFile", "")
+    val isReleaseSigningConfigured = releaseStoreFile.isNotBlank()
+    signingConfigs {
+        if (isReleaseSigningConfigured) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = localProperty("releaseStorePassword", "")
+                keyAlias = localProperty("releaseKeyAlias", "anvi")
+                keyPassword = localProperty("releaseKeyPassword", "")
+            }
+        }
+    }
+
     defaultConfig {
         applicationId = "com.ssafy.anvi"
         minSdk = 26
@@ -61,6 +77,9 @@ android {
 
     buildTypes {
         release {
+            if (isReleaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
