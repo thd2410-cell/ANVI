@@ -13,13 +13,13 @@ import org.json.JSONObject
 /**
  * OkHttp SSE 구현체.
  *
- * 기능 파트:
- * 1. 인증 헤더가 포함된 시험 SSE 요청 생성
- * 2. 서버 event name 과 JSON payload 를 프론트 모델로 변환
- * 3. 재연결/오류 정책은 다음 단계에서 붙일 수 있도록 현재는 연결 수명주기만 담당
+ * - SSE 전용 OkHttpClient(readTimeout=0, pingInterval) 사용으로 idle 끊김 방지.
+ * - 재연결/오류 정책은 상위 `ExamSseManager` 가 담당한다.
  */
 class OkHttpExamSseClient : ExamSseClient {
-    private val eventSourceFactory by lazy { EventSources.createFactory(NetworkClient.okHttpClient) }
+    private val eventSourceFactory by lazy {
+        EventSources.createFactory(NetworkClient.sseOkHttpClient)
+    }
     private var eventSource: EventSource? = null
 
     override fun connect(
@@ -76,7 +76,6 @@ class OkHttpExamSseClient : ExamSseClient {
     /**
      * 서버 SSE payload 파싱.
      *
-     * 기능 파트:
      * 1. CONNECTED 는 examStatus 를 같이 읽는다
      * 2. 시작/종료/취소 이벤트는 examId 만 추출한다
      * 3. 모르는 이벤트는 무시해서 상위 레이어 분기를 단순화한다

@@ -45,7 +45,6 @@ import java.util.concurrent.TimeUnit
 fun ExamWaitingScreen(
     modifier: Modifier = Modifier,
     scheduledStartMillis: Long,
-    onEnterExamClick: () -> Unit,
     onHomeClick: () -> Unit,
 ) {
     LockLandscape()
@@ -53,14 +52,11 @@ fun ExamWaitingScreen(
 
     var showLeaveDialog by remember { mutableStateOf(false) }
     var currentTimeMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var hasEnteredExam by remember { mutableStateOf(false) }
 
-    // 대기 화면에서 이탈하면 사전점검을 다시 해야 하므로 뒤로가기와 홈 이동을 같은 확인 흐름으로 묶는다.
     BackHandler {
         showLeaveDialog = true
     }
 
-    // 시험 시작 시각까지 남은 시간을 현재 기기 시간 기준으로 1초마다 갱신한다.
     LaunchedEffect(scheduledStartMillis) {
         while (true) {
             currentTimeMillis = System.currentTimeMillis()
@@ -69,14 +65,6 @@ fun ExamWaitingScreen(
     }
 
     val remainingMillis = (scheduledStartMillis - currentTimeMillis).coerceAtLeast(0L)
-
-    // 남은 시간이 끝나면 자동으로 시험 화면으로 진입한다.
-    LaunchedEffect(remainingMillis, hasEnteredExam) {
-        if (!hasEnteredExam && remainingMillis <= 0L) {
-            hasEnteredExam = true
-            onEnterExamClick()
-        }
-    }
 
     ExamWaitingContent(
         modifier = modifier,
@@ -100,15 +88,14 @@ private fun ExamWaitingContent(
     onDismissLeaveDialog: () -> Unit,
     onConfirmLeave: () -> Unit,
 ) {
-    // 실제 화면과 Preview가 같은 렌더링 로직을 공유하도록 남은 시간 문자열을 Content 내부에서 계산한다.
     val totalSeconds = TimeUnit.MILLISECONDS.toSeconds(remainingMillis.coerceAtLeast(0L))
     val hours = totalSeconds / 3_600
     val minutes = (totalSeconds % 3_600) / 60
     val seconds = totalSeconds % 60
-    val countdownText = if (hours > 0) {
-        "${hours}시간 ${minutes}분 ${seconds}초 남음"
-    } else {
-        "${minutes}분 ${seconds}초 남음"
+    val countdownText = when {
+        remainingMillis > 0 && hours > 0 -> "${hours}시간 ${minutes}분 ${seconds}초 남음"
+        remainingMillis > 0 -> "${minutes}분 ${seconds}초 남음"
+        else -> "잠시만 기다려주세요\n곧 시험이 시작됩니다."
     }
 
     Column(
@@ -129,6 +116,7 @@ private fun ExamWaitingContent(
             text = countdownText,
             color = AppColors.primary,
             style = AppTypographyTokens.screenTitle.copy(fontWeight = FontWeight.ExtraBold),
+            textAlign = TextAlign.Center,
         )
 
         Column(
@@ -136,8 +124,8 @@ private fun ExamWaitingContent(
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
         ) {
             ExamWaitingBullet("모든 사전 점검이 완료되었습니다.")
-            ExamWaitingBullet("감독관이 시험 시작을 하면 시험 감독 페이지로 넘어갑니다.")
-            ExamWaitingBullet("시험 중 해당 페이지 이탈 시 재입장이 불가합니다.")
+            ExamWaitingBullet("감독관이 시험을 시작하면 시험 감독 페이지로 들어갑니다.")
+            ExamWaitingBullet("시험 중 해당 페이지 이탈 및 재입장은 불가능합니다.")
         }
 
         Button(onClick = onRequestHome) {
@@ -145,7 +133,6 @@ private fun ExamWaitingContent(
         }
     }
 
-    // 홈으로 이동하면 시험 입장 세션이 초기화되므로 사용자에게 한 번 더 확인받는다.
     if (showLeaveDialog) {
         AlertDialog(
             onDismissRequest = onDismissLeaveDialog,
@@ -153,7 +140,7 @@ private fun ExamWaitingContent(
                 Text("홈으로 이동")
             },
             text = {
-                Text("홈으로 이동 시 사전점검을 다시 하셔야 합니다.")
+                Text("홈으로 이동하면 사전점검을 다시 진행해야 합니다.")
             },
             confirmButton = {
                 TextButton(onClick = onConfirmLeave) {
@@ -231,9 +218,8 @@ private fun ExamWaitingLeaveDialogPreview() {
 }
 
 /**
- * 화면 진입 동안 시스템 바(상태바·네비게이션바)를 숨겨 풀스크린으로 표시하고
- * 이탈 시 다시 노출. 시험 대기/진행 흐름에서 응시자 시야 정리 + 시스템 UI 통일.
- * swipe-from-edge 로 일시 노출은 가능 (BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE).
+ * 화면 진입 동안 시스템 바를 숨기고, 이탈 시 다시 복원한다.
+ * 가장자리 스와이프로만 일시적으로 다시 보이게 둔다.
  */
 @Composable
 private fun HideSystemBars() {
@@ -252,8 +238,8 @@ private fun HideSystemBars() {
 }
 
 /**
- * 화면 진입 동안 Activity orientation 을 LANDSCAPE 로 잠그고 이탈 시 원복.
- * 직전 화면(CameraSettingScreen)과 동일 패턴 — 시험 진행 흐름의 가로 일관성 유지.
+ * 화면 진입 동안 Activity 방향을 LANDSCAPE로 고정하고, 이탈 시 원복한다.
+ * CameraSettingScreen 다음 흐름에서도 가로 화면을 유지한다.
  */
 @Composable
 private fun LockLandscape() {

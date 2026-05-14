@@ -4,26 +4,32 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.TimeUnit
 
-// 앱 전역에서 재사용할 retrofit/OkHttp 클라이언트를 생성.
 object NetworkClient {
-
-    // 개발 중 요청/응답 본문 까지 확인하기 위한 HTTP 로깅 인터셉터.
     private val loggingInterceptor: HttpLoggingInterceptor by lazy {
-
         HttpLoggingInterceptor().apply {
             level = HttpLoggingInterceptor.Level.BODY
         }
     }
 
-    // 공통 네트워크 설정을 적용한 OkHttpClient.
     val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .addInterceptor(loggingInterceptor)
             .build()
     }
 
-    // 공통 baseUrl과 Json 변환기를 적용한 retrofit 인스턴스다.
+    // SSE는 장시간 스트리밍 연결이라 일반 API용 timeout/logging 설정과 분리한다.
+    val sseOkHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .readTimeout(0, TimeUnit.MILLISECONDS)
+            .callTimeout(0, TimeUnit.MILLISECONDS)
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .pingInterval(20, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
+
     val retrofit: Retrofit by lazy {
         Retrofit.Builder()
             .baseUrl(NetworkConfig.BASE_URL)

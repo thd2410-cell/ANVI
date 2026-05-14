@@ -58,15 +58,15 @@ class DeviceStatusChecker(
             type = DeviceCheckType.Battery,
             title = "배터리",
             status = DeviceCheckStatus.Suitable,
-            summary = "충전량: $percentText / 100%",
+            summary = "충전량 $percentText / 100%",
             detail = if (isCharging) {
                 if ((percent ?: 100) < RECOMMENDED_BATTERY_PERCENT) {
-                    "충전기는 연결됨. 배터리 50% 이상을 권장합니다."
+                    "충전기를 연결한 상태에서 배터리 50% 이상을 권장합니다."
                 } else {
-                    "충전기 연결됨. 권장 충전량을 만족합니다."
+                    "충전기 연결로 권장 충전량을 만족합니다."
                 }
             } else {
-                "에뮬레이터 점검을 위해 현재는 배터리를 적합으로 처리합니다."
+                "남은 시간이 짧더라도 현재는 배터리를 적합으로 처리합니다."
             }
         )
     }
@@ -94,7 +94,7 @@ class DeviceStatusChecker(
             detail = if (suitable) {
                 "인터넷 연결이 안정적으로 확인되었습니다."
             } else {
-                "불안정 네트워크는 접속 오류가 발생할 수 있습니다."
+                "불안정한 네트워크는 접속 오류가 발생할 수 있습니다."
             }
         )
     }
@@ -107,9 +107,9 @@ class DeviceStatusChecker(
 
         return DeviceCheckItem(
             type = DeviceCheckType.Storage,
-            title = "저장용량",
+            title = "저장 공간",
             status = if (suitable) DeviceCheckStatus.Suitable else DeviceCheckStatus.Unsuitable,
-            summary = "여유 공간: ${String.format("%.1f", availableGb)}GB",
+            summary = "사용 가능: ${String.format("%.1f", availableGb)}GB",
             detail = if (suitable) {
                 "충분한 저장 공간이 확보되었습니다."
             } else {
@@ -143,7 +143,7 @@ class DeviceStatusChecker(
             detail = if (suitable) {
                 "음성 입력 장치와 권한이 확인되었습니다."
             } else {
-                "데이터 라벨 한국어가 없습니다."
+                "오디오 입력에 문제가 있으면 감독이 어렵습니다."
             }
         )
     }
@@ -175,7 +175,7 @@ class DeviceStatusChecker(
             type = DeviceCheckType.Bluetooth,
             title = "블루투스",
             status = if (suitable) DeviceCheckStatus.Suitable else DeviceCheckStatus.Unsuitable,
-            summary = if (suitable) "외부 연결 없음" else "블루투스 연결 기기 있음",
+            summary = if (suitable) "연결된 기기 없음" else "블루투스 연결 기기 있음",
             detail = if (suitable) {
                 "시험 중 부정행위 방지를 위한 블루투스 상태가 적합합니다."
             } else {
