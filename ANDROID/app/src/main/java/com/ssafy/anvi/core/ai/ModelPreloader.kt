@@ -45,6 +45,10 @@ object ModelPreloader {
     private val _state = MutableStateFlow(State.CHECKING)
     val state: StateFlow<State> = _state.asStateFlow()
 
+    // 0..100. WorkInfo.progress 가 비어있는 구간(ENQUEUED/SUCCEEDED 직후)은 마지막 값 유지 — UI 가 깜빡이지 않게.
+    private val _progress = MutableStateFlow(0)
+    val progress: StateFlow<Int> = _progress.asStateFlow()
+
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     @Volatile
@@ -57,6 +61,7 @@ object ModelPreloader {
         // 이미 정상 크기로 존재하면 작업 큐 자체를 안 씀.
         if (modelFileReady(appContext)) {
             _state.value = State.READY
+            _progress.value = 100
             Log.d(TAG, "model already present — skip enqueue")
             return
         }
@@ -90,6 +95,14 @@ object ModelPreloader {
                     if (_state.value != newState) {
                         Log.d(TAG, "state change: ${_state.value} → $newState (work=${info?.state})")
                         _state.value = newState
+                    }
+                    // 진행률은 RUNNING 일 때만 갱신. 완료 후 0 으로 리셋되는 것 방지.
+                    val pct = info?.progress?.getInt(ModelDownloadWorker.KEY_PROGRESS, -1) ?: -1
+                    if (pct in 0..100 && _progress.value != pct) {
+                        _progress.value = pct
+                    }
+                    if (newState == State.READY && _progress.value != 100) {
+                        _progress.value = 100
                     }
                 }
         }
