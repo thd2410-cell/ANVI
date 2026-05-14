@@ -24,7 +24,8 @@ public interface DetectionLogRepository extends JpaRepository<DetectionLog, Inte
     /**
      * 응시자 IDs 대상 부정 확정 로그를 응시자/감지시각 오름차순으로 batch 조회.
      */
-    List<DetectionLog> findByExamineeIdInAndVerdictTrueAndDeletedFalseOrderByExamineeIdAscDetectedAtAsc(List<Integer> examineeIds);
+    List<DetectionLog> findByExamineeIdInAndVerdictTrueAndDeletedFalseOrderByExamineeIdAscDetectedAtAsc(
+            List<Integer> examineeIds);
 
     /**
      * 목록 — examineeId / examId / detectionType / verdictFilter nullable 필터 + offset paging.
