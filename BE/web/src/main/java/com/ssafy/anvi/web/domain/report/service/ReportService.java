@@ -28,7 +28,9 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -119,9 +121,28 @@ public class ReportService {
         int dispatched = 0;
         int skipped = 0;
 
+        Map<Integer, List<DetectionLog>> confirmedLogsByExamineeId = Map.of();
+        boolean batchFetchSucceeded = false;
+        try {
+            confirmedLogsByExamineeId = fetchConfirmedLogsByExaminees(examinees);
+            batchFetchSucceeded = true;
+        } catch (Exception ex) {
+            log.error("[report] batch fetch confirmed logs failed. fallback to per-examinee lookup. examId={}",
+                    exam.getId(), ex);
+        }
+
         for (Examinee examinee : examinees) {
             try {
-                ExamineeReportContext ctx = buildContext(exam, examinee, proctor);
+                List<DetectionLog> logs = batchFetchSucceeded
+                        ? confirmedLogsByExamineeId.getOrDefault(examinee.getId(), List.of())
+                        : detectionLogRepository.findByExamineeIdAndVerdictTrueAndDeletedFalseOrderByDetectedAtAsc(
+                                examinee.getId());
+                ExamineeReportContext ctx = buildContext(
+                        exam,
+                        examinee,
+                        proctor,
+                        logs
+                );
                 if (ctx.detections().isEmpty()) {
                     // CONFIRMED 감지가 0건인 응시자는 발송 안 함 (자원 절약)
                     skipped++;
@@ -154,9 +175,12 @@ public class ReportService {
      * 응시자 1명의 PDF 렌더링 컨텍스트 채움.
      * 감지 로그는 CONFIRMED인 항목만, 시간 ASC 정렬로 포함.
      */
-    private ExamineeReportContext buildContext(Exam exam, Examinee examinee, Proctor proctor) {
-        List<DetectionLog> logs = detectionLogRepository
-                .findByExamineeIdAndVerdictTrueAndDeletedFalseOrderByDetectedAtAsc(examinee.getId());
+    private ExamineeReportContext buildContext(
+            Exam exam,
+            Examinee examinee,
+            Proctor proctor,
+            List<DetectionLog> logs
+    ) {
         List<ExamineeReportContext.DetectionEntry> entries = logs.stream()
                 .map(this::toDetectionEntry)
                 .toList();
@@ -173,6 +197,27 @@ public class ReportService {
                 proctor.getOrganization(),
                 entries
         );
+    }
+
+    /**
+     * 응시자 목록의 부정 확정 로그를 한 번에 조회해 응시자 ID별로 그룹핑.
+     */
+    private Map<Integer, List<DetectionLog>> fetchConfirmedLogsByExaminees(List<Examinee> examinees) {
+        if (examinees.isEmpty()) return Map.of();
+
+        List<Integer> examineeIds = examinees.stream()
+                .map(Examinee::getId)
+                .toList();
+
+        List<DetectionLog> logs = detectionLogRepository
+                .findByExamineeIdInAndVerdictTrueAndDeletedFalseOrderByExamineeIdAscDetectedAtAsc(examineeIds);
+
+        Map<Integer, List<DetectionLog>> grouped = new HashMap<>();
+        for (DetectionLog log : logs) {
+            Integer examineeId = log.getExaminee().getId();
+            grouped.computeIfAbsent(examineeId, k -> new java.util.ArrayList<>()).add(log);
+        }
+        return grouped;
     }
 
     /**
