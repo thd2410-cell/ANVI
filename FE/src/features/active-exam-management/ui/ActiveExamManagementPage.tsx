@@ -1,19 +1,37 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BsArrowLeftShort, BsArrowRightShort } from 'react-icons/bs';
-import { LuClock3, LuPlus, LuSearch, LuShieldAlert, LuTriangleAlert, LuUsers, LuWifi, LuWifiOff } from 'react-icons/lu';
+import { LuClock3, LuPlay, LuPlus, LuSearch, LuShieldAlert, LuSquare, LuTriangleAlert, LuUsers, LuWifi, LuWifiOff } from 'react-icons/lu';
 
 import type { AppExam } from '@shared/types/admin-mock';
 
 import type { ActiveExamAlert, ActiveExamCandidateRow, ActiveExamManagementData, ActiveExamSummaryStat } from '../model/types';
 
+function toExamDateTime(date: string, time?: string) {
+  if (!time) return Number.NaN;
+  const normalizedTime = time.length === 5 ? `${time}:00` : time;
+  return new Date(`${date}T${normalizedTime}`).getTime();
+}
+
+function formatElapsedTime(elapsedMs: number) {
+  const elapsedHours = Math.floor(elapsedMs / 3_600_000);
+  const elapsedMinutes = Math.floor((elapsedMs % 3_600_000) / 60_000);
+  const elapsedSeconds = Math.floor((elapsedMs % 60_000) / 1_000);
+
+  return `${String(elapsedHours).padStart(2, '0')}:${String(elapsedMinutes).padStart(2, '0')}:${String(elapsedSeconds).padStart(2, '0')}`;
+}
+
 export function ActiveExamManagementPage({
   exam,
   data,
-  onOpenCandidateReport
+  onOpenCandidateReport,
+  onStartExam,
+  onEndExam
 }: {
   exam: AppExam | null;
   data: ActiveExamManagementData | null;
   onOpenCandidateReport: (candidateId?: string) => void;
+  onStartExam: () => Promise<unknown>;
+  onEndExam: () => Promise<unknown>;
 }) {
   const [candidateSearchInput, setCandidateSearchInput] = useState('');
   const [candidateSearchKeyword, setCandidateSearchKeyword] = useState('');
@@ -22,8 +40,12 @@ export function ActiveExamManagementPage({
   const [candidatePage, setCandidatePage] = useState(1);
   const [candidatePageSize, setCandidatePageSize] = useState(5);
   const [now, setNow] = useState(() => Date.now());
+  const [confirmAction, setConfirmAction] = useState<'start' | 'end' | null>(null);
+  const [isStatusChanging, setIsStatusChanging] = useState(false);
+  const [statusError, setStatusError] = useState('');
   const candidateListRef = useRef<HTMLDivElement>(null);
   const alertListRef = useRef<HTMLDivElement>(null);
+  const autoEndTriggeredRef = useRef(false);
 
   const statToneMap: Record<
     ActiveExamSummaryStat['tone'],
@@ -84,21 +106,48 @@ export function ActiveExamManagementPage({
   }, [data, resolvedAlertIds]);
 
   const elapsedTime = useMemo(() => {
-    if (!exam) {
-      return data?.elapsedTime ?? '00:00:00';
+    if (!data?.actualStartedAt || data.currentStatus !== 'IN_PROGRESS') {
+      return '00:00:00';
     }
 
-    const [hours, minutes] = exam.time.split(':').map(Number);
-    const start = new Date();
-    start.setHours(hours, minutes, 0, 0);
+    const startTime = new Date(data.actualStartedAt).getTime();
+    const elapsedMs = Number.isFinite(startTime) ? Math.max(0, now - startTime) : 0;
+    return formatElapsedTime(elapsedMs);
+  }, [data?.actualStartedAt, data?.currentStatus, now]);
 
-    const elapsedMs = Math.max(0, now - start.getTime());
-    const elapsedHours = Math.floor(elapsedMs / 3_600_000);
-    const elapsedMinutes = Math.floor((elapsedMs % 3_600_000) / 60_000);
-    const elapsedSeconds = Math.floor((elapsedMs % 60_000) / 1_000);
+  const scheduledStartTime = useMemo(() => {
+    if (!exam) {
+      return Number.NaN;
+    }
 
-    return `${String(elapsedHours).padStart(2, '0')}:${String(elapsedMinutes).padStart(2, '0')}:${String(elapsedSeconds).padStart(2, '0')}`;
-  }, [data?.elapsedTime, exam, now]);
+    return toExamDateTime(exam.date, exam.time);
+  }, [exam]);
+
+  const isInProgress = data?.currentStatus === 'IN_PROGRESS';
+  const isReadyToStart = data?.currentStatus === 'SCHEDULED' && Number.isFinite(scheduledStartTime) && now >= scheduledStartTime;
+  const canStartExam = isReadyToStart && !isStatusChanging;
+  const canEndExam = isInProgress && !isStatusChanging;
+
+  const runStatusAction = async (action: 'start' | 'end', options?: { skipConfirmClose?: boolean }) => {
+    setIsStatusChanging(true);
+    setStatusError('');
+
+    try {
+      if (action === 'start') {
+        await onStartExam();
+      } else {
+        await onEndExam();
+      }
+    } catch (error) {
+      autoEndTriggeredRef.current = false;
+      setStatusError(error instanceof Error ? error.message : action === 'start' ? '시험 시작에 실패했습니다.' : '시험 종료에 실패했습니다.');
+    } finally {
+      setIsStatusChanging(false);
+      if (!options?.skipConfirmClose) {
+        setConfirmAction(null);
+      }
+    }
+  };
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
@@ -107,6 +156,26 @@ export function ActiveExamManagementPage({
 
     return () => window.clearInterval(intervalId);
   }, []);
+
+  useEffect(() => {
+    if (!isInProgress || !data?.actualStartedAt || data.durationMinutes <= 0) {
+      autoEndTriggeredRef.current = false;
+      return;
+    }
+
+    const startedAt = new Date(data.actualStartedAt).getTime();
+    if (!Number.isFinite(startedAt)) {
+      return;
+    }
+
+    const shouldEndAt = startedAt + data.durationMinutes * 60_000;
+    if (now < shouldEndAt || isStatusChanging || autoEndTriggeredRef.current) {
+      return;
+    }
+
+    autoEndTriggeredRef.current = true;
+    void runStatusAction('end');
+  }, [data?.actualStartedAt, data?.durationMinutes, isInProgress, isStatusChanging, now]);
 
   const splitAlertTitle = (title: string, fallbackName: string) => {
     const [candidateName, ...rest] = title.split(' - ');
@@ -141,6 +210,8 @@ export function ActiveExamManagementPage({
   const candidatePageCount = Math.max(1, Math.ceil(filteredCandidates.length / candidatePageSize));
   const safeCandidatePage = Math.min(candidatePage, candidatePageCount);
   const pagedCandidates = filteredCandidates.slice((safeCandidatePage - 1) * candidatePageSize, safeCandidatePage * candidatePageSize);
+  const statusPillClass = isInProgress ? 'bg-emerald-50 text-emerald-700' : isReadyToStart ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-700';
+  const statusPillLabel = isInProgress ? '진행중' : isReadyToStart ? '준비중' : '예정';
 
   const resolveSelectedAlert = () => {
     if (!selectedAlert) {
@@ -169,23 +240,49 @@ export function ActiveExamManagementPage({
           <div>
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-2xl font-black tracking-tight text-slate-900">{data.examLabel}</h2>
-              <span className="rounded-full bg-emerald-50 px-3 py-1 text-sm font-bold text-emerald-700">실시간</span>
+              <span className={`rounded-full px-3 py-1 text-sm font-bold ${statusPillClass}`}>{statusPillLabel}</span>
             </div>
             <p className="mt-2 text-sm font-semibold text-slate-500">
               {exam.date} · 응시자 {exam.applicants}명 · 감지 {exam.alerts}건
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-full bg-slate-50 px-4 py-2 text-sm font-bold text-slate-500">
-            <span className="text-slate-700">시험 시간 {data.examWindow}</span>
-            <span className="h-4 w-px bg-slate-200" />
-            <span className="inline-flex items-center gap-1.5 text-blue-600">
-              <LuClock3 className="h-4 w-4" />
-              경과 {elapsedTime}
-            </span>
-          </div>
+          {isInProgress ? (
+            <div className="flex flex-col items-end gap-2">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-full bg-slate-50 px-4 py-2 text-sm font-bold text-slate-500">
+                <span className="text-slate-700">시험 시간 {data.examWindow}</span>
+                <span className="h-4 w-px bg-slate-200" />
+                <span className="inline-flex items-center gap-1.5 text-blue-600">
+                  <LuClock3 className="h-4 w-4" />
+                  경과 {elapsedTime}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmAction('end')}
+                disabled={!canEndExam}
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-3 text-xs font-black text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <LuSquare className="h-3.5 w-3.5" />
+                {isStatusChanging ? '처리 중' : '시험 종료'}
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-col items-end gap-1">
+              <button
+                type="button"
+                onClick={() => setConfirmAction('start')}
+                disabled={!canStartExam}
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-black text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <LuPlay className="h-3.5 w-3.5" />
+                {isStatusChanging ? '처리 중' : '시험 시작'}
+              </button>
+            </div>
+          )}
         </div>
+        {statusError ? <p className="mt-3 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-600">{statusError}</p> : null}
 
-        <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+        <div className={`${isInProgress ? 'mt-2' : 'mt-4'} grid gap-3 md:grid-cols-2 xl:grid-cols-5`}>
           {data.stats.map((stat) => {
             const tone = statToneMap[stat.tone];
             const Icon = tone.icon;
@@ -334,6 +431,39 @@ export function ActiveExamManagementPage({
           </button>
         </div>
       </section>
+
+      {confirmAction ? (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/55 px-6 py-8">
+          <div className="w-full max-w-md overflow-hidden rounded-[1.5rem] bg-white shadow-[0_30px_90px_rgba(15,23,42,0.24)]">
+            <div className="border-b border-slate-100 px-6 py-5">
+              <h3 className="text-xl font-black text-slate-950">{confirmAction === 'start' ? '시험 시작' : '시험 종료'}</h3>
+              <p className="mt-2 text-sm font-semibold leading-6 text-slate-500">
+                {confirmAction === 'start' ? '정말로 시험을 시작하겠습니다?' : '정말로 시험을 종료하겠습니다?'}
+              </p>
+            </div>
+            <div className="flex justify-end gap-3 px-6 py-5">
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                disabled={isStatusChanging}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                onClick={() => void runStatusAction(confirmAction)}
+                disabled={isStatusChanging}
+                className={`rounded-xl px-4 py-2.5 text-sm font-black text-white transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                  confirmAction === 'start' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-rose-600 hover:bg-rose-700'
+                }`}
+              >
+                {isStatusChanging ? '처리 중' : '확인'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {selectedAlert ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 px-6 py-8">

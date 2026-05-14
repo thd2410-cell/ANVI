@@ -389,6 +389,16 @@ export type ChangeExamStatusResponse = {
   changedAt: string;
 };
 
+export type ExamStatusHistoryItemResponse = {
+  examStatusId: number;
+  code: ExamStatusCodeValue;
+  changedAt: string;
+};
+
+export type ExamStatusHistoryResponse = {
+  statusHistory: ExamStatusHistoryItemResponse[];
+};
+
 export type ExamDetailResponse = {
   examId: number;
   title: string;
@@ -663,6 +673,10 @@ export function deleteExam(examId: number | string) {
 
 export function changeExamStatus(examId: number | string, code: ExamStatusCodeValue) {
   return postJson<ChangeExamStatusResponse, ChangeExamStatusRequest>(`/api/v1/web/exam/${encodeURIComponent(String(examId))}/status`, { code });
+}
+
+export function getExamStatusHistory(examId: number | string) {
+  return getJson<ExamStatusHistoryResponse>(`/api/v1/web/exam/${encodeURIComponent(String(examId))}/status/history`);
 }
 
 export function getExamDashboard(examId: number | string) {

@@ -4,10 +4,12 @@ import {
   getDetectionLogs,
   getExamDashboard,
   getExamExaminees,
+  getExamStatusHistory,
   subscribeExamEvents,
   type DetectionLogInfoResponse,
   type ExamDashboardResponse,
   type ExamExamineeInfoResponse,
+  type ExamStatusHistoryResponse,
   type ExamSseEvent
 } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
@@ -40,13 +42,14 @@ export function useActiveExamManagementData(exam?: AppExam | null) {
       }
 
       try {
-        const [dashboard, examinees, detectionLogs] = await Promise.all([
+        const [dashboard, examinees, detectionLogs, statusHistory] = await Promise.all([
           getExamDashboard(examId),
           loadExamExaminees(examId),
-          getDetectionLogs({ examId, verdict: 'pending', page: 0, size: 20 })
+          getDetectionLogs({ examId, verdict: 'pending', page: 0, size: 20 }),
+          getExamStatusHistory(examId)
         ]);
 
-        setData(buildLiveData(dashboard, examinees, detectionLogs.logs, exam, sourceLabel));
+        setData(buildLiveData(dashboard, examinees, detectionLogs.logs, statusHistory, exam, sourceLabel));
         setLoadError(false);
       } catch {
         setLoadError(true);
@@ -95,7 +98,7 @@ export function useActiveExamManagementData(exam?: AppExam | null) {
     };
   }, [clearRefreshTimer, examId, scheduleRefresh]);
 
-  return { data, loadError };
+  return { data, loadError, refreshData };
 }
 
 async function loadExamExaminees(examId: string) {
@@ -121,17 +124,24 @@ function buildLiveData(
   dashboard: ExamDashboardResponse,
   examinees: ExamExamineeInfoResponse[],
   detectionLogs: DetectionLogInfoResponse[],
+  statusHistory: ExamStatusHistoryResponse,
   fallbackExam: AppExam | null | undefined,
   sourceLabel: string
 ): ActiveExamManagementData {
   const examineeById = new Map(examinees.map((examinee) => [examinee.examineeId, examinee]));
   const start = dashboard.exam.scheduledStart;
   const end = dashboard.exam.scheduledEnd;
+  const durationMinutes = getDurationMinutes(start, end);
+  const actualStartedAt = getStatusChangedAt(statusHistory, 'EXM_PRG');
+  const actualEndAt = actualStartedAt ? addMinutes(actualStartedAt, durationMinutes) : null;
 
   return {
     examLabel: dashboard.exam.title,
-    examWindow: `${formatClock(start, fallbackExam?.time ?? '')} - ${formatClock(end, fallbackExam?.endTime ?? '')}`,
-    elapsedTime: getElapsedTime(start),
+    examWindow: actualStartedAt && actualEndAt ? `${formatClock(actualStartedAt, fallbackExam?.time ?? '')} - ${formatClock(actualEndAt, fallbackExam?.endTime ?? '')}` : `${formatClock(start, fallbackExam?.time ?? '')} - ${formatClock(end, fallbackExam?.endTime ?? '')}`,
+    elapsedTime: actualStartedAt ? getElapsedTime(actualStartedAt) : '00:00:00',
+    currentStatus: dashboard.exam.currentStatus,
+    actualStartedAt,
+    durationMinutes,
     sourceLabel,
     stats: [
       { label: '전체 응시자', value: dashboard.examineeCounts.total, tone: 'primary' },
@@ -215,6 +225,29 @@ function getElapsedTime(startIso: string) {
   const seconds = Math.floor((elapsedMs % 60_000) / 1000);
 
   return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function getDurationMinutes(startIso: string, endIso: string) {
+  const startTime = new Date(startIso).getTime();
+  const endTime = new Date(endIso).getTime();
+  if (!Number.isFinite(startTime) || !Number.isFinite(endTime) || endTime <= startTime) {
+    return 0;
+  }
+
+  return Math.max(1, Math.round((endTime - startTime) / 60_000));
+}
+
+function getStatusChangedAt(statusHistory: ExamStatusHistoryResponse, code: string) {
+  return statusHistory.statusHistory.find((item) => item.code === code)?.changedAt ?? null;
+}
+
+function addMinutes(startIso: string, minutes: number) {
+  const startTime = new Date(startIso).getTime();
+  if (!Number.isFinite(startTime) || minutes <= 0) {
+    return startIso;
+  }
+
+  return new Date(startTime + minutes * 60_000).toISOString();
 }
 
 function formatClock(iso: string, fallback: string) {

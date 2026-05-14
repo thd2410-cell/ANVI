@@ -10,7 +10,7 @@ import { LiveCandidateReportRoute } from '@/pages/live-candidate-report/LiveCand
 import { LoginPage } from '@/pages/login/LoginPage';
 import { MonitoringPage } from '@/pages/monitoring/MonitoringPage';
 import { SignUpPage } from '@/pages/signup/SignUpPage';
-import { changeExamStatus, createExam, deleteExam, deleteExamExaminee, getExamCalendar, getExamCursorList, getExamDetail, getExamExaminees, getExamsByDate, getMe, login, logout, registerExamExaminee, reissueExamExamineePin, signUp, updateExam, updateExamExaminee, type ExamCalendarItemResponse, type ExamDetailResponse, type ExamInfoResponse, type ExamStatusCodeValue, type ExamStatusValue, type ProctorMeResponse } from '@shared/api';
+import { changeExamStatus, createExam, deleteExam, deleteExamExaminee, getExamCalendar, getExamCursorList, getExamDetail, getExamExaminees, getExamsByDate, getMe, login, logout, registerExamExaminee, reissueExamExamineePin, signUp, updateExam, updateExamExaminee, type ChangeExamStatusResponse, type ExamCalendarItemResponse, type ExamDetailResponse, type ExamInfoResponse, type ExamStatusCodeValue, type ExamStatusValue, type ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
 
 type CurrentUser = {
@@ -46,22 +46,17 @@ function syncStoredUser(user: CurrentUser) {
   localStorage.setItem('proctorName', user.name);
 }
 
-function mapExamStatus(status: ExamInfoResponse['currentStatus'], scheduledStart: string, scheduledEnd: string): AppExam['status'] {
+function mapExamStatus(status: ExamInfoResponse['currentStatus'], scheduledStart: string, _scheduledEnd: string): AppExam['status'] {
   const now = Date.now();
   const startTime = new Date(scheduledStart).getTime();
-  const endTime = new Date(scheduledEnd).getTime();
-
-  if (endTime < now && status !== 'CANCELLED') {
-    return 'finished';
-  }
 
   if (status === 'IN_PROGRESS') {
     return 'in-progress';
   }
 
   if (status === 'SCHEDULED') {
-    if (startTime <= now && now <= endTime) {
-      return 'in-progress';
+    if (Number.isFinite(startTime) && startTime <= now) {
+      return 'ready';
     }
 
     return 'scheduled';
@@ -85,17 +80,17 @@ function getExamTimeRange(exam: AppExam) {
 function isExamCurrentlyActive(exam: AppExam, now = Date.now()) {
   if (exam.serverStatus === 'COMPLETED' || exam.serverStatus === 'CANCELLED') return false;
 
-  const { startTime, endTime } = getExamTimeRange(exam);
+  const { startTime } = getExamTimeRange(exam);
 
   if (exam.serverStatus === 'IN_PROGRESS') {
-    return !Number.isFinite(endTime) || now < endTime;
+    return true;
   }
 
-  if (!Number.isFinite(startTime) || !Number.isFinite(endTime)) {
-    return exam.status === 'in-progress';
+  if (exam.serverStatus === 'SCHEDULED') {
+    return Number.isFinite(startTime) && now >= startTime;
   }
 
-  return startTime <= now && now < endTime;
+  return exam.status === 'ready' || exam.status === 'in-progress';
 }
 
 function hasTerminalServerStatus(exam: AppExam) {
@@ -104,14 +99,14 @@ function hasTerminalServerStatus(exam: AppExam) {
 
 function normalizeExamStatusByTime(exam: AppExam): AppExam['status'] {
   const now = Date.now();
-  const { startTime, endTime } = getExamTimeRange(exam);
+  const { startTime } = getExamTimeRange(exam);
 
   if (exam.serverStatus === 'COMPLETED' || exam.serverStatus === 'CANCELLED') return 'finished';
-  if (exam.serverStatus === 'IN_PROGRESS') return Number.isFinite(endTime) && now >= endTime ? 'finished' : 'in-progress';
+  if (exam.serverStatus === 'IN_PROGRESS') return 'in-progress';
+  if (exam.serverStatus === 'SCHEDULED') return Number.isFinite(startTime) && now >= startTime ? 'ready' : 'scheduled';
 
-  if (!Number.isFinite(startTime) || !Number.isFinite(endTime)) return exam.status;
-  if (now >= endTime) return 'finished';
-  if (now >= startTime) return 'in-progress';
+  if (!Number.isFinite(startTime)) return exam.status;
+  if (now >= startTime && exam.status === 'scheduled') return 'ready';
   return 'scheduled';
 }
 
@@ -142,7 +137,8 @@ function mergeExamLists(...examLists: AppExam[][]) {
 }
 
 function findActiveExam(...examLists: AppExam[][]) {
-  return mergeExamLists(...examLists).find((exam) => isExamCurrentlyActive(exam)) ?? null;
+  const openExams = mergeExamLists(...examLists).filter((exam) => isExamCurrentlyActive(exam));
+  return openExams.find((exam) => exam.status === 'in-progress') ?? openExams[0] ?? null;
 }
 
 const EXAM_STATUS_BY_DB_CODE: Record<ExamStatusCodeValue, ExamStatusValue> = {
@@ -151,6 +147,8 @@ const EXAM_STATUS_BY_DB_CODE: Record<ExamStatusCodeValue, ExamStatusValue> = {
   EXM_CMP: 'COMPLETED',
   EXM_CAN: 'CANCELLED'
 };
+const SCHEDULE_CONFLICT_CHECK_PAGE_SIZE = 50;
+const SCHEDULE_CONFLICT_CHECK_MAX_PAGES = 10;
 
 function getBaseUiStatus(serverStatus: ExamStatusValue): AppExam['status'] {
   if (serverStatus === 'IN_PROGRESS') return 'in-progress';
@@ -167,18 +165,8 @@ function updateExamServerStatus(exams: AppExam[], examId: string, serverStatus: 
 }
 
 function getDueExamStatusSteps(exam: AppExam, now = Date.now()): ExamStatusCodeValue[] {
-  if (!/^\d+$/.test(exam.id) || !exam.serverStatus || exam.serverStatus === 'COMPLETED' || exam.serverStatus === 'CANCELLED') return [];
-
-  const startTime = toExamDateTime(exam.date, exam.time);
-  const endTime = toExamDateTime(exam.date, exam.endTime);
-  if (!Number.isFinite(startTime) || !Number.isFinite(endTime)) return [];
-
-  if (now >= endTime) {
-    if (exam.serverStatus === 'SCHEDULED') return ['EXM_PRG', 'EXM_CMP'];
-    if (exam.serverStatus === 'IN_PROGRESS') return ['EXM_CMP'];
-  }
-
-  if (now >= startTime && exam.serverStatus === 'SCHEDULED') return ['EXM_PRG'];
+  void exam;
+  void now;
   return [];
 }
 
@@ -212,6 +200,59 @@ function mapExamDetailToAppExam(exam: ExamDetailResponse): AppExam {
     applicants: 0,
     alerts: 0
   };
+}
+
+function isScheduledExamForConflictCheck(exam: AppExam) {
+  return exam.serverStatus === 'SCHEDULED' || (!exam.serverStatus && exam.status === 'scheduled');
+}
+
+function getExamTimeLabel(exam: AppExam) {
+  return exam.endTime ? `${exam.time} ~ ${exam.endTime}` : exam.time;
+}
+
+function findScheduledExamConflict(sourceExams: AppExam[], payload: CreateExamPayload, excludeExamId?: string) {
+  const nextStart = new Date(payload.scheduledStart).getTime();
+  const nextEnd = new Date(payload.scheduledEnd).getTime();
+  if (!Number.isFinite(nextStart) || !Number.isFinite(nextEnd)) {
+    return null;
+  }
+
+  const uniqueExams = Array.from(new Map(sourceExams.map((exam) => [exam.id, exam])).values());
+  return (
+    uniqueExams.find((exam) => {
+      if (excludeExamId && exam.id === excludeExamId) return false;
+      if (!isScheduledExamForConflictCheck(exam)) return false;
+
+      const existingStart = toExamDateTime(exam.date, exam.time);
+      const existingEnd = toExamDateTime(exam.date, exam.endTime);
+      if (!Number.isFinite(existingStart) || !Number.isFinite(existingEnd)) return false;
+
+      return existingStart < nextEnd && existingEnd > nextStart;
+    }) ?? null
+  );
+}
+
+function buildScheduleConflictMessage(conflictExam: AppExam) {
+  return `이미 예정된 시험과 시간이 겹칩니다. (${conflictExam.title}, ${conflictExam.date} ${getExamTimeLabel(conflictExam)})`;
+}
+
+async function fetchScheduledExamsForConflictCheck() {
+  const loadedExams: AppExam[] = [];
+  let cursor: string | null = null;
+  let pageCount = 0;
+
+  do {
+    const response = await getExamCursorList({
+      status: ['SCHEDULED'],
+      cursor,
+      limit: SCHEDULE_CONFLICT_CHECK_PAGE_SIZE
+    });
+    loadedExams.push(...response.items.map(mapExamInfoToAppExam));
+    cursor = response.nextCursor;
+    pageCount += 1;
+  } while (cursor && pageCount < SCHEDULE_CONFLICT_CHECK_MAX_PAGES);
+
+  return loadedExams;
 }
 
 function getKoreaTodayKey() {
@@ -435,6 +476,12 @@ export function App() {
   }, [currentUser, dashboardExams, exams, syncDueExamStatuses]);
 
   const handleCreateExam = async (payload: CreateExamPayload): Promise<CreateExamSubmitResult> => {
+    const scheduledExams = await fetchScheduledExamsForConflictCheck();
+    const conflictExam = findScheduledExamConflict([...exams, ...dashboardExams, ...scheduledExams], payload);
+    if (conflictExam) {
+      throw new Error(buildScheduleConflictMessage(conflictExam));
+    }
+
     // CreateExamPage에서 넘긴 폼 값을 백엔드 시험 생성 API 스펙으로 변환한다.
     const createdExam = await createExam({
       title: payload.title,
@@ -453,6 +500,12 @@ export function App() {
   };
 
   const handleUpdateExam = async (examId: string, payload: CreateExamPayload) => {
+    const scheduledExams = await fetchScheduledExamsForConflictCheck();
+    const conflictExam = findScheduledExamConflict([...exams, ...dashboardExams, ...scheduledExams], payload, examId);
+    if (conflictExam) {
+      throw new Error(buildScheduleConflictMessage(conflictExam));
+    }
+
     if (/^\d+$/.test(examId)) {
       await updateExam(examId, {
         title: payload.title,
@@ -510,6 +563,23 @@ export function App() {
       await deleteExam(examId);
       await refreshExams();
     }
+  };
+
+  const handleChangeExamStatus = async (examId: string, code: ExamStatusCodeValue): Promise<ChangeExamStatusResponse> => {
+    if (code === 'EXM_PRG') {
+      const activeExam = mergeExamLists(exams, dashboardExams).find((exam) => exam.id !== examId && exam.status === 'in-progress');
+      if (activeExam) {
+        throw new Error(`이미 진행중인 시험이 있습니다. (${activeExam.title})`);
+      }
+    }
+
+    const response = await changeExamStatus(examId, code);
+    const serverStatus = EXAM_STATUS_BY_DB_CODE[response.statusCode];
+    const responseExamId = String(response.examId);
+    setExams((current) => updateExamServerStatus(current, responseExamId, serverStatus));
+    setDashboardExams((current) => updateExamServerStatus(current, responseExamId, serverStatus));
+    await Promise.all([refreshExams(), refreshDashboardData()]);
+    return response;
   };
 
   const handleLogout = async () => {
@@ -594,7 +664,7 @@ export function App() {
         path="/exams/active-management"
         element={
           <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
-            <ActiveExamManagementPageRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={mergeExamLists(exams, dashboardExams)} />
+            <ActiveExamManagementPageRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={mergeExamLists(exams, dashboardExams)} onChangeExamStatus={handleChangeExamStatus} />
           </ProtectedRoute>
         }
       />
@@ -602,7 +672,7 @@ export function App() {
         path="/exams/:examId/active-management"
         element={
           <ProtectedRoute authLoading={authLoading} currentUser={currentUser}>
-            <ActiveExamManagementPageRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={mergeExamLists(exams, dashboardExams)} />
+            <ActiveExamManagementPageRoute currentUser={currentUser} onLogout={handleLogout} onProfileRefresh={refreshCurrentUser} exams={mergeExamLists(exams, dashboardExams)} onChangeExamStatus={handleChangeExamStatus} />
           </ProtectedRoute>
         }
       />
@@ -947,12 +1017,14 @@ function ActiveExamManagementPageRoute({
   currentUser,
   onLogout,
   onProfileRefresh,
-  exams
+  exams,
+  onChangeExamStatus
 }: {
   currentUser: CurrentUser | null;
   onLogout: () => Promise<void>;
   onProfileRefresh: () => Promise<ProctorMeResponse>;
   exams: AppExam[];
+  onChangeExamStatus: (examId: string, code: ExamStatusCodeValue) => Promise<ChangeExamStatusResponse>;
 }) {
   const navigate = useNavigate();
   const selectedExam = useSelectedExam(exams);
@@ -974,6 +1046,7 @@ function ActiveExamManagementPageRoute({
       onBack={() => navigate(exam?.date ? `/dashboard?date=${exam.date}` : '/dashboard')}
       onOpenDashboard={() => navigate('/dashboard')}
       onOpenExamList={() => navigate('/history')}
+      onChangeExamStatus={onChangeExamStatus}
       onOpenCandidateReport={(candidateId) => {
         if (exam) {
           navigate(candidateId ? `/exams/${exam.id}/live-report?candidateId=${candidateId}` : `/exams/${exam.id}/live-report`);
