@@ -56,8 +56,11 @@ import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -74,6 +77,7 @@ import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
 import com.ssafy.anvi.core.ui.BackCircleButton
 import com.ssafy.anvi.feature.entry.util.AccessUrlParser
 import java.util.concurrent.Executors
+import kotlin.math.min
 
 @Composable
 fun QrRegistrationScreen(
@@ -83,6 +87,14 @@ fun QrRegistrationScreen(
     onQrScanned: (String) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
+
+    // DeviceCheckScreen 과 동일한 스케일 공식을 사용해 뒤로가기 버튼 크기/상단 여백을 통일한다.
+    val configuration = LocalConfiguration.current
+    val widthScale = configuration.screenWidthDp / 480f
+    val heightScale = configuration.screenHeightDp / 1040f
+    val layoutScale = min(widthScale, heightScale).coerceIn(0.84f, 1.18f)
+    val screenVerticalPadding = (AppSpacing.lg * layoutScale).coerceAtLeast(AppSpacing.md)
+    val topBarButtonSize = (AppSpacing.giant * layoutScale).coerceAtLeast(AppSpacing.xlPlus)
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -180,7 +192,7 @@ fun QrRegistrationScreen(
             .background(Color.White)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = AppSpacing.xlPlus, vertical = AppSpacing.lg)
+            .padding(horizontal = AppSpacing.xlPlus, vertical = screenVerticalPadding)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -189,13 +201,16 @@ fun QrRegistrationScreen(
             // QR 등록 화면도 동일한 공용 뒤로가기 아이콘을 사용한다.
             BackCircleButton(
                 onClick = onBack,
+                size = topBarButtonSize,
             )
 
             Text(
                 text = "QR 코드 등록",
                 color = AppColors.textPrimary,
-                style = AppTypographyTokens.screenTitle,
-                modifier = Modifier.padding(start = AppSpacing.lg)
+                style = AppTypographyTokens.screenTitle.scaled(layoutScale),
+                modifier = Modifier.padding(
+                    start = (AppSpacing.lg * layoutScale).coerceAtLeast(AppSpacing.md)
+                )
             )
         }
 
@@ -382,5 +397,11 @@ private fun QrGuideOverlay(modifier: Modifier = Modifier) {
     }
 }
 
-
+// DeviceCheckScreen 과 동일 공식 — lineHeight가 NaN일 때만 fontSize 와 함께 스케일한다.
+private fun TextStyle.scaled(scale: Float): TextStyle {
+    val normalizedScale = scale.coerceIn(0.84f, 1.18f)
+    val scaledFontSize = if (fontSize.value.isNaN()) fontSize else (fontSize.value * normalizedScale).sp
+    val scaledLineHeight = if (lineHeight.value.isNaN()) lineHeight else (lineHeight.value * normalizedScale).sp
+    return copy(fontSize = scaledFontSize, lineHeight = scaledLineHeight)
+}
 

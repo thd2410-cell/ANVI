@@ -16,7 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.ssafy.anvi.core.designsystem.theme.ANVITheme
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppRadius
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
@@ -105,8 +107,6 @@ fun FaceVerificationSuccessScreen(
                 ResultRow(label = "생년월일", value = birthDate)
                 HorizontalDivider(color = AppColors.cardBorder)
                 ResultRow(label = "얼굴 인식 결과", value = if (isMatched) "일치" else "불일치")
-                HorizontalDivider(color = AppColors.cardBorder)
-                ResultRow(label = "신원 상태", value = if (isMatched) "확인 완료" else "확인 불가")
             }
 
             Button(
@@ -149,6 +149,48 @@ private fun ResultRow(
             text = value,
             style = AppTypographyTokens.bodyMedium,
             color = AppColors.textPrimary,
+        )
+    }
+}
+
+private const val PHONE_6_1_INCH = "spec:width=1080px,height=2340px,dpi=422"
+
+@Preview(
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    device = PHONE_6_1_INCH,
+    name = "Face Success - Matched",
+)
+@Composable
+private fun FaceVerificationSuccessMatchedPreview() {
+    ANVITheme(dynamicColor = false) {
+        FaceVerificationSuccessScreen(
+            name = "박재서",
+            birthDate = "1999-08-15",
+            isMatched = true,
+            actionButtonText = "다음 단계로",
+            onBackClick = {},
+            onHomeClick = {},
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    device = PHONE_6_1_INCH,
+    name = "Face Success - Mismatched",
+)
+@Composable
+private fun FaceVerificationSuccessMismatchedPreview() {
+    ANVITheme(dynamicColor = false) {
+        FaceVerificationSuccessScreen(
+            name = "박재서",
+            birthDate = "1999-08-15",
+            isMatched = false,
+            actionButtonText = "다시 시도",
+            onBackClick = {},
+            onHomeClick = {},
         )
     }
 }

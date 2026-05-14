@@ -1,10 +1,12 @@
 ﻿package com.ssafy.anvi.feature.entry.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,11 +38,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.min
 import com.ssafy.anvi.R
+import com.ssafy.anvi.core.designsystem.theme.ANVITheme
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppElevation
 import com.ssafy.anvi.core.designsystem.theme.AppRadius
@@ -49,6 +59,11 @@ import com.ssafy.anvi.core.designsystem.theme.AppStroke
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
 import com.ssafy.anvi.core.ui.BackCircleButton
 
+// DeviceCheckScreen 의 BASE 값과 동일하게 잡아 두 화면이 같은 스케일 곡선을 따른다.
+private const val ENTRY_BASE_WIDTH_DP = 480f
+private const val ENTRY_BASE_HEIGHT_DP = 1040f
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AnviPinInputScreen(
     modifier: Modifier = Modifier,
@@ -62,6 +77,24 @@ fun AnviPinInputScreen(
     BackHandler(onBack = onBack)
 
     var pin by remember { mutableStateOf("") }
+    var isKeypadVisible by remember { mutableStateOf(false) }
+
+    // DeviceCheckScreen 과 동일한 스케일 공식으로 뒤로가기 버튼 크기/상단 여백을 통일한다.
+    val configuration = LocalConfiguration.current
+    val widthScale = configuration.screenWidthDp / ENTRY_BASE_WIDTH_DP
+    val heightScale = configuration.screenHeightDp / ENTRY_BASE_HEIGHT_DP
+    val layoutScale = min(widthScale, heightScale).coerceIn(0.84f, 1.18f)
+    val screenVerticalPadding = (AppSpacing.lg * layoutScale).coerceAtLeast(AppSpacing.md)
+    val topBarButtonSize = (AppSpacing.giant * layoutScale).coerceAtLeast(AppSpacing.xlPlus)
+
+    val clipboardManager = LocalClipboardManager.current
+    val pasteFromClipboard: () -> Unit = {
+        val raw = clipboardManager.getText()?.text.orEmpty()
+        val digitsOnly = raw.filter { it.isDigit() }.take(6)
+        if (digitsOnly.isNotEmpty()) {
+            pin = digitsOnly
+        }
+    }
 
     Column(
         modifier = modifier
@@ -75,7 +108,7 @@ fun AnviPinInputScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = AppSpacing.xlPlus, vertical = AppSpacing.lg),
+                .padding(horizontal = AppSpacing.xlPlus, vertical = screenVerticalPadding),
         ) {
             Column {
                 Row(
@@ -84,13 +117,16 @@ fun AnviPinInputScreen(
                 ) {
                     BackCircleButton(
                         onClick = onBack,
+                        size = topBarButtonSize,
                     )
 
                     Text(
                         text = "PIN 입력",
                         color = AppColors.textPrimary,
-                        style = AppTypographyTokens.screenTitle,
-                        modifier = Modifier.padding(start = AppSpacing.lg)
+                        style = AppTypographyTokens.screenTitle.scaled(layoutScale),
+                        modifier = Modifier.padding(
+                            start = (AppSpacing.lg * layoutScale).coerceAtLeast(AppSpacing.md)
+                        )
                     )
                 }
 
@@ -99,12 +135,18 @@ fun AnviPinInputScreen(
                 Text(
                     text = "지급 받은 PIN 번호를 입력해주세요",
                     color = AppColors.textSecondary,
-                    style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Normal)
+                    style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Normal),
                 )
 
                 Spacer(modifier = Modifier.height(AppSpacing.xlPlus))
 
-                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
+                    modifier = Modifier.combinedClickable(
+                        onClick = { isKeypadVisible = true },
+                        onLongClick = pasteFromClipboard,
+                    ),
+                ) {
                     repeat(6) { index ->
                         val digit = pin.getOrNull(index)?.toString() ?: "•"
                         val isActive = index == pin.length
@@ -116,6 +158,8 @@ fun AnviPinInputScreen(
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(AppSpacing.xxxl))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -129,6 +173,21 @@ fun AnviPinInputScreen(
                             style = AppTypographyTokens.bodySmall
                         )
                         Spacer(modifier = Modifier.height(AppSpacing.md))
+                    }
+
+                    if (!isKeypadVisible) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            TextButton(onClick = pasteFromClipboard) {
+                                Text(
+                                    text = "붙여넣기",
+                                    color = AppColors.primary,
+                                    style = AppTypographyTokens.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                )
+                            }
+                        }
                     }
 
                     Button(
@@ -204,19 +263,21 @@ fun AnviPinInputScreen(
             }
         }
 
-        NumberPad(
-            onDigitClick = { digit ->
-                if (pin.length < 6) {
-                    pin += digit
+        if (isKeypadVisible) {
+            NumberPad(
+                onDigitClick = { digit ->
+                    if (pin.length < 6) {
+                        pin += digit
+                    }
+                },
+                onClearAllClick = { pin = "" },
+                onDeleteClick = {
+                    if (pin.isNotEmpty()) {
+                        pin = pin.dropLast(1)
+                    }
                 }
-            },
-            onClearAllClick = { pin = "" },
-            onDeleteClick = {
-                if (pin.isNotEmpty()) {
-                    pin = pin.dropLast(1)
-                }
-            }
-        )
+            )
+        }
     }
 }
 
@@ -261,13 +322,13 @@ private fun NumberPad(
         modifier = Modifier
             .fillMaxWidth()
             .background(AppColors.gray)
-            .padding(AppSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
+            .padding(AppSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
     ) {
         rows.forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
             ) {
                 row.forEach { digit ->
                     KeypadButton(
@@ -281,7 +342,7 @@ private fun NumberPad(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
         ) {
             KeypadButton(
                 label = "전체 삭제",
@@ -311,7 +372,7 @@ private fun KeypadIconButton(
 ) {
     Box(
         modifier = modifier
-            .aspectRatio(1.5f)
+            .aspectRatio(2f)
             .background(containerColor, RoundedCornerShape(AppRadius.xlg))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -335,17 +396,13 @@ private fun KeypadButton(
 ) {
     BoxWithConstraints(
         modifier = modifier
-            .aspectRatio(1.5f)
+            .aspectRatio(2f)
             .background(containerColor, RoundedCornerShape(AppRadius.xlg))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         val textStyle = if (label == "전체 삭제") {
-            when {
-                maxWidth < 72.dp -> AppTypographyTokens.bodySmall
-                maxWidth < 96.dp -> AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Normal)
-                else -> AppTypographyTokens.sectionTitle.copy(fontWeight = FontWeight.Normal)
-            }
+            AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Normal)
         } else {
             AppTypographyTokens.sectionTitle.copy(fontWeight = FontWeight.Normal)
         }
@@ -360,5 +417,75 @@ private fun KeypadButton(
     }
 }
 
+// 1080x2340 @ 6.1" 디스플레이 → dpi ≈ 422 (sqrt(1080^2 + 2340^2) / 6.1).
+// Compose Preview device spec 은 px+dpi 조합으로 실제 기기 비율을 그대로 재현.
+private const val PHONE_6_1_INCH = "spec:width=1080px,height=2340px,dpi=422"
 
+@Preview(
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    device = PHONE_6_1_INCH,
+    name = "PIN Input - Default (6.1\")",
+)
+@Composable
+private fun AnviPinInputScreenPreview() {
+    ANVITheme(dynamicColor = false) {
+        AnviPinInputScreen(onBack = {})
+    }
+}
 
+@Preview(
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    device = PHONE_6_1_INCH,
+    name = "PIN Input - Error (6.1\")",
+)
+@Composable
+private fun AnviPinInputScreenErrorPreview() {
+    ANVITheme(dynamicColor = false) {
+        AnviPinInputScreen(
+            onBack = {},
+            errorMessage = "PIN 번호가 일치하지 않습니다.",
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    device = PHONE_6_1_INCH,
+    name = "PIN Input - Loading (6.1\")",
+)
+@Composable
+private fun AnviPinInputScreenLoadingPreview() {
+    ANVITheme(dynamicColor = false) {
+        AnviPinInputScreen(
+            onBack = {},
+            isLoading = true,
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    device = PHONE_6_1_INCH,
+    name = "PIN Input - Mock Button (6.1\")",
+)
+@Composable
+private fun AnviPinInputScreenMockPreview() {
+    ANVITheme(dynamicColor = false) {
+        AnviPinInputScreen(
+            onBack = {},
+            showMockEntryButton = true,
+        )
+    }
+}
+
+// DeviceCheckScreen 과 동일 공식 — lineHeight가 NaN일 때만 fontSize 와 함께 스케일한다.
+private fun TextStyle.scaled(scale: Float): TextStyle {
+    val normalizedScale = scale.coerceIn(0.84f, 1.18f)
+    val scaledFontSize = if (fontSize.value.isNaN()) fontSize else (fontSize.value * normalizedScale).sp
+    val scaledLineHeight = if (lineHeight.value.isNaN()) lineHeight else (lineHeight.value * normalizedScale).sp
+    return copy(fontSize = scaledFontSize, lineHeight = scaledLineHeight)
+}
