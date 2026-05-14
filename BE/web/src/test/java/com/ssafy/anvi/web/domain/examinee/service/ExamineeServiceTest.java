@@ -91,7 +91,6 @@ class ExamineeServiceTest {
         given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
         given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
                 .willReturn(Optional.of(examStatusRow(exam, ExamStatusCode.SCHEDULED.dbCode())));
-        given(examineeRepository.countByExamIdAndDeletedFalse(EXAM_ID)).willReturn(0L);
         given(pinGenerator.generateUniqueWithinExam(EXAM_ID)).willReturn("123456");
         given(examineeRepository.save(any(Examinee.class)))
                 .willAnswer(inv -> inv.getArgument(0, Examinee.class));
@@ -168,7 +167,6 @@ class ExamineeServiceTest {
         given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
         given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
                 .willReturn(Optional.of(examStatusRow(exam, ExamStatusCode.SCHEDULED.dbCode())));
-        given(examineeRepository.countByExamIdAndDeletedFalse(EXAM_ID)).willReturn(0L);
         // 입력은 "  HONG@SSAFY.com " — 정규화 후 "hong@ssafy.com" 으로 중복 검사가 이뤄져야 함
         given(examineeRepository.existsByExamIdAndEmailAndDeletedFalse(EXAM_ID, "hong@ssafy.com"))
                 .willReturn(true);
@@ -198,17 +196,22 @@ class ExamineeServiceTest {
     }
 
     @Test
-    @DisplayName("정원이 가득 찼으면 EXAMINEE_EXAM_FULL.")
-    void register_Full_ReturnsExamFull() {
+    @DisplayName("등록자 수가 maxExaminees 이상이어도 정원 초과로 차단하지 않는다.")
+    void register_OverMaxExaminees_DoesNotBlock() {
         Exam exam = examWithProctor(PROCTOR_ID);
         given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
         given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
                 .willReturn(Optional.of(examStatusRow(exam, ExamStatusCode.SCHEDULED.dbCode())));
-        given(examineeRepository.countByExamIdAndDeletedFalse(EXAM_ID)).willReturn(100L); // == maxExaminees
+        given(pinGenerator.generateUniqueWithinExam(EXAM_ID)).willReturn("123456");
+        given(examineeRepository.save(any(Examinee.class)))
+                .willAnswer(inv -> inv.getArgument(0, Examinee.class));
 
-        assertThatThrownBy(() -> examineeService.register(PROCTOR_ID, EXAM_ID, registerReq("홍", "h@s.com")))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.EXAMINEE_EXAM_FULL);
+        ExamineeResponseDto.Created resp =
+                examineeService.register(PROCTOR_ID, EXAM_ID, registerReq("홍", "h@s.com"));
+
+        assertThat(resp.getPinCode()).isEqualTo("123456");
+        verify(examineeRepository, never()).countByExamIdAndDeletedFalse(any());
+        verify(examineeRepository, times(1)).save(any(Examinee.class));
     }
 
     // ============================================================ bulkRegister (composite)
@@ -233,7 +236,6 @@ class ExamineeServiceTest {
     @DisplayName("bulkRegister: 정상 요청은 N명 모두 successes 에 누적 + N개 상태이력 + N개 메일 예약.")
     void bulkRegister_AllSuccess_AccumulatesInSuccesses() {
         Exam exam = examWithProctor(PROCTOR_ID);
-        given(examineeRepository.countByExamIdAndDeletedFalse(EXAM_ID)).willReturn(0L);
         given(pinGenerator.generateUniqueWithinExam(EXAM_ID))
                 .willReturn("111111", "222222", "333333");
         given(examineeRepository.save(any(Examinee.class)))
@@ -255,13 +257,10 @@ class ExamineeServiceTest {
     }
 
     @Test
-    @DisplayName("bulkRegister: 정원이 차오르면 그 시점부터 후속 응시자가 EXAMINEE_EXAM_FULL 로 failures 에 누적된다 (시험은 commit 유지).")
-    void bulkRegister_CapacityFillsUp_RemainingFail() {
-        Exam exam = examWithProctor(PROCTOR_ID);    // maxExaminees=100
-        // 첫 호출은 99 → 1명 등록 OK (99+1=100), 두 번째 호출은 100 → 100+1>100 → EXAM_FULL
-        given(examineeRepository.countByExamIdAndDeletedFalse(EXAM_ID))
-                .willReturn(99L, 100L);
-        given(pinGenerator.generateUniqueWithinExam(EXAM_ID)).willReturn("111111");
+    @DisplayName("bulkRegister: maxExaminees를 초과해도 정원 초과 failures 없이 등록한다.")
+    void bulkRegister_OverMaxExaminees_AllSuccess() {
+        Exam exam = examWithProctor(PROCTOR_ID);
+        given(pinGenerator.generateUniqueWithinExam(EXAM_ID)).willReturn("111111", "222222");
         given(examineeRepository.save(any(Examinee.class)))
                 .willAnswer(inv -> inv.getArgument(0, Examinee.class));
 
@@ -272,17 +271,15 @@ class ExamineeServiceTest {
 
         ExamineeBulkResult result = examineeService.bulkRegister(exam, requests);
 
-        assertThat(result.successes()).hasSize(1);
-        assertThat(result.failures()).hasSize(1);
-        assertThat(result.failures().get(0).index()).isEqualTo(1);
-        assertThat(result.failures().get(0).errorCode()).isEqualTo("EXAMINEE-003");
+        assertThat(result.successes()).hasSize(2);
+        assertThat(result.failures()).isEmpty();
+        verify(examineeRepository, never()).countByExamIdAndDeletedFalse(any());
     }
 
     @Test
     @DisplayName("bulkRegister: 배열 내 이메일 중복은 두 번째 응시자가 DB 차원 중복 검사로 실패 → failures 에 EXAMINEE-006.")
     void bulkRegister_IntraBatchDuplicate_SecondFailsWithDuplicate() {
         Exam exam = examWithProctor(PROCTOR_ID);
-        given(examineeRepository.countByExamIdAndDeletedFalse(EXAM_ID)).willReturn(0L);
         given(pinGenerator.generateUniqueWithinExam(EXAM_ID)).willReturn("111111");
         given(examineeRepository.save(any(Examinee.class)))
                 .willAnswer(inv -> inv.getArgument(0, Examinee.class));
@@ -312,7 +309,6 @@ class ExamineeServiceTest {
         given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
         given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
                 .willReturn(Optional.of(examStatusRow(exam, ExamStatusCode.SCHEDULED.dbCode())));
-        given(examineeRepository.countByExamIdAndDeletedFalse(EXAM_ID)).willReturn(0L);
         given(pinGenerator.generateUniqueWithinExam(EXAM_ID)).willReturn("999999");
         given(examineeRepository.save(any(Examinee.class)))
                 .willAnswer(inv -> inv.getArgument(0, Examinee.class));

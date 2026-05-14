@@ -218,12 +218,12 @@ class ExamServiceTest {
         Exam saved = examWithId(EXAM_ID, proctor);
         given(examRepository.save(any(Exam.class))).willReturn(saved);
 
-        // 2명 모두 실패 (정원 초과 같은 케이스 — 응시자 수가 maxExaminees 보다 많아 첫 번째부터 실패)
+        // 2명 모두 실패 (예: 이메일 중복 같은 응시자 등록 실패)
         ExamineeBulkResult allFail = ExamineeBulkResult.builder()
                 .addFailure(ExamineeBulkResult.FailureItem.of(
-                        0, "김", "kim@s.com", ErrorCode.EXAMINEE_EXAM_FULL))
+                        0, "김", "kim@s.com", ErrorCode.EXAMINEE_DUPLICATE_EMAIL))
                 .addFailure(ExamineeBulkResult.FailureItem.of(
-                        1, "이", "lee@s.com", ErrorCode.EXAMINEE_EXAM_FULL))
+                        1, "이", "lee@s.com", ErrorCode.EXAMINEE_DUPLICATE_EMAIL))
                 .build();
         given(examineeService.bulkRegister(eq(saved), any())).willReturn(allFail);
 
@@ -242,7 +242,7 @@ class ExamServiceTest {
         assertThat(result.getExaminees()).isNull();
         assertThat(result.getExamineeFailures()).hasSize(2);
         assertThat(result.getExamineeFailures()).allSatisfy(f ->
-                assertThat(f.getErrorCode()).isEqualTo("EXAMINEE-003"));
+                assertThat(f.getErrorCode()).isEqualTo("EXAMINEE-006"));
         // 시험 INSERT 와 초기 상태 INSERT 는 발생함
         verify(examRepository, times(1)).save(any(Exam.class));
         verify(examStatusRepository, times(1)).save(any(ExamStatus.class));

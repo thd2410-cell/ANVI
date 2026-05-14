@@ -95,10 +95,10 @@ class ExamineeControllerTest {
     }
 
     @Test
-    @DisplayName("응시자 등록 시 정원 초과면 400 EXAMINEE-003 으로 매핑.")
-    void register_Full_ReturnsEXAMINEE_003() throws Exception {
+    @DisplayName("응시자 등록 시 종료/취소된 시험이면 400 EXAMINEE-004 으로 매핑.")
+    void register_NotRegistrable_ReturnsEXAMINEE_004() throws Exception {
         when(examineeService.register(eq(PROCTOR_ID), eq(EXAM_ID), any()))
-                .thenThrow(new BusinessException(ErrorCode.EXAMINEE_EXAM_FULL));
+                .thenThrow(new BusinessException(ErrorCode.EXAMINEE_EXAM_NOT_REGISTRABLE));
 
         mockMvc.perform(post("/api/v1/web/exam/10/examinee")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -106,7 +106,7 @@ class ExamineeControllerTest {
                                 { "name": "홍", "email": "h@s.com" }
                                 """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("EXAMINEE-003"));
+                .andExpect(jsonPath("$.code").value("EXAMINEE-004"));
     }
 
     @Test
