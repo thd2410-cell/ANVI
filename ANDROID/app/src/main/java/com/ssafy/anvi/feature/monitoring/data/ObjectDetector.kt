@@ -45,6 +45,11 @@ class ObjectDetector(
     // 인스턴스에서 함께 보관하다가 close() 에서 일괄 해제한다.
     private var ownedDelegates: List<AutoCloseable> = emptyList()
 
+    // detectBlocking 의 native run() 과 close() 가 동시에 실행되지 못하게 직렬화.
+    // 화면 종료 시 다른 스레드에서 진행 중인 추론이 native interpreter destroy 와 겹치면
+    // libtensorflowlite_jni.so 안에서 SIGSEGV 가 발생해 앱이 silent 하게 죽는다 (use-after-close).
+    private val inferenceLock = Any()
+
     var onDetections: ((List<DetectionResult>) -> Unit)? = null
 
     init {
@@ -217,8 +222,13 @@ class ObjectDetector(
         // 출력 텐서 버퍼 할당 후 엔진 추론(Inference) 실행
         // [배치 크기 1, 최대 박스 300개, 좌표 및 확률 데이터 6개]
         val outputBuffer = Array(1) { Array(300) { FloatArray(6) } }
-        
-        interpreter?.run(byteBuffer, outputBuffer)
+
+        // native run() 은 close() 와 직렬화. close() 가 진행 중이거나 끝났으면 즉시 반환해
+        // closed interpreter 에 접근하지 않는다 (use-after-close 방지).
+        synchronized(inferenceLock) {
+            val interp = interpreter ?: return emptyList()
+            interp.run(byteBuffer, outputBuffer)
+        }
 
         // NMS(Non-Maximum Suppression) 이후의 최종 결과 파싱
         val detections = outputBuffer[0]
@@ -262,9 +272,12 @@ class ObjectDetector(
     }
 
     fun close() {
-        interpreter?.close()
-        interpreter = null
-        ownedDelegates.forEach { runCatching { it.close() } }
-        ownedDelegates = emptyList()
+        // 진행 중인 native run() 이 끝나기를 기다린 뒤 close → 동시 destroy 방지.
+        synchronized(inferenceLock) {
+            interpreter?.close()
+            interpreter = null
+            ownedDelegates.forEach { runCatching { it.close() } }
+            ownedDelegates = emptyList()
+        }
     }
 }
