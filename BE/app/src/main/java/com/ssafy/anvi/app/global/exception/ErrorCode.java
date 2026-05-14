@@ -21,6 +21,7 @@ public enum ErrorCode {
     EXAM_CANCELLED(HttpStatus.FORBIDDEN, "EXAM-002", "취소된 시험입니다."),
     EXAM_NOT_ADMITTED(HttpStatus.FORBIDDEN, "EXAM-003", "아직 입장 허용 시간이 되지 않았습니다."),
     EXAM_ENDED(HttpStatus.FORBIDDEN, "EXAM-004", "이미 종료된 시험입니다."),
+    EXAM_ALREADY_STARTED(HttpStatus.FORBIDDEN, "EXAM-006", "이미 시작된 시험입니다."),
 
     // Examinee
     EXAMINEE_NOT_FOUND(HttpStatus.UNAUTHORIZED, "EXAMINEE-001", "PIN 코드가 올바르지 않습니다."),
