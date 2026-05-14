@@ -30,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,7 +70,10 @@ import com.ssafy.anvi.feature.monitoring.data.Stage
 import com.ssafy.anvi.feature.monitoring.data.remote.DetectionLogApi
 import com.ssafy.anvi.feature.monitoring.ui.component.ProctoringDebugOverlay
 import com.ssafy.anvi.feature.monitoring.vlm_test.VlmViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * 시험 진행 메인 화면 — 응시자가 시험을 보는 동안 백그라운드에서 부정행위 감시 파이프라인이 돈다.
@@ -160,6 +164,16 @@ fun ExamMainScreen(
     val pipelineState by pipeline.state.collectAsState()
     val coroutineScope = rememberCoroutineScope()
     var showDebugDialog by remember { mutableStateOf(false) }
+    // 다이얼로그가 열릴 때마다 1회 IO 로 모델 파일 상태를 갱신.
+    // 릴리즈 빌드는 run-as 가 막혀서 adb 로 파일 확인이 불가 — 화면에 직접 노출하기 위함.
+    var modelFileInfo by remember { mutableStateOf<ModelFileInfo?>(null) }
+    LaunchedEffect(showDebugDialog) {
+        if (showDebugDialog) {
+            modelFileInfo = withContext(Dispatchers.IO) {
+                inspectModelFile(context)
+            }
+        }
+    }
 
     // 모델 다운로드는 MainActivity.onCreate 의 ModelPreloader 가 책임진다.
     // 여기서는 READY 가 된 시점에만 VLM init 을 트리거 — 시험에 들어왔을 때
@@ -230,7 +244,9 @@ fun ExamMainScreen(
             ProctoringDiagnosticDialog(
                     state = pipelineState,
                     vlmReady = vlmViewModel.vlmEngine.isReady,
+                    vlmInitializing = vlmViewModel.isInitializing,
                     modelStateLabel = modelState.name,
+                    modelFileInfo = modelFileInfo,
                     onDismiss = { showDebugDialog = false },
             )
         }
@@ -283,7 +299,9 @@ fun ExamMainScreen(
 private fun ProctoringDiagnosticDialog(
         state: com.ssafy.anvi.feature.monitoring.data.ProctoringPipelineState,
         vlmReady: Boolean,
+        vlmInitializing: Boolean,
         modelStateLabel: String,
+        modelFileInfo: ModelFileInfo?,
         onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -292,7 +310,37 @@ private fun ProctoringDiagnosticDialog(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
                     Text("VLM Ready: $vlmReady")
+                    Text(
+                            text = "초기화 진행 중: $vlmInitializing",
+                            color = if (vlmInitializing) AppColors.primary else AppColors.textPrimary,
+                    )
                     Text("모델 상태: $modelStateLabel")
+                    if (modelFileInfo == null) {
+                        Text("모델 파일: 확인 중...", fontSize = 12.sp)
+                    } else if (!modelFileInfo.exists) {
+                        Text(
+                                text = "모델 파일: 존재하지 않음",
+                                color = AppColors.errorText,
+                                fontSize = 12.sp,
+                        )
+                    } else {
+                        // 정상 모델은 ~2.5GB. 그보다 훨씬 작으면 HTML 에러 페이지일 가능성 높음.
+                        val suspicious = modelFileInfo.sizeBytes < 2_000_000_000L
+                        Text(
+                                text = "모델 파일 크기: ${modelFileInfo.sizeBytes} bytes" +
+                                        if (suspicious) " (비정상)" else "",
+                                color = if (suspicious) AppColors.errorText else AppColors.textPrimary,
+                                fontSize = 12.sp,
+                        )
+                        modelFileInfo.preview?.let {
+                            Text(
+                                    text = "내용 미리보기: $it",
+                                    color = AppColors.errorText,
+                                    fontSize = 12.sp,
+                            )
+                        }
+                    }
+                    HorizontalDivider()
                     Text("현재 단계: ${state.stage}")
                     Text("전송 성공: ${state.sentCount}건")
                     Text(
@@ -325,6 +373,32 @@ private fun ProctoringDiagnosticDialog(
                 TextButton(onClick = onDismiss) { Text("닫기") }
             },
     )
+}
+
+/**
+ * 진단 다이얼로그가 1회 IO 로 모델 파일 상태를 가져올 때 쓰는 스냅샷.
+ * release 빌드는 `adb run-as` 가 막혀 있어 잘못 다운로드된 파일 내용을 화면에 직접 보여주기 위함.
+ */
+private data class ModelFileInfo(
+        val exists: Boolean,
+        val sizeBytes: Long,
+        /** HTML 에러 페이지처럼 작은 파일(< 10KB) 인 경우에만 채워짐. 정상 모델은 너무 커서 미리보기 의미 없음. */
+        val preview: String?,
+)
+
+private const val MODEL_FILE_NAME = "gemma-4-E2B-it.litertlm"
+private const val MODEL_PREVIEW_THRESHOLD_BYTES = 10_000L
+
+private fun inspectModelFile(context: Context): ModelFileInfo {
+    val file = File(context.filesDir, MODEL_FILE_NAME)
+    if (!file.exists()) return ModelFileInfo(exists = false, sizeBytes = 0L, preview = null)
+    val size = file.length()
+    val preview = if (size in 1..MODEL_PREVIEW_THRESHOLD_BYTES) {
+        runCatching { file.readText().take(300) }.getOrNull()
+    } else {
+        null
+    }
+    return ModelFileInfo(exists = true, sizeBytes = size, preview = preview)
 }
 
 @Composable

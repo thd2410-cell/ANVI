@@ -109,13 +109,16 @@ object ModelPreloader {
     }
 
     private fun mapState(info: WorkInfo?, appContext: Context): State {
-        // 파일 검증이 가장 신뢰 가능 — 작업 상태와 무관하게 정상 크기면 READY.
+        // 파일 검증이 유일한 신뢰 가능한 신호 — 정상 크기면 READY.
+        // 과거에는 WorkInfo.SUCCEEDED 도 READY 로 매핑했지만, ModelDownloader 가 HTML 에러 페이지를
+        // 정상 다운로드로 잘못 보고하던 케이스에서 파일이 깨져 있어도 READY 가 나와 오진 발생함.
+        // 이제는 항상 파일 크기로만 READY 판정 (downloader 의 검증 강화와 짝).
         if (modelFileReady(appContext)) return State.READY
 
         return when (info?.state) {
             WorkInfo.State.RUNNING -> State.DOWNLOADING
             WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> State.CHECKING
-            WorkInfo.State.SUCCEEDED -> State.READY
+            WorkInfo.State.SUCCEEDED -> State.FAILED // 파일 검증 실패한 SUCCEEDED 는 사실상 실패
             WorkInfo.State.FAILED, WorkInfo.State.CANCELLED -> State.FAILED
             null -> State.CHECKING
         }
