@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
@@ -62,16 +63,21 @@ import com.ssafy.anvi.core.ui.BackCircleButton
 // DeviceCheckScreen 의 BASE 값과 동일하게 잡아 두 화면이 같은 스케일 곡선을 따른다.
 private const val ENTRY_BASE_WIDTH_DP = 480f
 private const val ENTRY_BASE_HEIGHT_DP = 1040f
+private const val EXAM_CANCELLED = "EXAM-002"
+private const val EXAM_ENDED = "EXAM-004"
+private const val EXAM_ALREADY_STARTED = "EXAM-006"
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AnviPinInputScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
+    errorCode: String? = null,
     errorMessage: String? = null,
     isLoading: Boolean = false,
     showMockEntryButton: Boolean = false,
     onMockEntryClick: () -> Unit = {},
+    onBlockedHome: () -> Unit = {},
     onEnterExamClick: (String) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
@@ -88,6 +94,7 @@ fun AnviPinInputScreen(
     val topBarButtonSize = (AppSpacing.giant * layoutScale).coerceAtLeast(AppSpacing.xlPlus)
 
     val clipboardManager = LocalClipboardManager.current
+    val blockedMessage = blockedDialogMessage(errorCode)
     val pasteFromClipboard: () -> Unit = {
         val raw = clipboardManager.getText()?.text.orEmpty()
         val digitsOnly = raw.filter { it.isDigit() }.take(6)
@@ -166,7 +173,7 @@ fun AnviPinInputScreen(
                 horizontalArrangement = Arrangement.Center
             ) {
                 Column {
-                    if (errorMessage != null) {
+                    if (errorMessage != null && blockedMessage == null) {
                         Text(
                             text = errorMessage,
                             color = Color(0xFFD32F2F),
@@ -278,6 +285,23 @@ fun AnviPinInputScreen(
                 }
             )
         }
+    }
+
+    if (blockedMessage != null) {
+        AlertDialog(
+            onDismissRequest = onBlockedHome,
+            title = {
+                Text(text = "시험 입장 불가")
+            },
+            text = {
+                Text(text = blockedMessage)
+            },
+            confirmButton = {
+                TextButton(onClick = onBlockedHome) {
+                    Text(text = "확인")
+                }
+            },
+        )
     }
 }
 
@@ -482,10 +506,65 @@ private fun AnviPinInputScreenMockPreview() {
     }
 }
 
+@Preview(
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    device = PHONE_6_1_INCH,
+    name = "PIN Input - Blocked Started (6.1\")",
+)
+@Composable
+private fun AnviPinInputScreenBlockedStartedPreview() {
+    ANVITheme(dynamicColor = false) {
+        AnviPinInputScreen(
+            onBack = {},
+            errorCode = EXAM_ALREADY_STARTED,
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    device = PHONE_6_1_INCH,
+    name = "PIN Input - Blocked Ended (6.1\")",
+)
+@Composable
+private fun AnviPinInputScreenBlockedEndedPreview() {
+    ANVITheme(dynamicColor = false) {
+        AnviPinInputScreen(
+            onBack = {},
+            errorCode = EXAM_ENDED,
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    device = PHONE_6_1_INCH,
+    name = "PIN Input - Blocked Cancelled (6.1\")",
+)
+@Composable
+private fun AnviPinInputScreenBlockedCancelledPreview() {
+    ANVITheme(dynamicColor = false) {
+        AnviPinInputScreen(
+            onBack = {},
+            errorCode = EXAM_CANCELLED,
+        )
+    }
+}
+
 // DeviceCheckScreen 과 동일 공식 — lineHeight가 NaN일 때만 fontSize 와 함께 스케일한다.
 private fun TextStyle.scaled(scale: Float): TextStyle {
     val normalizedScale = scale.coerceIn(0.84f, 1.18f)
     val scaledFontSize = if (fontSize.value.isNaN()) fontSize else (fontSize.value * normalizedScale).sp
     val scaledLineHeight = if (lineHeight.value.isNaN()) lineHeight else (lineHeight.value * normalizedScale).sp
     return copy(fontSize = scaledFontSize, lineHeight = scaledLineHeight)
+}
+
+private fun blockedDialogMessage(code: String?): String? = when (code) {
+    EXAM_ALREADY_STARTED -> "이미 시작된 시험입니다.\n시험에 재입장할 수 없습니다."
+    EXAM_ENDED -> "이미 종료된 시험입니다."
+    EXAM_CANCELLED -> "취소된 시험입니다."
+    else -> null
 }

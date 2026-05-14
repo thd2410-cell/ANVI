@@ -2,6 +2,7 @@ package com.ssafy.anvi.feature.entry.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ssafy.anvi.feature.entry.data.repository.EntryAuthException
 import com.ssafy.anvi.feature.entry.data.repository.EntryAuthRepository
 import com.ssafy.anvi.feature.entry.data.repository.EntryAuthRepositoryImpl
 import com.ssafy.anvi.feature.entry.data.session.ExamEntrySessionStore
@@ -27,7 +28,8 @@ class ExamEntryLoginViewModel(
             _uiState.update {
                 it.copy(
                     isLoading = true,
-                    errorMessage = null
+                    errorCode = null,
+                    errorMessage = null,
                 )
             }
 
@@ -39,25 +41,28 @@ class ExamEntryLoginViewModel(
                         examId = response.examId,
                         examTitle = response.examTitle,
                         scheduledStart = response.scheduledStart,
-                        scheduledEnd = response.scheduledEnd
+                        scheduledEnd = response.scheduledEnd,
                     )
                     ExamEntrySessionStore.save(session)
 
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            errorCode = null,
                             errorMessage = null,
-                            session = session
+                            session = session,
                         )
                     }
                     onSuccess()
                 }
                 .onFailure { throwable ->
+                    val errorCode = (throwable as? EntryAuthException)?.errorCode
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            errorCode = errorCode,
                             errorMessage = throwable.message ?: "로그인에 실패했습니다.",
-                            session = null
+                            session = null,
                         )
                     }
                 }
@@ -65,7 +70,7 @@ class ExamEntryLoginViewModel(
     }
 
     fun clearError() {
-        _uiState.update { it.copy(errorMessage = null) }
+        _uiState.update { it.copy(errorCode = null, errorMessage = null) }
     }
 
     fun clearSession() {
@@ -73,8 +78,9 @@ class ExamEntryLoginViewModel(
         _uiState.update {
             it.copy(
                 isLoading = false,
+                errorCode = null,
                 errorMessage = null,
-                session = null
+                session = null,
             )
         }
     }

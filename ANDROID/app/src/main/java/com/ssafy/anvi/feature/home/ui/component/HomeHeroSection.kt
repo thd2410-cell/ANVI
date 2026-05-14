@@ -265,7 +265,7 @@ private fun DashboardCard() {
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                DetailBar("입실 확인", 0.72f, Color(0xFFFFD6D1))
+                DetailBar("입장 확인", 0.72f, Color(0xFFFFD6D1))
                 DetailBar("신원 확인", 0.56f, Color(0xFFE8F8EC))
                 DetailBar("환경 촬영", 0.44f, Color(0xFFFFF0D9))
             }
