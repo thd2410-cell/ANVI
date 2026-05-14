@@ -56,10 +56,10 @@ build_and_deploy_apk:
     - base64 -d $RELEASE_KEYSTORE > ANDROID/anvi-release-key.jks
     - |
       cat > ANDROID/local.properties <<EOF
-      apiBaseUrl=https://anvi.info/
+      apiBaseUrl=$API_BASE_URL
       releaseStoreFile=$(pwd)/ANDROID/anvi-release-key.jks
       releaseStorePassword=$RELEASE_STORE_PASSWORD
-      releaseKeyAlias=anvi
+      releaseKeyAlias=$RELEASE_KEY_ALIAS
       releaseKeyPassword=$RELEASE_KEY_PASSWORD
       EOF
   script:
