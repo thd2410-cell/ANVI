@@ -1,4 +1,4 @@
-package com.ssafy.anvi.feature.surroundings.ui
+﻿package com.ssafy.anvi.feature.surroundings.ui
 
 import android.app.Activity
 import android.content.Context
@@ -199,6 +199,7 @@ private fun ReadyOverlay(onStart: () -> Unit) {
                     style = AppTypographyTokens.bodyStrong,
                 )
             }
+
         }
     }
 }
@@ -285,13 +286,13 @@ private fun CaptureCountPill(
 
 private fun resolveGuideMessage(state: EnvironmentScanUiState): String = when {
     state.isComplete -> "촬영이 완료되었습니다. 분석 페이지로 이동합니다."
-    !state.sensorAvailable -> "이 기기는 회전 센서를 지원하지 않아요."
+    !state.sensorAvailable -> "이 기기는 회전 센서를 지원하지 않습니다."
     state.tooQuickWarning -> "너무 빠릅니다. 직접 몸을 천천히 돌려주세요."
     state.tooFast -> "조금 더 천천히 돌려주세요."
     state.reverseWarning -> "처음 방향으로 다시 돌려주세요."
     state.unstable -> "기기를 수평으로 유지해주세요."
     state.justReset -> "방향이 바뀌어 다시 시작합니다."
-    else -> "오른쪽으로 카메라를 돌려주세요"
+    else -> "오른쪽으로 카메라를 돌려주세요."
 }
 
 @Composable

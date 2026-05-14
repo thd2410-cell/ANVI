@@ -68,6 +68,8 @@ private const val HOME_BASE_HEIGHT_DP = 1040f
 fun HomeScreen(
     modifier: Modifier = Modifier,
     onExamStartClick: () -> Unit = {},
+    showResumeExamButton: Boolean = false,
+    onResumeExamClick: () -> Unit = {},
     onDeviceCheckClick: () -> Unit = {},
     onIdentityCardClick: () -> Unit = {},
     onEnvironmentClick: () -> Unit = {},
@@ -179,7 +181,7 @@ fun HomeScreen(
                             end = horizontalPadding,
                             top = contentTopPadding,
                             bottom = contentBottomPadding,
-                        ),
+                    ),
                     verticalArrangement = Arrangement.spacedBy(sectionSpacing),
                 ) {
                     Column(
@@ -225,14 +227,18 @@ fun HomeScreen(
             }
 
             ExamStartBanner(
-                title = "시험 시작하기",
-                subtitle = "QR 코드 또는 URL 링크로 시험에 바로 접속하세요.",
+                title = if (showResumeExamButton) "진행 중인 시험 입장하기" else "시험 시작하기",
+                subtitle = if (showResumeExamButton) {
+                    "사전 점검이 완료된 시험으로 다시 입장합니다."
+                } else {
+                    "QR 코드 또는 URL 링크로 시험에 바로 접속하세요."
+                },
                 scale = layoutScale,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = horizontalPadding)
                     .offset(y = examBannerOffset),
-                onClick = onExamStartClick,
+                onClick = if (showResumeExamButton) onResumeExamClick else onExamStartClick,
             )
         }
     }
@@ -312,5 +318,15 @@ private fun HomeScreenS24PlusPreview() {
 private fun HomeScreenLargePreview() {
     ANVITheme(dynamicColor = false) {
         HomeScreen()
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFFFFFFF, widthDp = 412, heightDp = 915, name = "Home Resume")
+@Composable
+private fun HomeScreenResumePreview() {
+    ANVITheme(dynamicColor = false) {
+        HomeScreen(
+            showResumeExamButton = true,
+        )
     }
 }

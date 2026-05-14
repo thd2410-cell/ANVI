@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +45,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ssafy.anvi.core.ai.ModelDownloader
 import com.ssafy.anvi.core.ai.face.FaceReferenceStore
@@ -62,10 +66,14 @@ import com.ssafy.anvi.feature.identity.ui.ocr.OcrResultRoute
 import com.ssafy.anvi.feature.identity.ui.IdentityVerificationRoute
 import com.ssafy.anvi.feature.identity.viewmodel.IdentityPrecheckViewModel
 import com.ssafy.anvi.feature.identity.viewmodel.IdentityVerificationViewModel
+import com.ssafy.anvi.feature.monitoring.data.remote.ExamSseClient
+import com.ssafy.anvi.feature.monitoring.data.remote.OkHttpExamSseClient
+import com.ssafy.anvi.feature.monitoring.model.ExamSseEvent
 import com.ssafy.anvi.feature.monitoring.ui.ExamEndScreen
 import com.ssafy.anvi.feature.monitoring.ui.ExamMainScreen
 import com.ssafy.anvi.feature.monitoring.ui.ExamWaitingScreen
 import com.ssafy.anvi.feature.monitoring.ui.MonitoringScreen
+import com.ssafy.anvi.feature.monitoring.viewmodel.HeartbeatViewModel
 import com.ssafy.anvi.feature.entry.ui.AnviPinInputScreen
 import com.ssafy.anvi.feature.entry.ui.QrRegistrationScreen
 import com.ssafy.anvi.feature.entry.ui.UrlDirectInputScreen
@@ -76,11 +84,16 @@ import com.ssafy.anvi.feature.entry.model.ExamEntrySession
 import com.ssafy.anvi.feature.entry.viewmodel.AiDelegateViewModel
 import com.ssafy.anvi.feature.entry.viewmodel.ExamEntryLoginViewModel
 import com.ssafy.anvi.feature.monitoring.data.ObjectDetector
+import com.ssafy.anvi.feature.entry.viewmodel.DeviceStatusViewModel
+import com.ssafy.anvi.feature.entry.viewmodel.PrecheckResumeViewModel
 import com.ssafy.anvi.feature.monitoring.ui.ProctoringPipelineTestScreen
 import com.ssafy.anvi.feature.monitoring.vlm_test.VlmTestScreen
 import com.ssafy.anvi.feature.privacy.ui.FaceBlurTestScreen
 import kotlinx.coroutines.launch
 import java.io.File
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
     private var deepLinkUrl by mutableStateOf<String?>(null)
@@ -159,6 +172,12 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
     val environmentPrecheckUiState by environmentPrecheckViewModel.uiState.collectAsState()
     val cameraPrecheckViewModel: CameraPrecheckViewModel = viewModel()
     val cameraPrecheckUiState by cameraPrecheckViewModel.uiState.collectAsState()
+    val precheckResumeViewModel: PrecheckResumeViewModel = viewModel()
+    val precheckResumeUiState by precheckResumeViewModel.uiState.collectAsState()
+    val deviceStatusViewModel: DeviceStatusViewModel = viewModel()
+    val deviceStatusUiState by deviceStatusViewModel.uiState.collectAsState()
+    val heartbeatViewModel: HeartbeatViewModel = viewModel()
+    val examSseClient = remember { OkHttpExamSseClient() }
     // 사용자가 시험 입장인지 단독 점검을 실행하는지 저장.
     var precheckFlowMode by rememberSaveable { mutableStateOf(PrecheckFlowMode.Standalone) }
     var enteredAccessUrl by rememberSaveable { mutableStateOf("") }
@@ -172,6 +191,9 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
     var verifiedBirthDate by rememberSaveable { mutableStateOf("990101") }
     var verifiedFaceMatched by rememberSaveable { mutableStateOf(false) }
     var hasRequestedStartupCameraPermission by rememberSaveable { mutableStateOf(false) }
+    var hasSentDevPau by rememberSaveable { mutableStateOf(false) }
+    var hasSentDevCon by rememberSaveable { mutableStateOf(false) }
+    var hasSentDevCmp by rememberSaveable { mutableStateOf(false) }
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
         onResult = { hasRequestedStartupCameraPermission = true }
@@ -205,8 +227,78 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
         identityPassed = false
         isMockExamEntry = false
         scheduledStartMillis = 0L
+        hasSentDevPau = false
+        hasSentDevCon = false
+        hasSentDevCmp = false
         examEntryLoginViewModel.clearSession()
         deviceCheckApiViewModel.clearError()
+        deviceStatusViewModel.clearError()
+        heartbeatViewModel.stopHeartbeat()
+        heartbeatViewModel.clearError()
+    }
+
+    // ExamWaiting에서 이탈하면 사전점검 완료 상태를 유지하지 않고 URL/QR부터 다시 시작하게 만든다.
+    fun leaveExamWaitingToHome() {
+        resetIdentityFlow()
+        resetExamEntryFlow()
+        precheckResumeViewModel.resetState()
+        precheckFlowMode = PrecheckFlowMode.Standalone
+        destination = TestDestination.Home
+    }
+
+    fun updateCurrentDeviceStatus(code: String, onSuccess: () -> Unit = {}) {
+        val session = examEntrySession
+        val deviceId = session?.deviceId
+
+        if (session == null || deviceId == null || isMockExamEntry || session.accessToken.isBlank()) {
+            onSuccess()
+            return
+        }
+
+        deviceStatusViewModel.updateDeviceStatus(
+            accessToken = session.accessToken,
+            deviceId = deviceId,
+            code = code,
+            onSuccess = onSuccess,
+        )
+    }
+
+    fun markExamPaused() {
+        if (hasSentDevPau || hasSentDevCmp) return
+
+        hasSentDevPau = true
+        hasSentDevCon = false
+        updateCurrentDeviceStatus(code = "DEV_PAU")
+    }
+
+    fun markExamConnected() {
+        if (hasSentDevCmp || hasSentDevCon) return
+
+        val shouldReconnect =
+            hasSentDevPau || deviceStatusUiState.lastSentCode == "DEV_DIS"
+
+        if (!shouldReconnect) return
+
+        hasSentDevCon = true
+        updateCurrentDeviceStatus(
+            code = "DEV_CON",
+            onSuccess = {
+                hasSentDevPau = false
+            },
+        )
+    }
+
+    fun markExamCompleted(onSuccess: () -> Unit = {}) {
+        if (hasSentDevCmp) {
+            onSuccess()
+            return
+        }
+
+        hasSentDevCmp = true
+        updateCurrentDeviceStatus(
+            code = "DEV_CMP",
+            onSuccess = onSuccess,
+        )
     }
 
     fun startMockExamEntry() {
@@ -247,7 +339,192 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
         }
     }
 
-    BackHandler(enabled = destination != TestDestination.Launcher) {
+    fun parseScheduledStartMillis(scheduledStart: String): Long? {
+        return runCatching {
+            OffsetDateTime.parse(scheduledStart).toInstant().toEpochMilli()
+        }.recoverCatching {
+            LocalDateTime.parse(scheduledStart)
+                .atZone(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli()
+        }.getOrNull()
+    }
+
+    fun moveToExamByScheduledStart(session: ExamEntrySession) {
+        val startMillis = parseScheduledStartMillis(session.scheduledStart) ?: return
+
+        if (System.currentTimeMillis() >= startMillis) {
+            destination = TestDestination.ExamMain
+        } else {
+            scheduledStartMillis = startMillis
+            destination = TestDestination.ExamWaiting
+        }
+    }
+
+    fun startHeartbeatForCurrentExam() {
+        val session = examEntrySession
+        val deviceId = session?.deviceId
+
+        if (
+            session == null ||
+            deviceId == null ||
+            isMockExamEntry ||
+            session.accessToken.isBlank()
+        ) {
+            return
+        }
+
+        heartbeatViewModel.startHeartbeat(
+            accessToken = session.accessToken,
+            deviceId = deviceId,
+        )
+    }
+
+    val resumeExamAction: () -> Unit = {
+        val session = examEntrySession
+        if (session != null) {
+            moveToExamByScheduledStart(session)
+        }
+    }
+
+    val shouldKeepExamSseConnected = remember(
+        destination,
+        precheckFlowMode,
+        isMockExamEntry,
+        examEntrySession?.accessToken,
+        examEntrySession?.examId
+    ) {
+        precheckFlowMode == PrecheckFlowMode.ExamEntry &&
+            !isMockExamEntry &&
+            examEntrySession?.accessToken?.isNotBlank() == true &&
+            (examEntrySession?.examId ?: -1) > 0 &&
+            (
+                destination == TestDestination.ExamWaiting ||
+                    destination == TestDestination.ExamMain
+                )
+    }
+
+    // 안드로이드 홈/최근 앱으로 빠지는 경우에는 팝업을 띄울 수 없으므로 즉시 대기 세션을 초기화한다.
+    DisposableEffect(destination, context) {
+        val lifecycleOwner = context as? LifecycleOwner
+        if (lifecycleOwner == null || destination != TestDestination.ExamWaiting) {
+            onDispose { }
+        } else {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP && destination == TestDestination.ExamWaiting) {
+                    leaveExamWaitingToHome()
+                }
+            }
+
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+            }
+        }
+    }
+
+    DisposableEffect(
+        shouldKeepExamSseConnected,
+        examEntrySession?.accessToken,
+        examEntrySession?.examId,
+    ) {
+        if (!shouldKeepExamSseConnected) {
+            examSseClient.disconnect()
+            onDispose { }
+        } else {
+            val session = examEntrySession
+
+            if (session == null || session.accessToken.isBlank() || session.examId <= 0) {
+                examSseClient.disconnect()
+                onDispose { }
+            } else {
+                // 시험 대기/진행 구간에서만 SSE를 유지한다.
+                // CONNECTED 는 연결 확인만 수행하고, 실제 화면 전이는 시험 이벤트에만 반응한다.
+                examSseClient.connect(
+                    accessToken = session.accessToken,
+                    examId = session.examId,
+                    listener = object : ExamSseClient.Listener {
+                        override fun onOpen() = Unit
+
+                        override fun onEvent(event: ExamSseEvent) {
+                            when (event) {
+                                is ExamSseEvent.Connected -> Unit
+
+                                is ExamSseEvent.ExamStarted -> {
+                                    startHeartbeatForCurrentExam()
+                                    destination = TestDestination.ExamMain
+                                }
+
+                                is ExamSseEvent.ExamCompleted -> {
+                                    heartbeatViewModel.stopHeartbeat()
+                                    destination = TestDestination.ExamEnd
+                                }
+
+                                is ExamSseEvent.ExamCancelled -> {
+                                    heartbeatViewModel.stopHeartbeat()
+                                    resetIdentityFlow()
+                                    resetExamEntryFlow()
+                                    precheckResumeViewModel.resetState()
+                                    precheckFlowMode = PrecheckFlowMode.Standalone
+                                    destination = TestDestination.Home
+                                }
+                            }
+                        }
+
+                        override fun onError(throwable: Throwable) = Unit
+
+                        override fun onClosed() = Unit
+                    }
+                )
+
+                onDispose {
+                    examSseClient.disconnect()
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(destination, examEntrySession?.deviceId, examEntrySession?.accessToken) {
+        // EXAM_STARTED 직후뿐 아니라, 이미 시작된 시험으로 바로 ExamMain 에 들어온 경우도 heartbeat 를 보장한다.
+        if (destination == TestDestination.ExamMain) {
+            startHeartbeatForCurrentExam()
+        } else if (
+            destination != TestDestination.ExamWaiting &&
+            destination != TestDestination.ExamMain
+        ) {
+            heartbeatViewModel.stopHeartbeat()
+        }
+    }
+
+    DisposableEffect(destination, context) {
+        val lifecycleOwner = context as? LifecycleOwner
+        if (lifecycleOwner == null || destination != TestDestination.ExamMain) {
+            onDispose { }
+        } else {
+            val observer = LifecycleEventObserver { _, event ->
+                if (destination != TestDestination.ExamMain) return@LifecycleEventObserver
+
+                when (event) {
+                    Lifecycle.Event.ON_START -> markExamConnected()
+                    Lifecycle.Event.ON_STOP -> markExamPaused()
+                    else -> Unit
+                }
+            }
+
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+            }
+        }
+    }
+
+    LaunchedEffect(destination, examEntrySession?.deviceId) {
+        if (destination == TestDestination.ExamEnd) {
+            markExamCompleted()
+        }
+    }
+
+    BackHandler(enabled = destination != rootDestination) {
         when (destination) {
             // release 빌드는 root=Home → 이 분기 미도달 (BackHandler disabled).
             // debug 빌드는 root=Launcher → Home 에서 뒤로가면 Launcher.
@@ -339,6 +616,36 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                 }
 
                 TestDestination.Home -> {
+                    LaunchedEffect(
+                        destination,
+                        precheckFlowMode,
+                        examEntrySession?.accessToken,
+                        examEntrySession?.deviceId
+                    ) {
+                        val session = examEntrySession
+
+                        if (
+                            precheckFlowMode != PrecheckFlowMode.ExamEntry ||
+                            isMockExamEntry ||
+                            session == null ||
+                            session.accessToken.isBlank() ||
+                            session.deviceId == null
+                        ) {
+                            precheckResumeViewModel.resetState()
+                            return@LaunchedEffect
+                        }
+
+                        precheckResumeViewModel.getPrecheck(
+                            accessToken = session.accessToken,
+                            deviceId = session.deviceId!!,
+                            onResetRequired = {
+                                resetIdentityFlow()
+                                resetExamEntryFlow()
+                                precheckFlowMode = PrecheckFlowMode.Standalone
+                            }
+                        )
+                    }
+
                     HomeScreen(
                         modifier = Modifier.fillMaxSize(),
                         onExamStartClick = {
@@ -348,6 +655,8 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                             resetExamEntryFlow()
                             destination = TestDestination.ExamQr
                         },
+                        showResumeExamButton = precheckResumeUiState.isResumeAvailable,
+                        onResumeExamClick = resumeExamAction,
                         onDeviceCheckClick = {
                             precheckFlowMode = PrecheckFlowMode.Standalone
                             destination = TestDestination.DeviceCheck
@@ -399,9 +708,10 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                                     "manufacturer" to Build.MANUFACTURER.orEmpty(),
                                     "brand" to Build.BRAND.orEmpty(),
                                     "sdkInt" to Build.VERSION.SDK_INT
-                                )
-                            )
-                        }
+            )
+        )
+    }
+
                     }
                     DeviceCheckScreen(
                         modifier = Modifier.fillMaxSize(),
@@ -706,8 +1016,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                         onCompletedHomeClick = {
                             val goToNext: () -> Unit = {
                                 if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
-                                    scheduledStartMillis = System.currentTimeMillis() + 10_000L
-                                    destination = TestDestination.ExamWaiting
+                                    examEntrySession?.let(::moveToExamByScheduledStart)
                                 } else {
                                     destination = TestDestination.Home
                                 }
@@ -746,9 +1055,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                         scheduledStartMillis = scheduledStartMillis,
                         onEnterExamClick = { destination = TestDestination.ExamMain },
                         onHomeClick = {
-                            resetIdentityFlow()
-                            resetExamEntryFlow()
-                            destination = TestDestination.Home
+                            leaveExamWaitingToHome()
                         }
                     )
                 }
@@ -816,6 +1123,8 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                     ExamEndScreen(
                         modifier = Modifier.fillMaxSize(),
                         onHomeClick = {
+                            resetIdentityFlow()
+                            resetExamEntryFlow()
                             destination = if (isMockFullFlow) TestDestination.Launcher else TestDestination.Home
                             isMockFullFlow = false
                         }

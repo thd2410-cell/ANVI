@@ -17,7 +17,7 @@ object NetworkClient {
     }
 
     // 공통 네트워크 설정을 적용한 OkHttpClient.
-    private val okHttpClient: OkHttpClient by lazy {
+    val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .addInterceptor(loggingInterceptor)
             .build()

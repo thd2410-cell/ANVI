@@ -47,6 +47,9 @@ build_and_deploy_apk:
     - chmod +x ANDROID/gradlew
     # google-services.json 파일 생성 (GitLab 기밀 변수 사용)
     - cp $GOOGLE_SERVICES_JSON ANDROID/app/google-services.json
+    # 운영 BASE_URL 을 local.properties 로 주입 → BuildConfig.API_BASE_URL 에 박힘
+    # nginx 가 https://anvi.info → http://anvi-app:9091 로 라우팅
+    - echo "apiBaseUrl=https://anvi.info/" > ANDROID/local.properties
   script:
     # 1. APK 빌드
     - cd ANDROID && ./gradlew assembleDebug

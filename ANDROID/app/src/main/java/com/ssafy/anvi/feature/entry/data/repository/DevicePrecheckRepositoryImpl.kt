@@ -9,8 +9,10 @@ import com.ssafy.anvi.feature.entry.data.dto.BatteryPrecheckRequest
 import com.ssafy.anvi.feature.entry.data.dto.CameraPrecheckRequest
 import com.ssafy.anvi.feature.entry.data.dto.DeviceRegisterRequest
 import com.ssafy.anvi.feature.entry.data.dto.DeviceRegisterResponse
+import com.ssafy.anvi.feature.entry.data.dto.DeviceStatusRequest
 import com.ssafy.anvi.feature.entry.data.dto.EnvironmentPrecheckRequest
 import com.ssafy.anvi.feature.entry.data.dto.IdentityPrecheckRequest
+import com.ssafy.anvi.feature.entry.data.dto.PrecheckDetailResponse
 import com.ssafy.anvi.feature.entry.data.remote.DevicePrecheckApi
 
 class DevicePrecheckRepositoryImpl(
@@ -161,6 +163,8 @@ class DevicePrecheckRepositoryImpl(
         }
     }
 
+    // TFLite 초기화가 끝난 직후 실제 사용된 delegate 를 서버에 알린다.
+    // delegate 는 "NPU" / "GPU" / "CPU" 중 하나. 그 외는 BE 가 400 으로 거부한다.
     override suspend fun updateAiDelegate(
         accessToken: String,
         deviceId: Int,
@@ -181,6 +185,76 @@ class DevicePrecheckRepositoryImpl(
             val parsedError = body ?: parseErrorBody(response.errorBody()?.string())
             val errorCode = parsedError?.code ?: "NETWORK-001"
             val errorMessage = parsedError?.message ?: "AI 추론 자원 정보를 저장하지 못했습니다."
+            throw EntryAuthException(errorCode = errorCode, message = errorMessage)
+        }
+    }
+
+    // 서버에 저장된 4단계 사전점검 결과를 읽어 와서 시험 입장 복구 가능 여부를 판단한다.
+    override suspend fun getPrecheck(
+        accessToken: String,
+        deviceId: Int
+    ): Result<PrecheckDetailResponse> {
+        return runCatching {
+            val response = api.getPrecheck(
+                authorization = "Bearer $accessToken",
+                deviceId = deviceId
+            )
+
+            val body = response.body()
+            if (response.isSuccessful && body?.success == true && body.data != null) {
+                return@runCatching body.data
+            }
+
+            val parsedError = body ?: parseErrorBody(response.errorBody()?.string())
+            val errorCode = parsedError?.code ?: "NETWORK-001"
+            val errorMessage = parsedError?.message ?: "사전 점검 조회 요청에 실패했습니다."
+            throw EntryAuthException(errorCode = errorCode, message = errorMessage)
+        }
+    }
+
+    override suspend fun updateDeviceStatus(
+        accessToken: String,
+        deviceId: Int,
+        code: String
+    ): Result<Unit> {
+        return runCatching {
+            val response = api.updateDeviceStatus(
+                authorization = "Bearer $accessToken",
+                deviceId = deviceId,
+                request = DeviceStatusRequest(code = code)
+            )
+
+            val body = response.body()
+            if (response.isSuccessful && body?.success == true) {
+                return@runCatching Unit
+            }
+
+            val parsedError = body ?: parseErrorBody(response.errorBody()?.string())
+            val errorCode = parsedError?.code ?: "NETWORK-001"
+            val errorMessage = parsedError?.message ?: "기기 상태 변경 요청에 실패했습니다."
+            throw EntryAuthException(errorCode = errorCode, message = errorMessage)
+        }
+    }
+
+    // 시험 시작 이후 연결 생존 신호를 주기적으로 보내기 위한 heartbeat 호출.
+    // 서버는 204 No Content 를 반환하므로 본문 없이 HTTP 성공 여부만 확인한다.
+    override suspend fun sendHeartbeat(
+        accessToken: String,
+        deviceId: Int,
+    ): Result<Unit> {
+        return runCatching {
+            val response = api.sendHeartbeat(
+                authorization = "Bearer $accessToken",
+                deviceId = deviceId,
+            )
+
+            if (response.isSuccessful) {
+                return@runCatching Unit
+            }
+
+            val parsedError = parseErrorBody(response.errorBody()?.string())
+            val errorCode = parsedError?.code ?: "NETWORK-001"
+            val errorMessage = parsedError?.message ?: "하트비트 전송에 실패했습니다."
             throw EntryAuthException(errorCode = errorCode, message = errorMessage)
         }
     }
