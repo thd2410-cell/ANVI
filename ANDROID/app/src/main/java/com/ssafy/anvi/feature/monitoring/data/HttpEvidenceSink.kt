@@ -18,8 +18,8 @@ import java.time.Instant
  * 실패: HTTP 4xx/5xx, 네트워크 오류 모두 [IOException] 으로 throw — `ProctoringPipeline`
  * 의 `runCatching` 가 잡아서 다음 감지 처리에 영향 주지 않음.
  *
- * @param accessToken JWT (현재는 BuildConfig.DEV_ACCESS_TOKEN 임시값, 추후 TokenStore 로 교체)
- * @param examineeId  서버 측 응시자 ID (현재는 BuildConfig.DEV_EXAMINEE_ID 임시값)
+ * @param accessToken JWT — PIN 로그인 응답에서 [ExamEntrySessionStore] 로 저장된 값.
+ * @param examineeId  서버 측 응시자 ID — 같은 로그인 응답에서 받은 값.
  */
 class HttpEvidenceSink(
     private val api: DetectionLogApi,
