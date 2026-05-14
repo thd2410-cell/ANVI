@@ -127,8 +127,17 @@ services:
     environment:
       TZ: Asia/Seoul
       JAVA_OPTS: "-Duser.timezone=Asia/Seoul"
-    env_file:
-      - .env
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      DB_URL: ${DB_URL}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_SENTINEL_MASTER: ${REDIS_SENTINEL_MASTER}
+      REDIS_SENTINEL_NODES: ${REDIS_SENTINEL_NODES}
+      AWS_ACCESS_KEY_ID: ${APP_AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${APP_AWS_SECRET_ACCESS_KEY}
+      AWS_REGION: ${AWS_REGION}
+      S3_BUCKET: ${S3_BUCKET}
     networks:
       - anvi-net
   
@@ -140,8 +149,24 @@ services:
     environment:
       TZ: Asia/Seoul
       JAVA_OPTS: "-Duser.timezone=Asia/Seoul"
-    env_file:
-      - .env
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
+      ANVI_BASE_URL: ${ANVI_BASE_URL}
+      DB_URL: ${DB_URL}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_SENTINEL_MASTER: ${REDIS_SENTINEL_MASTER}
+      REDIS_SENTINEL_NODES: ${REDIS_SENTINEL_NODES}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      MAIL_HOST: ${MAIL_HOST}
+      MAIL_PORT: ${MAIL_PORT}
+      MAIL_USERNAME: ${MAIL_USERNAME}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+      MAIL_FROM: ${MAIL_FROM}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME}
+      AWS_ACCESS_KEY_ID: ${WEB_AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${WEB_AWS_SECRET_ACCESS_KEY}
+      AWS_REGION: ${AWS_REGION}
+      S3_BUCKET: ${S3_BUCKET}
     networks:
       - anvi-net
 
