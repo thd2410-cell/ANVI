@@ -50,6 +50,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ssafy.anvi.core.ai.ModelDownloader
+import com.ssafy.anvi.core.ai.ModelPreloader
 import com.ssafy.anvi.core.ai.face.FaceReferenceStore
 import com.ssafy.anvi.core.designsystem.theme.ANVITheme
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
@@ -100,6 +101,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // VLM 모델(약 2.5GB)이 단말에 없으면 백그라운드에서 다운로드 시작.
+        // 이미 정상 크기로 존재하면 즉시 READY 로 전이 (no-op).
+        ModelPreloader.ensureDownloadStarted(this)
         deepLinkUrl = intent?.dataString
         enableEdgeToEdge()
         setContent {
