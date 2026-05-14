@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type UIEvent } from 'react';
-import { LuCalendarDays, LuChevronRight, LuClock3, LuClipboardList, LuFileText, LuUpload, LuUserPlus, LuUsers } from 'react-icons/lu';
+import { LuCalendarDays, LuChevronRight, LuClock3, LuClipboardList, LuFileText, LuUpload, LuUserPlus, LuUsers, LuX } from 'react-icons/lu';
 import * as XLSX from 'xlsx';
 
 import type { CreateExamExamineeFailure, CreateExamResponse, ProctorMeResponse, ReissueExamExamineePinResponse } from '@shared/api';
@@ -261,6 +261,7 @@ export function CreateExamPage({
   const [candidateSearchQuery, setCandidateSearchQuery] = useState('');
   const [pinReissueLoadingId, setPinReissueLoadingId] = useState<number | null>(null);
   const [visibleCandidateCount, setVisibleCandidateCount] = useState(CANDIDATE_BATCH_SIZE);
+  const [isFailureModalOpen, setIsFailureModalOpen] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState('');
   const [admissionLeadMinutes, setAdmissionLeadMinutes] = useState<30 | 15 | 0>(() => getInitialAdmissionLeadMinutes(initialExam, initialDetail ?? undefined));
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -287,15 +288,33 @@ export function CreateExamPage({
   );
   const visibleCandidates = filteredCandidates.slice(0, visibleCandidateCount);
   const hasMoreCandidates = visibleCandidateCount < filteredCandidates.length;
+  const submitExamineeFailures = submitResult?.examineeFailures ?? [];
+  const hasSubmitExamineeFailures = submitExamineeFailures.length > 0;
   const shouldShowSubmitResult =
     !isEditMode &&
     submitResult !== null &&
-    (candidates.length === 0 || (submitResult.examineeFailures?.length ?? 0) > 0);
+    candidates.length === 0;
 
   useEffect(() => {
     setVisibleCandidateCount(CANDIDATE_BATCH_SIZE);
     candidateListRef.current?.scrollTo({ top: 0 });
   }, [normalizedCandidateSearchQuery]);
+
+  useEffect(() => {
+    if (!isFailureModalOpen) {
+      return;
+    }
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsFailureModalOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', closeOnEscape);
+
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [isFailureModalOpen]);
 
   const calendarDays = useMemo(() => {
     const firstDay = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1);
@@ -403,6 +422,7 @@ export function CreateExamPage({
     setValidationError('');
     setTitleError('');
     setSubmitResult(null);
+    setIsFailureModalOpen(false);
 
     if (!title.trim()) {
       setTitleError('시험 제목을 입력해주세요.');
@@ -456,7 +476,11 @@ export function CreateExamPage({
         const hasFailures = (result.createdExam.examineeFailures?.length ?? 0) > 0;
 
         if (hasNoCandidates || hasFailures) {
+          if (hasFailures) {
+            window.alert('일부 응시자 등록에 실패했습니다.');
+          }
           setSubmitResult(result.createdExam);
+          setIsFailureModalOpen(hasFailures);
           return;
         }
 
@@ -543,11 +567,6 @@ export function CreateExamPage({
         {shouldShowSubmitResult ? (
           <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="space-y-4">
-              {(submitResult.examineeFailures?.length ?? 0) > 0 ? (
-                <div className="rounded-xl px-4 py-3 text-sm font-black text-amber-700">
-                  시험은 생성되었지만 일부 응시자 등록은 실패했습니다.
-                </div>
-              ) : null}
               {candidates.length === 0 ? (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-black text-amber-800">
                   응시자가 없는 상태로 시험이 생성되었습니다. 감독관 홈에서 응시자 등록 여부를 다시 확인해주세요.
@@ -563,20 +582,6 @@ export function CreateExamPage({
                   </button>
                 </div>
               </div>
-              {(submitResult.examineeFailures?.length ?? 0) > 0 ? (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-                  <p className="text-sm font-black text-amber-800">실패한 응시자 목록</p>
-                  <div className="mt-3 space-y-2">
-                    {submitResult.examineeFailures?.map((failure: CreateExamExamineeFailure) => (
-                      <div key={`${failure.index}-${failure.email}`} className="rounded-lg bg-white/80 px-3 py-2 text-sm text-amber-900">
-                        <p className="font-black">{failure.name}</p>
-                        <p>{failure.email}</p>
-                        <p>{failure.message}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
               <div className="flex justify-end">
                 <button
                   type="button"
@@ -945,6 +950,67 @@ export function CreateExamPage({
           </section>
         </div>
       </div>
+
+      {isFailureModalOpen && hasSubmitExamineeFailures ? (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 px-5 py-8"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="examinee-failure-modal-title"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setIsFailureModalOpen(false);
+            }
+          }}
+        >
+          <section className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-[0_24px_70px_rgba(15,23,42,0.22)]">
+            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
+              <div>
+                <h2 id="examinee-failure-modal-title" className="text-lg font-black text-slate-950">
+                  실패한 응시자
+                </h2>
+                <p className="mt-1 text-sm font-semibold text-slate-500">{submitExamineeFailures.length}명 등록 실패</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsFailureModalOpen(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                aria-label="닫기"
+                title="닫기"
+              >
+                <LuX className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+              <div className="space-y-3">
+                {submitExamineeFailures.map((failure: CreateExamExamineeFailure) => (
+                  <div key={`${failure.index}-${failure.email}`} className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-black text-slate-950">{failure.name}</p>
+                        <p className="mt-1 truncate text-sm font-semibold text-slate-500">{failure.email}</p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-black text-amber-700">실패</span>
+                    </div>
+                    <p className="mt-3 text-sm font-semibold leading-6 text-slate-700">{failure.message}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex shrink-0 justify-end border-t border-slate-100 px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setIsFailureModalOpen(false)}
+                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-black text-white transition hover:bg-slate-800"
+              >
+                확인
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </main>
   );
 }
