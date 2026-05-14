@@ -27,7 +27,7 @@ public interface ExamineeControllerDocs {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "성공"),
-            @ApiResponse(responseCode = "400", description = "COMMON-002 / EXAMINEE-003: 정원 초과 / EXAMINEE-004: 종료/취소된 시험"),
+            @ApiResponse(responseCode = "400", description = "COMMON-002 / EXAMINEE-004: 종료/취소된 시험"),
             @ApiResponse(responseCode = "401", description = AUTH_401_DESC),
             @ApiResponse(responseCode = "404", description = "EXAM-001: 해당 시험을 찾을 수 없습니다."),
             @ApiResponse(responseCode = "409", description = "EXAMINEE-006: 해당 시험에 이미 등록된 이메일입니다."),

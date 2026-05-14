@@ -19,7 +19,7 @@ import java.security.SecureRandom;
  *     해당 chore PR 머지 시 본 클래스에 catch 분기를 추가한다.
  *   - 그 전까지는 candidate collision 발생 시 log.warn 으로 운영팀이 빈도를 모니터링.
  *
- * 마진: maxExaminees 가 SMALLINT (최대 32,767) 이라 5회 재시도면 충분히 안전한 확률.
+ * 마진: 6자리 PIN 공간(1,000,000개)에서 일반적인 시험 규모라면 5회 재시도로 충분히 낮은 충돌 확률을 기대한다.
  */
 @Slf4j
 @Component
