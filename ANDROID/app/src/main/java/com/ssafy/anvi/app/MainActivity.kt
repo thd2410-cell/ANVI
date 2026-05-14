@@ -29,6 +29,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -53,7 +54,9 @@ import com.ssafy.anvi.core.ai.ModelDownloader
 import com.ssafy.anvi.core.ai.ModelPreloader
 import com.ssafy.anvi.core.ai.face.FaceReferenceStore
 import com.ssafy.anvi.core.designsystem.theme.ANVITheme
+import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
+import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
 import com.ssafy.anvi.feature.camerasetting.ui.CameraSettingRoute
 import com.ssafy.anvi.feature.camerasetting.viewmodel.CameraPrecheckViewModel
 import com.ssafy.anvi.feature.surroundings.ui.EnvironmentCaptureRoute
@@ -153,6 +156,19 @@ private enum class PrecheckFlowMode {
 
 @Composable
 private fun MainEntryPoint(deepLinkUrl: String?) {
+    // VLM 모델이 준비될 때까지 랜딩 화면으로 다른 모든 화면을 게이팅한다.
+    // 모바일 게임의 초기 다운로드 패턴 — READY 가 되어야 본문(Scaffold + 화면 전환)이 컴포즈된다.
+    val modelDownloadState by ModelPreloader.state.collectAsState()
+    val modelDownloadProgress by ModelPreloader.progress.collectAsState()
+    if (modelDownloadState != ModelPreloader.State.READY) {
+        LandingScreen(
+            state = modelDownloadState,
+            progress = modelDownloadProgress,
+            modifier = Modifier.fillMaxSize(),
+        )
+        return
+    }
+
     val context = LocalContext.current
     val isDebugBuild = remember(context) {
         (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
@@ -1379,6 +1395,92 @@ private fun ScreenContainer(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
             )
+        }
+    }
+}
+
+// VLM 모델이 준비되기 전에 노출되는 풀스크린 게이트 화면.
+// 모바일 게임의 초기 다운로드 페이지처럼, 본 화면(Home/Launcher)으로의 진입을 막는다.
+// READY 상태에서는 호출처에서 렌더링되지 않으므로 여기에서는 처리하지 않는다.
+@Composable
+private fun LandingScreen(
+    state: ModelPreloader.State,
+    progress: Int,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        color = AppColors.surface,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(AppSpacing.xxxl),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.lg),
+            ) {
+                Text(
+                    text = "ANVI",
+                    style = AppTypographyTokens.heroTitle,
+                    color = AppColors.primary,
+                )
+                Text(
+                    text = "AI 시험 감독 솔루션",
+                    style = AppTypographyTokens.bodySmall,
+                    color = AppColors.textSecondary,
+                )
+                Spacer(modifier = Modifier.height(AppSpacing.xxxl))
+
+                when (state) {
+                    ModelPreloader.State.DOWNLOADING -> {
+                        LinearProgressIndicator(
+                            progress = { progress.coerceIn(0, 100) / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = AppColors.primary,
+                            trackColor = AppColors.progressTrack,
+                        )
+                        Text(
+                            text = "AI 감독 모델 다운로드 중 — $progress%",
+                            style = AppTypographyTokens.bodySmall,
+                            color = AppColors.textPrimary,
+                        )
+                        Text(
+                            text = "최초 1회 약 2.5GB 다운로드입니다.",
+                            style = AppTypographyTokens.caption,
+                            color = AppColors.textSecondary,
+                        )
+                    }
+                    ModelPreloader.State.CHECKING -> {
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = AppColors.primary,
+                            trackColor = AppColors.progressTrack,
+                        )
+                        Text(
+                            text = "AI 감독 모델을 확인하고 있습니다",
+                            style = AppTypographyTokens.bodySmall,
+                            color = AppColors.textSecondary,
+                        )
+                    }
+                    ModelPreloader.State.FAILED -> {
+                        Text(
+                            text = "AI 감독 모델 다운로드에 실패했습니다",
+                            style = AppTypographyTokens.bodyMedium,
+                            color = AppColors.errorText,
+                        )
+                        Text(
+                            text = "네트워크를 확인해 주세요. 자동으로 재시도합니다.",
+                            style = AppTypographyTokens.bodySmall,
+                            color = AppColors.textSecondary,
+                        )
+                    }
+                    ModelPreloader.State.READY -> Unit
+                }
+            }
         }
     }
 }
