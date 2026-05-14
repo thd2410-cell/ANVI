@@ -34,7 +34,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.ssafy.anvi.BuildConfig
 import com.ssafy.anvi.R
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppRadius
@@ -138,6 +137,22 @@ fun CameraSettingScreen(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = AppSpacing.xxxl),
             )
+
+            // Detecting 단계에서도 강제 통과 — 노트북 탐지가 환경에 따라 안 되는 경우
+            // (운영자/테스트가 시험 입장 자체를 검증해야 할 때) 막힘 방지용.
+            Button(
+                onClick = onCompletedHomeClick,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(AppSpacing.lg),
+                colors = ButtonDefaults.buttonColors(containerColor = AppColors.errorText),
+            ) {
+                Text(
+                    text = "테스트로 다음 단계",
+                    color = AppColors.textInverse,
+                    style = AppTypographyTokens.bodyStrong,
+                )
+            }
         } else {
             ReadyOverlay(
                 onStart = {
@@ -186,18 +201,16 @@ private fun ReadyOverlay(
                 Text(text = "시작하기", style = AppTypographyTokens.bodyStrong)
             }
 
-            if (BuildConfig.DEBUG) {
-                Button(
-                    onClick = onTestPass,
-                    modifier = Modifier.padding(top = AppSpacing.sm),
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.errorText),
-                ) {
-                    Text(
-                        text = "테스트로 다음 단계",
-                        color = AppColors.textInverse,
-                        style = AppTypographyTokens.bodyStrong,
-                    )
-                }
+            Button(
+                onClick = onTestPass,
+                modifier = Modifier.padding(top = AppSpacing.sm),
+                colors = ButtonDefaults.buttonColors(containerColor = AppColors.errorText),
+            ) {
+                Text(
+                    text = "테스트로 다음 단계",
+                    color = AppColors.textInverse,
+                    style = AppTypographyTokens.bodyStrong,
+                )
             }
         }
     }
