@@ -4,6 +4,8 @@ import com.ssafy.anvi.web.domain.examinee.entity.Examinee;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -23,6 +25,18 @@ public interface ExamineeRepository extends JpaRepository<Examinee, Integer> {
      * Exam 목록 응답의 examineeCount 채움용. 페이지당 1회 호출 → 단순 count 로 시작.
      */
     long countByExamIdAndDeletedFalse(Integer examId);
+
+    /**
+     * 시험 IDs별 응시자 수 batch count.
+     */
+    @Query(value = """
+            SELECT e.exam_id, COUNT(*)
+            FROM examinee e
+            WHERE e.exam_id IN (:examIds)
+              AND e.deleted = false
+            GROUP BY e.exam_id
+            """, nativeQuery = true)
+    List<Object[]> countByExamIdsGroupByExamId(@Param("examIds") List<Integer> examIds);
 
     /**
      * PIN 충돌 검사.

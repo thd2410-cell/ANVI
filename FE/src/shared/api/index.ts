@@ -560,6 +560,7 @@ export function createExam(payload: CreateExamRequest) {
 export type UpdateExamRequest = {
   title: string;
   description: string | null;
+  admissionStartAt: string;
   scheduledStart: string;
   scheduledEnd: string;
   durationMinutes: number;

@@ -657,7 +657,8 @@ class ExamServiceTest {
                 .willReturn(page);
         given(examStatusRepository.findLatestByExamIds(List.of(EXAM_ID)))
                 .willReturn(List.<Object[]>of(new Object[]{EXAM_ID, ExamStatusCode.SCHEDULED.dbCode(), null}));
-        given(examineeRepository.countByExamIdAndDeletedFalse(EXAM_ID)).willReturn(3L);
+        given(examineeRepository.countByExamIdsGroupByExamId(List.of(EXAM_ID)))
+                .willReturn(List.<Object[]>of(new Object[]{EXAM_ID, 3L}));
 
         // When
         ExamResponseDto.ExamList result = examService.listByDate(PROCTOR_ID, LocalDate.of(2026, 5, 1), 0, 1);
@@ -686,6 +687,11 @@ class ExamServiceTest {
                         new Object[]{101, ExamStatusCode.SCHEDULED.dbCode(), null},
                         new Object[]{102, ExamStatusCode.IN_PROGRESS.dbCode(), null}
                 ));
+        given(examineeRepository.countByExamIdsGroupByExamId(List.of(101, 102)))
+                .willReturn(List.<Object[]>of(
+                        new Object[]{101, 5L},
+                        new Object[]{102, 4L}
+                ));
 
         // When
         ExamResponseDto.ExamCursorList result =
@@ -706,6 +712,8 @@ class ExamServiceTest {
                 .willReturn(List.of(e1));
         given(examStatusRepository.findLatestByExamIds(List.of(101)))
                 .willReturn(List.<Object[]>of(new Object[]{101, ExamStatusCode.SCHEDULED.dbCode(), null}));
+        given(examineeRepository.countByExamIdsGroupByExamId(List.of(101)))
+                .willReturn(List.<Object[]>of(new Object[]{101, 1L}));
 
         // When
         ExamResponseDto.ExamCursorList result =

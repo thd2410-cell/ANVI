@@ -81,8 +81,8 @@ class ReportServiceTest {
 
         // 모든 응시자가 CONFIRMED 감지 1건 이상 보유 — non-empty list 반환
         given(detectionLogRepository
-                .findByExamineeIdAndVerdictTrueAndDeletedFalseOrderByDetectedAtAsc(any()))
-                .willReturn(List.of(detectionLogRow()));
+                .findByExamineeIdInAndVerdictTrueAndDeletedFalseOrderByExamineeIdAscDetectedAtAsc(List.of(101, 102)))
+                .willReturn(List.of(detectionLogRow(e1), detectionLogRow(e2)));
 
         given(examineeReportRenderer.render(any())).willReturn(FAKE_PDF);
 
@@ -110,14 +110,8 @@ class ReportServiceTest {
 
         // 101 / 103 만 CONFIRMED 감지 보유 — 102 는 빈 리스트
         given(detectionLogRepository
-                .findByExamineeIdAndVerdictTrueAndDeletedFalseOrderByDetectedAtAsc(101))
-                .willReturn(List.of(detectionLogRow()));
-        given(detectionLogRepository
-                .findByExamineeIdAndVerdictTrueAndDeletedFalseOrderByDetectedAtAsc(102))
-                .willReturn(List.of());
-        given(detectionLogRepository
-                .findByExamineeIdAndVerdictTrueAndDeletedFalseOrderByDetectedAtAsc(103))
-                .willReturn(List.of(detectionLogRow()));
+                .findByExamineeIdInAndVerdictTrueAndDeletedFalseOrderByExamineeIdAscDetectedAtAsc(List.of(101, 102, 103)))
+                .willReturn(List.of(detectionLogRow(e1), detectionLogRow(e3)));
 
         given(examineeReportRenderer.render(any())).willReturn(FAKE_PDF);
 
@@ -193,8 +187,8 @@ class ReportServiceTest {
                 .willReturn(new PageImpl<>(List.of(e1, e2, e3), Pageable.unpaged(), 3));
 
         given(detectionLogRepository
-                .findByExamineeIdAndVerdictTrueAndDeletedFalseOrderByDetectedAtAsc(any()))
-                .willReturn(List.of(detectionLogRow()));
+                .findByExamineeIdInAndVerdictTrueAndDeletedFalseOrderByExamineeIdAscDetectedAtAsc(List.of(101, 102, 103)))
+                .willReturn(List.of(detectionLogRow(e1), detectionLogRow(e2), detectionLogRow(e3)));
 
         // e2 의 PDF 생성만 실패. e1 / e3 는 정상.
         given(examineeReportRenderer.render(any()))
@@ -212,6 +206,37 @@ class ReportServiceTest {
         verify(reportMailDispatcher, times(2)).dispatch(any(ExamineeReportMail.class));
     }
 
+    @Test
+    @DisplayName("dispatch: batch 조회 실패 시 응시자별 단건 조회 fallback 으로 계속 발송한다.")
+    void dispatch_BatchFetchFails_FallbackToPerExamineeLookup() {
+        Exam exam = examWithProctor(PROCTOR_ID);
+        given(examRepository.findByIdAndDeletedFalse(EXAM_ID)).willReturn(Optional.of(exam));
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDescIdDesc(EXAM_ID))
+                .willReturn(Optional.of(examStatusRow(exam, ExamStatusCode.COMPLETED.dbCode())));
+
+        Examinee e1 = examineeRowOnly(101, exam);
+        Examinee e2 = examineeRowOnly(102, exam);
+        given(examineeRepository.findByExamIdAndDeletedFalse(EXAM_ID, Pageable.unpaged()))
+                .willReturn(new PageImpl<>(List.of(e1, e2), Pageable.unpaged(), 2));
+
+        given(detectionLogRepository
+                .findByExamineeIdInAndVerdictTrueAndDeletedFalseOrderByExamineeIdAscDetectedAtAsc(List.of(101, 102)))
+                .willThrow(new RuntimeException("batch fail"));
+        given(detectionLogRepository
+                .findByExamineeIdAndVerdictTrueAndDeletedFalseOrderByDetectedAtAsc(101))
+                .willReturn(List.of(detectionLogRow(e1)));
+        given(detectionLogRepository
+                .findByExamineeIdAndVerdictTrueAndDeletedFalseOrderByDetectedAtAsc(102))
+                .willReturn(List.of());
+
+        given(examineeReportRenderer.render(any())).willReturn(FAKE_PDF);
+
+        ReportResponseDto.Dispatched resp = reportService.dispatch(PROCTOR_ID, EXAM_ID);
+
+        assertThat(resp.getDispatchedCount()).isEqualTo(1);
+        verify(reportMailDispatcher, times(1)).dispatch(any(ExamineeReportMail.class));
+    }
+
     // ============================================================ onExamCompleted (자동)
 
     @Test
@@ -225,8 +250,8 @@ class ReportServiceTest {
                 .willReturn(new PageImpl<>(List.of(e1), Pageable.unpaged(), 1));
 
         given(detectionLogRepository
-                .findByExamineeIdAndVerdictTrueAndDeletedFalseOrderByDetectedAtAsc(any()))
-                .willReturn(List.of(detectionLogRow()));
+                .findByExamineeIdInAndVerdictTrueAndDeletedFalseOrderByExamineeIdAscDetectedAtAsc(List.of(101)))
+                .willReturn(List.of(detectionLogRow(e1)));
         given(examineeReportRenderer.render(any())).willReturn(FAKE_PDF);
 
         ExamCompletedEvent event = new ExamCompletedEvent(EXAM_ID);
@@ -299,8 +324,9 @@ class ReportServiceTest {
      * CONFIRMED 감지 로그 1건 — buildContext 가 detections 빈/비빈 분기로 사용.
      * 본 테스트들은 List 의 비-empty 여부만 보면 충분하므로 entity 자체 내용은 크게 중요치 않다.
      */
-    private static DetectionLog detectionLogRow() {
+    private static DetectionLog detectionLogRow(Examinee examinee) {
         DetectionLog log = DetectionLog.builder()
+                .examinee(examinee)
                 .detectionType(DetectionType.CHEATING)
                 .vlmScenario("PHN_001")
                 .detectedAt(LocalDateTime.of(2026, 5, 1, 10, 0))

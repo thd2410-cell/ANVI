@@ -70,6 +70,9 @@ public class ExamRequestDto {
         @Schema(description = "시험 설명", example = "좌석표를 사전 확인하세요.")
         private String description;
 
+        @Schema(description = "입장 허용 시작 시각", example = "2026-05-01T09:30:00")
+        private LocalDateTime admissionStartAt;
+
         @Schema(description = "시험 예정 시작 시각", example = "2026-05-01T10:00:00")
         private LocalDateTime scheduledStart;
 

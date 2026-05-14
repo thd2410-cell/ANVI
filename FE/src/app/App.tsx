@@ -457,6 +457,7 @@ export function App() {
       await updateExam(examId, {
         title: payload.title,
         description: payload.description,
+        admissionStartAt: payload.admissionStartAt,
         scheduledStart: payload.scheduledStart,
         scheduledEnd: payload.scheduledEnd,
         durationMinutes: payload.durationMinutes,
