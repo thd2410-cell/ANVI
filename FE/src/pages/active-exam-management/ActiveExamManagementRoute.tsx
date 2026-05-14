@@ -1,6 +1,6 @@
 import { ActiveExamManagementPage, useActiveExamManagementData } from '@features/active-exam-management';
 import { LuChevronRight } from 'react-icons/lu';
-import type { ProctorMeResponse } from '@shared/api';
+import type { ChangeExamStatusResponse, ExamStatusCodeValue, ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
 import { AdminTopNav } from '@shared/ui/admin-mock';
 
@@ -13,7 +13,8 @@ export function ActiveExamManagementRoute({
   onProfileRefresh,
   onOpenCandidateReport,
   onOpenDashboard,
-  onOpenExamList
+  onOpenExamList,
+  onChangeExamStatus
 }: {
   exam: AppExam | null;
   userName?: string;
@@ -25,8 +26,19 @@ export function ActiveExamManagementRoute({
   onOpenCandidateReport: (candidateId?: string) => void;
   onOpenDashboard?: () => void;
   onOpenExamList?: () => void;
+  onChangeExamStatus: (examId: string, code: ExamStatusCodeValue) => Promise<ChangeExamStatusResponse>;
 }) {
-  const { data } = useActiveExamManagementData(exam);
+  const { data, refreshData } = useActiveExamManagementData(exam);
+
+  const changeStatus = async (code: ExamStatusCodeValue) => {
+    if (!exam) {
+      return null;
+    }
+
+    const response = await onChangeExamStatus(exam.id, code);
+    await refreshData('REST API');
+    return response;
+  };
 
   return (
     <main className="flex h-screen flex-col overflow-hidden bg-[#f4f8fc] text-slate-900">
@@ -50,7 +62,13 @@ export function ActiveExamManagementRoute({
             진행중시험
           </button>
         </div>
-        <ActiveExamManagementPage exam={exam} data={data} onOpenCandidateReport={onOpenCandidateReport} />
+        <ActiveExamManagementPage
+          exam={exam}
+          data={data}
+          onOpenCandidateReport={onOpenCandidateReport}
+          onStartExam={() => changeStatus('EXM_PRG')}
+          onEndExam={() => changeStatus('EXM_CMP')}
+        />
       </div>
     </main>
   );

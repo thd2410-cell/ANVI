@@ -12,6 +12,7 @@ type ExamListFilter = 'all' | AppExam['status'];
 const examListFilters: Array<{ label: string; value: ExamListFilter }> = [
   { label: '전체', value: 'all' },
   { label: '진행중', value: 'in-progress' },
+  { label: '준비중', value: 'ready' },
   { label: '예정', value: 'scheduled' }
 ];
 
@@ -56,6 +57,10 @@ function getStatusDotClass(status: AppExam['status']) {
     return 'bg-emerald-500';
   }
 
+  if (status === 'ready') {
+    return 'bg-amber-500';
+  }
+
   if (status === 'finished') {
     return 'bg-slate-400';
   }
@@ -80,6 +85,10 @@ function getActionButtonClass(status: AppExam['status']) {
     return 'border-blue-200 bg-white text-blue-600 hover:bg-blue-50 hover:border-blue-300';
   }
 
+  if (status === 'ready') {
+    return 'border-amber-200 bg-white text-amber-700 hover:bg-amber-50 hover:border-amber-300';
+  }
+
   if (status === 'finished') {
     return 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50';
   }
@@ -89,6 +98,10 @@ function getActionButtonClass(status: AppExam['status']) {
 
 function getActionLabel(status: AppExam['status']) {
   if (status === 'in-progress') {
+    return '감독하기';
+  }
+
+  if (status === 'ready') {
     return '감독하기';
   }
 
@@ -206,6 +219,13 @@ export function DashboardPage({
       iconColor: 'text-emerald-600'
     },
     {
+      label: '준비중',
+      value: `${statExams.filter((exam) => exam.status === 'ready').length}개`,
+      icon: LuClock3,
+      iconBg: 'bg-amber-50',
+      iconColor: 'text-amber-600'
+    },
+    {
       label: '예정',
       value: `${statExams.filter((exam) => exam.status === 'scheduled').length}개`,
       icon: LuClock3,
@@ -292,7 +312,7 @@ export function DashboardPage({
       />
 
       <div className="mx-auto flex h-[calc(100vh-56px)] max-w-[1360px] flex-col overflow-hidden px-6 py-6">
-        <section className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-3">
+        <section className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {dashboardStats.map((stat) => {
             const Icon = stat.icon;
 

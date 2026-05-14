@@ -32,6 +32,9 @@ export type ActiveExamManagementData = {
   examLabel: string;
   examWindow: string;
   elapsedTime: string;
+  currentStatus: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+  actualStartedAt: string | null;
+  durationMinutes: number;
   sourceLabel?: string;
   stats: ActiveExamSummaryStat[];
   candidates: ActiveExamCandidateRow[];

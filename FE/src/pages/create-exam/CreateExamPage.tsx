@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
-import { BsArrowLeftShort, BsArrowRightShort } from 'react-icons/bs';
-import { LuCalendarDays, LuChevronRight, LuClock3, LuClipboardList, LuFileText, LuUpload, LuUserPlus, LuUsers } from 'react-icons/lu';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type UIEvent } from 'react';
+import { LuCalendarDays, LuChevronRight, LuClock3, LuClipboardList, LuFileText, LuUpload, LuUserPlus, LuUsers, LuX } from 'react-icons/lu';
 import * as XLSX from 'xlsx';
 
 import type { CreateExamExamineeFailure, CreateExamResponse, ProctorMeResponse, ReissueExamExamineePinResponse } from '@shared/api';
@@ -58,9 +57,8 @@ const admissionOptions: Array<{ value: 30 | 15 | 0; label: string }> = [
   { value: 15, label: '시작 15분 전' },
   { value: 0, label: '시작 시간부터' }
 ];
-const DEFAULT_CANDIDATE_PAGE_SIZE = 8;
-const CANDIDATE_ROW_HEIGHT = 58;
-const CANDIDATE_ROW_GAP = 10;
+const CANDIDATE_BATCH_SIZE = 20;
+const CANDIDATE_SCROLL_THRESHOLD_PX = 80;
 
 function makeCandidate(name: string, email: string, examineeId?: number): Candidate {
   return {
@@ -262,8 +260,8 @@ export function CreateExamPage({
   const [candidateEmail, setCandidateEmail] = useState('');
   const [candidateSearchQuery, setCandidateSearchQuery] = useState('');
   const [pinReissueLoadingId, setPinReissueLoadingId] = useState<number | null>(null);
-  const [candidatePage, setCandidatePage] = useState(1);
-  const [candidatePageSize, setCandidatePageSize] = useState(DEFAULT_CANDIDATE_PAGE_SIZE);
+  const [visibleCandidateCount, setVisibleCandidateCount] = useState(CANDIDATE_BATCH_SIZE);
+  const [isFailureModalOpen, setIsFailureModalOpen] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState('');
   const [admissionLeadMinutes, setAdmissionLeadMinutes] = useState<30 | 15 | 0>(() => getInitialAdmissionLeadMinutes(initialExam, initialDetail ?? undefined));
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -288,45 +286,35 @@ export function CreateExamPage({
       ),
     [candidates, normalizedCandidateSearchQuery]
   );
-  const candidatePageCount = Math.max(1, Math.ceil(filteredCandidates.length / candidatePageSize));
-  const safeCandidatePage = Math.min(candidatePage, candidatePageCount);
-  const visibleCandidates = filteredCandidates.slice((safeCandidatePage - 1) * candidatePageSize, safeCandidatePage * candidatePageSize);
+  const visibleCandidates = filteredCandidates.slice(0, visibleCandidateCount);
+  const hasMoreCandidates = visibleCandidateCount < filteredCandidates.length;
+  const submitExamineeFailures = submitResult?.examineeFailures ?? [];
+  const hasSubmitExamineeFailures = submitExamineeFailures.length > 0;
   const shouldShowSubmitResult =
     !isEditMode &&
     submitResult !== null &&
-    (candidates.length === 0 || (submitResult.examineeFailures?.length ?? 0) > 0);
+    candidates.length === 0;
 
   useEffect(() => {
-    if (candidatePage !== safeCandidatePage) {
-      setCandidatePage(safeCandidatePage);
+    setVisibleCandidateCount(CANDIDATE_BATCH_SIZE);
+    candidateListRef.current?.scrollTo({ top: 0 });
+  }, [normalizedCandidateSearchQuery]);
+
+  useEffect(() => {
+    if (!isFailureModalOpen) {
+      return;
     }
-  }, [candidatePage, safeCandidatePage]);
 
-  useEffect(() => {
-    const updateCandidatePageSize = () => {
-      const availableHeight = candidateListRef.current?.clientHeight ?? 0;
-      if (availableHeight <= 0) {
-        return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsFailureModalOpen(false);
       }
-
-      const nextPageSize = Math.max(1, Math.floor((availableHeight + CANDIDATE_ROW_GAP) / (CANDIDATE_ROW_HEIGHT + CANDIDATE_ROW_GAP)));
-      setCandidatePageSize(nextPageSize);
     };
 
-    updateCandidatePageSize();
-    window.setTimeout(updateCandidatePageSize, 0);
-    window.addEventListener('resize', updateCandidatePageSize);
+    window.addEventListener('keydown', closeOnEscape);
 
-    const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updateCandidatePageSize);
-    if (candidateListRef.current) {
-      resizeObserver?.observe(candidateListRef.current);
-    }
-
-    return () => {
-      window.removeEventListener('resize', updateCandidatePageSize);
-      resizeObserver?.disconnect();
-    };
-  }, []);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [isFailureModalOpen]);
 
   const calendarDays = useMemo(() => {
     const firstDay = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1);
@@ -354,11 +342,23 @@ export function CreateExamPage({
     setCandidates((current) => [...current, makeCandidate(nextName, nextEmail)]);
     setCandidateName('');
     setCandidateEmail('');
-    setCandidatePage(1);
   };
 
   const removeCandidate = (id: string) => {
     setCandidates((current) => current.filter((candidate) => candidate.id !== id));
+  };
+
+  const handleCandidateListScroll = (event: UIEvent<HTMLDivElement>) => {
+    if (!hasMoreCandidates) {
+      return;
+    }
+
+    const { clientHeight, scrollHeight, scrollTop } = event.currentTarget;
+    const distanceToBottom = scrollHeight - scrollTop - clientHeight;
+
+    if (distanceToBottom <= CANDIDATE_SCROLL_THRESHOLD_PX) {
+      setVisibleCandidateCount((current) => Math.min(current + CANDIDATE_BATCH_SIZE, filteredCandidates.length));
+    }
   };
 
   const handleReissuePin = async (candidate: Candidate) => {
@@ -368,8 +368,8 @@ export function CreateExamPage({
 
     setPinReissueLoadingId(candidate.examineeId);
     try {
-      const result = await onReissueCandidatePin(candidate.examineeId);
-      window.alert(`${candidate.name} PIN 코드가 재발급되었습니다: ${result.pinCode}`);
+      await onReissueCandidatePin(candidate.examineeId);
+      window.alert('핀번호가 재발송 되었습니다.');
     } finally {
       setPinReissueLoadingId(null);
     }
@@ -377,7 +377,6 @@ export function CreateExamPage({
 
   const clearCandidates = () => {
     setCandidates([]);
-    setCandidatePage(1);
   };
 
   const handleFile = async (file: File) => {
@@ -396,7 +395,6 @@ export function CreateExamPage({
 
     if (parsed.length > 0) {
       setCandidates((current) => [...current, ...parsed]);
-      setCandidatePage(1);
     }
   };
 
@@ -424,6 +422,7 @@ export function CreateExamPage({
     setValidationError('');
     setTitleError('');
     setSubmitResult(null);
+    setIsFailureModalOpen(false);
 
     if (!title.trim()) {
       setTitleError('시험 제목을 입력해주세요.');
@@ -477,7 +476,11 @@ export function CreateExamPage({
         const hasFailures = (result.createdExam.examineeFailures?.length ?? 0) > 0;
 
         if (hasNoCandidates || hasFailures) {
+          if (hasFailures) {
+            window.alert('일부 응시자 등록에 실패했습니다.');
+          }
           setSubmitResult(result.createdExam);
+          setIsFailureModalOpen(hasFailures);
           return;
         }
 
@@ -514,7 +517,7 @@ export function CreateExamPage({
   };
 
   return (
-    <main className="min-h-screen bg-[#F5F7FB] text-slate-950">
+    <main className="min-h-screen bg-[#F5F7FB] text-slate-950 lg:h-screen lg:overflow-hidden">
       <AdminTopNav
         userName={userName}
         userEmail={userEmail}
@@ -535,7 +538,7 @@ export function CreateExamPage({
         }
       />
 
-      <div className="mx-auto flex min-h-[calc(100vh-56px)] max-w-[1360px] flex-col px-6 py-4">
+      <div className="mx-auto flex min-h-[calc(100vh-56px)] max-w-[1360px] flex-col px-6 py-4 lg:h-[calc(100vh-56px)] lg:min-h-0 lg:overflow-hidden">
         <div className="mb-3 flex h-5 shrink-0 items-center gap-2 text-sm font-semibold leading-none">
           <button type="button" onClick={onOpenDashboard ?? onBack} className="text-slate-500 transition hover:text-blue-600">
             감독관 홈
@@ -564,11 +567,6 @@ export function CreateExamPage({
         {shouldShowSubmitResult ? (
           <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="space-y-4">
-              {(submitResult.examineeFailures?.length ?? 0) > 0 ? (
-                <div className="rounded-xl px-4 py-3 text-sm font-black text-amber-700">
-                  시험은 생성되었지만 일부 응시자 등록은 실패했습니다.
-                </div>
-              ) : null}
               {candidates.length === 0 ? (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-black text-amber-800">
                   응시자가 없는 상태로 시험이 생성되었습니다. 감독관 홈에서 응시자 등록 여부를 다시 확인해주세요.
@@ -584,20 +582,6 @@ export function CreateExamPage({
                   </button>
                 </div>
               </div>
-              {(submitResult.examineeFailures?.length ?? 0) > 0 ? (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-                  <p className="text-sm font-black text-amber-800">실패한 응시자 목록</p>
-                  <div className="mt-3 space-y-2">
-                    {submitResult.examineeFailures?.map((failure: CreateExamExamineeFailure) => (
-                      <div key={`${failure.index}-${failure.email}`} className="rounded-lg bg-white/80 px-3 py-2 text-sm text-amber-900">
-                        <p className="font-black">{failure.name}</p>
-                        <p>{failure.email}</p>
-                        <p>{failure.message}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
               <div className="flex justify-end">
                 <button
                   type="button"
@@ -611,8 +595,8 @@ export function CreateExamPage({
           </section>
         ) : null}
 
-        <div className={`${validationError || shouldShowSubmitResult ? 'mt-4' : ''} grid min-h-0 flex-1 gap-6 lg:grid-cols-2`}>
-          <section className="flex min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-6 shadow-[0_10px_28px_rgba(15,23,42,0.04)]">
+        <div className={`${validationError || shouldShowSubmitResult ? 'mt-4' : ''} grid min-h-0 flex-1 gap-6 lg:grid-cols-2 lg:overflow-hidden`}>
+          <section className="flex min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-6 shadow-[0_10px_28px_rgba(15,23,42,0.04)] lg:overflow-hidden">
             <h2 className="flex items-center gap-2 text-2xl font-bold text-slate-950">
               <LuClipboardList className="h-6 w-6 text-blue-600" />
               기본 정보
@@ -815,7 +799,7 @@ export function CreateExamPage({
                 <textarea
                   value={description}
                   onChange={(event) => setDescription(event.target.value.slice(0, 500))}
-                  className="min-h-52 flex-1 resize-none rounded-lg border border-slate-200 px-4 py-3 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className="min-h-52 flex-1 resize-none rounded-lg border border-slate-200 px-4 py-3 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 lg:min-h-0"
                   placeholder={`예)\n- 시험 대상: SSAFY 14기 교육생\n- 준비물: 신분증, 개인 노트북\n- 입장 안내: 시험 시작 30분 전부터 입장 가능\n- 유의사항: 시험 중 자리 이탈 및 외부 프로그램 사용 금지`}
                   maxLength={500}
                 />
@@ -824,7 +808,7 @@ export function CreateExamPage({
             </label>
           </section>
 
-          <section className="flex min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-6 shadow-[0_10px_28px_rgba(15,23,42,0.04)]">
+          <section className="flex min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-6 shadow-[0_10px_28px_rgba(15,23,42,0.04)] lg:overflow-hidden">
             <h2 className="flex items-center gap-2 text-2xl font-bold text-slate-950">
               <LuUsers className="h-6 w-6 text-blue-600" />
               응시자 등록
@@ -855,7 +839,7 @@ export function CreateExamPage({
               </button>
             </div>
 
-            <div className="mt-6">
+            <div className="mt-6 shrink-0">
             {registerMode === 'manual' ? (
               <div>
                 <p className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
@@ -908,7 +892,7 @@ export function CreateExamPage({
             )}
             </div>
 
-            <div className="mt-6 flex items-center justify-between">
+            <div className="mt-6 flex shrink-0 items-center justify-between">
               <p className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
                 <LuUsers className="h-4 w-4 text-slate-400" />
                 등록된 응시자 ({candidates.length}명)
@@ -918,25 +902,22 @@ export function CreateExamPage({
               </button>
             </div>
 
-            <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-3 flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <input
                 value={candidateSearchQuery}
-                onChange={(event) => {
-                  setCandidateSearchQuery(event.target.value);
-                  setCandidatePage(1);
-                }}
+                onChange={(event) => setCandidateSearchQuery(event.target.value)}
                 className="h-12 w-full rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 sm:max-w-xs"
                 placeholder="응시자 검색"
               />
               <p className="text-xs font-semibold text-slate-400">{filteredCandidates.length}명 검색됨</p>
             </div>
 
-            <div ref={candidateListRef} className="mt-5 min-h-0 flex-1 space-y-2.5 overflow-hidden pr-1">
+            <div ref={candidateListRef} onScroll={handleCandidateListScroll} className="mt-5 max-h-[18rem] min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1 lg:max-h-none">
               {visibleCandidates.length > 0 ? (
                 visibleCandidates.map((candidate, index) => (
                   <div key={candidate.id} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-sm font-black text-blue-600">
-                      {(safeCandidatePage - 1) * candidatePageSize + index + 1}
+                      {index + 1}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-black">{candidate.name}</p>
@@ -964,34 +945,72 @@ export function CreateExamPage({
                   검색 결과가 없습니다.
                 </div>
               )}
-            </div>
-
-            <div className="mt-4 flex items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => setCandidatePage((current) => Math.max(1, current - 1))}
-                disabled={safeCandidatePage === 1}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                aria-label="이전 페이지"
-              >
-                <BsArrowLeftShort className="h-5 w-5" />
-              </button>
-              <span className="text-sm font-semibold text-slate-500">
-                {safeCandidatePage} / {candidatePageCount}
-              </span>
-              <button
-                type="button"
-                onClick={() => setCandidatePage((current) => Math.min(candidatePageCount, current + 1))}
-                disabled={safeCandidatePage === candidatePageCount}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                aria-label="다음 페이지"
-              >
-                <BsArrowRightShort className="h-5 w-5" />
-              </button>
+              {hasMoreCandidates ? <div className="h-2" aria-hidden="true" /> : null}
             </div>
           </section>
         </div>
       </div>
+
+      {isFailureModalOpen && hasSubmitExamineeFailures ? (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 px-5 py-8"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="examinee-failure-modal-title"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setIsFailureModalOpen(false);
+            }
+          }}
+        >
+          <section className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-[0_24px_70px_rgba(15,23,42,0.22)]">
+            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
+              <div>
+                <h2 id="examinee-failure-modal-title" className="text-lg font-black text-slate-950">
+                  실패한 응시자
+                </h2>
+                <p className="mt-1 text-sm font-semibold text-slate-500">{submitExamineeFailures.length}명 등록 실패</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsFailureModalOpen(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                aria-label="닫기"
+                title="닫기"
+              >
+                <LuX className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+              <div className="space-y-3">
+                {submitExamineeFailures.map((failure: CreateExamExamineeFailure) => (
+                  <div key={`${failure.index}-${failure.email}`} className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-black text-slate-950">{failure.name}</p>
+                        <p className="mt-1 truncate text-sm font-semibold text-slate-500">{failure.email}</p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-black text-amber-700">실패</span>
+                    </div>
+                    <p className="mt-3 text-sm font-semibold leading-6 text-slate-700">{failure.message}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex shrink-0 justify-end border-t border-slate-100 px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setIsFailureModalOpen(false)}
+                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-black text-white transition hover:bg-slate-800"
+              >
+                확인
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </main>
   );
 }
