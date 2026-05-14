@@ -63,11 +63,9 @@ class AuthServiceImplTest {
         given(mockExam.getAdmissionStartAt()).willReturn(LocalDateTime.now().minusHours(1));
         given(mockExam.getScheduledStart()).willReturn(LocalDateTime.now().minusMinutes(30));
         given(mockExam.getScheduledEnd()).willReturn(LocalDateTime.now().plusHours(2));
-        given(mockExam.getMaxExaminees()).willReturn((short) 100);
         given(examStatusRepository.findTopByExamIdOrderByChangedAtDesc(7)).willReturn(Optional.empty());
         given(examineeRepository.findByExamIdAndPinCodeAndDeletedFalse(7, PIN_CODE)).willReturn(Optional.of(mockExaminee));
         given(mockExaminee.getId()).willReturn(1);
-        given(examineeStatusRepository.countConnectedExaminees(7)).willReturn(0);
         given(jwtProvider.generateToken(anyInt(), anyInt(), any())).willReturn("mock.jwt.token");
 
         AuthResponseDto.Login response = authService.login(ACCESS_URL, validRequest);
@@ -141,22 +139,5 @@ class AuthServiceImplTest {
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> assertThat(((BusinessException) ex).getErrorCode())
                         .isEqualTo(ErrorCode.EXAMINEE_NOT_FOUND));
-    }
-
-    @Test
-    void 최대_응시자_수_초과_EXAM_CAPACITY_EXCEEDED() {
-        given(examRepository.findByAccessUrlAndDeletedFalse(ACCESS_URL)).willReturn(Optional.of(mockExam));
-        given(mockExam.getId()).willReturn(7);
-        given(examStatusRepository.findTopByExamIdOrderByChangedAtDesc(7)).willReturn(Optional.empty());
-        given(mockExam.getAdmissionStartAt()).willReturn(LocalDateTime.now().minusHours(1));
-        given(mockExam.getScheduledEnd()).willReturn(LocalDateTime.now().plusHours(2));
-        given(mockExam.getMaxExaminees()).willReturn((short) 100);
-        given(examineeRepository.findByExamIdAndPinCodeAndDeletedFalse(7, PIN_CODE)).willReturn(Optional.of(mockExaminee));
-        given(examineeStatusRepository.countConnectedExaminees(7)).willReturn(100); // 정원 꽉 참
-
-        assertThatThrownBy(() -> authService.login(ACCESS_URL, validRequest))
-                .isInstanceOf(BusinessException.class)
-                .satisfies(ex -> assertThat(((BusinessException) ex).getErrorCode())
-                        .isEqualTo(ErrorCode.EXAM_CAPACITY_EXCEEDED));
     }
 }

@@ -46,10 +46,6 @@ public class AuthServiceImpl implements AuthService {
         Examinee examinee = examineeRepository.findByExamIdAndPinCodeAndDeletedFalse(exam.getId(), request.pinCode())
                 .orElseThrow(() -> new BusinessException(ErrorCode.EXAMINEE_NOT_FOUND));
 
-        long connectedCount = examineeStatusRepository.countConnectedExaminees(exam.getId());
-        if(connectedCount >= exam.getMaxExaminees())  // 시험 허용 인원 수 초과
-            throw new BusinessException(ErrorCode.EXAM_CAPACITY_EXCEEDED);
-
         // token 발급 & 로그인
         String accessToken = jwtProvider.generateToken(examinee.getId(), exam.getId(), exam.getScheduledEnd());
         return AuthResponseDto.Login.of(accessToken, examinee.getId(), exam);
