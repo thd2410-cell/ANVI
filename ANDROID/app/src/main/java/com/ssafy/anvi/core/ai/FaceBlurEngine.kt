@@ -17,20 +17,21 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 /**
- * 시험 프레임의 응시자 얼굴/머리를 픽셀화하여 비식별화하는 엔진.
+ * 시험 프레임의 응시자 얼굴 중앙(눈·코·입) 만 픽셀화하여 비식별화하는 엔진.
  *
  * 호출만으로 새 [Bitmap]을 반환한다. 원본은 변경하지 않는다.
  *
  * **검출 다층 구조 (옆/뒷모습 대응)**
- * 1. PoseLandmarker — 코·눈·귀·어깨 키포인트로 머리 영역 추정. 옆모습·뒷모습 강함.
- * 2. FaceLandmarker — 정면 얼굴 정밀 bbox. Pose가 놓치는 작은 정면을 보강.
+ * 1. PoseLandmarker — 코·눈·입 키포인트로 얼굴 중앙 영역 추정. 옆모습 강함.
+ * 2. FaceLandmarker — 정면 얼굴 정밀 bbox (눈썹·눈·코·입 인덱스만 사용).
  * 3. 두 결과를 union 으로 모아 픽셀화 영역 산출.
  *
- * **블러 정책 (privacy-first)**
- * - 화면에 잡힌 모든 머리 (응시자·다른 사람 모두) → 픽셀화
- * - 모델이 extra_person 을 examinee 로 병합한 이후, 사람 구분 없이 일괄 블러.
+ * **블러 영역 정책 (privacy vs. evidence visibility)**
+ * - 가로: 양 눈 바깥쪽 코너까지만 — **귀 영역은 일부러 제외**해서 무선 이어폰처럼
+ *   귀에 착용하는 부정행위 객체가 모자이크에 가려지지 않도록.
+ * - 세로: 눈썹 위 ~ 아랫입술 아래 — 이마/턱선은 신원 식별 기여도 낮아 제외.
+ * - 화면에 잡힌 모든 사람의 얼굴 중앙 영역 → 픽셀화 (응시자·다른 사람 구분 없음).
  * - extraPersonBoxes 파라미터는 호환성 유지용 — 현재 호출처는 항상 빈 리스트 전달.
- *   (감독관은 형체·자세로 사람 수만 판정하면 충분 — 신원 식별 불필요)
  *
  * **모델**: 두 .task 모두 assets에 번들되어 있어야 함.
  * - face_landmarker.task (기존)
@@ -90,7 +91,8 @@ class FaceBlurEngine(
         poseLandmarker.close()
     }
 
-    // FaceLandmarker — 정면 얼굴이 잡혔을 때만 결과 반환 (478 랜드마크 min/max + padding)
+    // FaceLandmarker — 정면 얼굴이 잡혔을 때만 결과 반환.
+    // 478개 전체가 아닌 inner-face 인덱스만 사용해 가로 폭을 양 눈 끝까지로 좁힘 (귀 제외).
     private fun detectFaceBoxes(bitmap: Bitmap): List<RectF> {
         val mpImage = BitmapImageBuilder(bitmap).build()
         val result = faceLandmarker.detect(mpImage)
@@ -99,7 +101,9 @@ class FaceBlurEngine(
 
     private fun faceBoxFromLandmarks(landmarks: List<NormalizedLandmark>): RectF {
         var minX = 1f; var minY = 1f; var maxX = 0f; var maxY = 0f
-        for (lm in landmarks) {
+        for (idx in INNER_FACE_INDICES) {
+            if (idx >= landmarks.size) continue
+            val lm = landmarks[idx]
             if (lm.x() < minX) minX = lm.x()
             if (lm.y() < minY) minY = lm.y()
             if (lm.x() > maxX) maxX = lm.x()
@@ -108,8 +112,8 @@ class FaceBlurEngine(
         return expandBox(minX, minY, maxX, maxY, FACE_PADDING_RATIO)
     }
 
-    // PoseLandmarker — 머리 키포인트(코·눈·귀·입)와 어깨로 머리 영역 추정.
-    // 옆모습·뒷모습에서도 귀·어깨가 잡히면 머리 위치 산출 가능.
+    // PoseLandmarker — 코·눈·입 키포인트로 얼굴 중앙 영역만 추정.
+    // 일부러 EAR 키포인트는 제외 — 무선 이어폰이 모자이크 영역에 들어가지 않도록.
     private fun detectHeadsViaPose(bitmap: Bitmap): List<RectF> {
         val mpImage = BitmapImageBuilder(bitmap).build()
         val result = poseLandmarker.detect(mpImage)
@@ -119,9 +123,9 @@ class FaceBlurEngine(
     private fun headBoxFromPose(person: List<NormalizedLandmark>): RectF? {
         if (person.size < POSE_LEFT_SHOULDER + 1) return null
 
-        // 머리 키포인트 (얼굴 윤곽 + 귀)
+        // 얼굴 중앙 키포인트만 — 귀(EAR) 제외해 가로 폭이 눈·입 범위로 한정됨.
         val headIdxs = intArrayOf(
-            POSE_NOSE, POSE_LEFT_EYE, POSE_RIGHT_EYE, POSE_LEFT_EAR, POSE_RIGHT_EAR,
+            POSE_NOSE, POSE_LEFT_EYE, POSE_RIGHT_EYE,
             POSE_MOUTH_LEFT, POSE_MOUTH_RIGHT,
         )
         val visibleHead = headIdxs.map { person[it] }.filter { isVisible(it) }
@@ -135,13 +139,14 @@ class FaceBlurEngine(
             if (lm.y() > maxY) maxY = lm.y()
         }
 
-        // 어깨 너비를 padding 기준으로 사용 (사람 크기에 비례한 머리 영역 확장)
+        // 어깨 너비를 padding 기준으로 사용 (사람 크기에 비례한 영역 확장).
+        // ratio 를 작게 잡아 귀 쪽으로 번지지 않게 한다.
         val ls = person[POSE_LEFT_SHOULDER]
         val rs = person[POSE_RIGHT_SHOULDER]
         val shoulderSpan = if (isVisible(ls) && isVisible(rs)) abs(ls.x() - rs.x()) else (maxX - minX)
-        val pad = (shoulderSpan * POSE_HEAD_PADDING_RATIO).coerceAtLeast(0.02f)
+        val pad = (shoulderSpan * POSE_HEAD_PADDING_RATIO).coerceAtLeast(0.01f)
 
-        return expandBox(minX, minY, maxX, maxY, paddingX = pad, paddingY = pad * 1.4f)
+        return expandBox(minX, minY, maxX, maxY, paddingX = pad, paddingY = pad * 1.2f)
     }
 
     private fun isVisible(lm: NormalizedLandmark): Boolean {
@@ -206,21 +211,33 @@ class FaceBlurEngine(
 
     private companion object {
         const val MAX_PEOPLE = 5
-        const val FACE_PADDING_RATIO = 0.11f
-        const val POSE_HEAD_PADDING_RATIO = 0.34f
+        const val FACE_PADDING_RATIO = 0.05f
+        const val POSE_HEAD_PADDING_RATIO = 0.10f
         const val MOSAIC_BLOCK = 16
         const val MIN_VISIBILITY = 0.5f
         const val MIN_PRESENCE = 0.5f
 
-        // MediaPipe Pose 33-keypoint indices
+        // MediaPipe Pose 33-keypoint indices (EAR 는 의도적으로 사용하지 않음 — 이어폰 가시성 확보)
         const val POSE_NOSE = 0
         const val POSE_LEFT_EYE = 2
         const val POSE_RIGHT_EYE = 5
-        const val POSE_LEFT_EAR = 7
-        const val POSE_RIGHT_EAR = 8
         const val POSE_MOUTH_LEFT = 9
         const val POSE_MOUTH_RIGHT = 10
         const val POSE_LEFT_SHOULDER = 11
         const val POSE_RIGHT_SHOULDER = 12
+
+        // MediaPipe FaceLandmarker (478-point) inner-face 인덱스.
+        // 가로: 양 눈 바깥 코너 (33, 263) 까지 — 귀/뺨 가장자리 제외해 이어폰 가시성 확보.
+        // 세로: 눈썹 위 (10) ~ 아랫입술 아래 (17) — 이마/턱은 제외.
+        val INNER_FACE_INDICES = intArrayOf(
+            33, 133,        // left eye outer/inner corner
+            263, 362,       // right eye outer/inner corner
+            70, 107,        // left eyebrow outer/inner
+            336, 300,       // right eyebrow inner/outer
+            1, 4, 168,      // nose tip / bridge
+            61, 291,        // mouth corners
+            13, 14, 17,     // upper lip / lower lip / below-lip (vertical bound)
+            10,             // mid-forehead between brows (top bound)
+        )
     }
 }

@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,6 +66,8 @@ private const val HOME_BASE_HEIGHT_DP = 1040f
 fun HomeScreen(
     modifier: Modifier = Modifier,
     onExamStartClick: () -> Unit = {},
+    showResumeExamButton: Boolean = false,
+    onResumeExamClick: () -> Unit = {},
     onDeviceCheckClick: () -> Unit = {},
     onIdentityCardClick: () -> Unit = {},
     onEnvironmentClick: () -> Unit = {},
@@ -100,7 +100,6 @@ fun HomeScreen(
     val sectionTitleStyle = AppTypographyTokens.sectionTitle.scaled(layoutScale)
     // 시험 시작 배너는 본문과 겹쳐 보이는 비율이 중요해서 오프셋에도 같은 스케일을 적용한다.
     val examBannerOffset = AppSize.examBannerOffset * layoutScale
-    val scrollState = rememberScrollState()
     var currentBannerIndex by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(currentBannerIndex) {
@@ -113,7 +112,6 @@ fun HomeScreen(
         modifier = modifier
             .fillMaxSize()
             .background(AppColors.surface)
-            .verticalScroll(scrollState)
             .navigationBarsPadding(),
     ) {
         Box(
@@ -179,7 +177,7 @@ fun HomeScreen(
                             end = horizontalPadding,
                             top = contentTopPadding,
                             bottom = contentBottomPadding,
-                        ),
+                    ),
                     verticalArrangement = Arrangement.spacedBy(sectionSpacing),
                 ) {
                     Column(
@@ -225,14 +223,18 @@ fun HomeScreen(
             }
 
             ExamStartBanner(
-                title = "시험 시작하기",
-                subtitle = "QR 코드 또는 URL 링크로 시험에 바로 접속하세요.",
+                title = if (showResumeExamButton) "진행 중인 시험 입장하기" else "시험 시작하기",
+                subtitle = if (showResumeExamButton) {
+                    "사전 점검이 완료된 시험으로 다시 입장합니다."
+                } else {
+                    "QR 코드 또는 URL 링크로 시험에 바로 접속하세요."
+                },
                 scale = layoutScale,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = horizontalPadding)
                     .offset(y = examBannerOffset),
-                onClick = onExamStartClick,
+                onClick = if (showResumeExamButton) onResumeExamClick else onExamStartClick,
             )
         }
     }
@@ -312,5 +314,15 @@ private fun HomeScreenS24PlusPreview() {
 private fun HomeScreenLargePreview() {
     ANVITheme(dynamicColor = false) {
         HomeScreen()
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFFFFFFF, widthDp = 412, heightDp = 915, name = "Home Resume")
+@Composable
+private fun HomeScreenResumePreview() {
+    ANVITheme(dynamicColor = false) {
+        HomeScreen(
+            showResumeExamButton = true,
+        )
     }
 }

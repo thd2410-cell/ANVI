@@ -200,12 +200,15 @@ public class ExamService {
         Map<Integer, String> latest = fetchLatestStatusCodes(
                 pageRows.stream().map(Exam::getId).toList()
         );
+        Map<Integer, Integer> examineeCountByExamId = fetchExamineeCounts(
+                pageRows.stream().map(Exam::getId).toList()
+        );
         List<ExamResponseDto.ExamInfo> items = pageRows.stream()
                 .map(e -> ExamResponseDto.ExamInfo.from(
                         e,
                         ExamStatusCode.tryFromDbCode(latest.get(e.getId()))
                                 .orElse(ExamStatusCode.SCHEDULED).responseValue(),
-                        (int) examineeRepository.countByExamIdAndDeletedFalse(e.getId())))
+                        examineeCountByExamId.getOrDefault(e.getId(), 0)))
                 .toList();
 
         String nextCursor = null;
@@ -262,9 +265,15 @@ public class ExamService {
             validateSchedule(newStart, newEnd);
         }
 
+        LocalDateTime newAdmissionStart = request.getAdmissionStartAt() != null
+                ? request.getAdmissionStartAt()
+                : exam.getAdmissionStartAt();
+        validateAdmissionSchedule(newAdmissionStart, newStart);
+
         exam.updateExamInfo(
                 request.getTitle(),
                 request.getDescription(),
+                request.getAdmissionStartAt(),
                 request.getScheduledStart(),
                 request.getScheduledEnd(),
                 request.getDurationMinutes(),
@@ -438,19 +447,35 @@ public class ExamService {
      * Page<Exam> → ExamList 응답 생성. 당일 API 와 (보존된) 기존 페이지 API 가 공유.
      */
     private ExamResponseDto.ExamList buildExamListResponse(Page<Exam> page) {
+        List<Integer> examIds = page.getContent().stream().map(Exam::getId).toList();
         Map<Integer, String> latestCodeByExamId = fetchLatestStatusCodes(
-                page.getContent().stream().map(Exam::getId).toList()
+                examIds
         );
+        Map<Integer, Integer> examineeCountByExamId = fetchExamineeCounts(examIds);
         List<ExamResponseDto.ExamInfo> items = page.getContent().stream()
                 .map(exam -> {
                     ExamStatusCode status = ExamStatusCode
                             .tryFromDbCode(latestCodeByExamId.get(exam.getId()))
                             .orElse(ExamStatusCode.SCHEDULED);
-                    int examineeCount = (int) examineeRepository.countByExamIdAndDeletedFalse(exam.getId());
+                    int examineeCount = examineeCountByExamId.getOrDefault(exam.getId(), 0);
                     return ExamResponseDto.ExamInfo.from(exam, status.responseValue(), examineeCount);
                 })
                 .toList();
         return ExamResponseDto.ExamList.from(page, items);
+    }
+
+    /**
+     * 목록 API용 시험별 응시자 수 batch 조회.
+     */
+    private Map<Integer, Integer> fetchExamineeCounts(List<Integer> examIds) {
+        if (examIds.isEmpty()) return Map.of();
+        Map<Integer, Integer> result = new HashMap<>();
+        for (Object[] row : examineeRepository.countByExamIdsGroupByExamId(examIds)) {
+            Integer examId = ((Number) row[0]).intValue();
+            Integer count = ((Number) row[1]).intValue();
+            result.put(examId, count);
+        }
+        return result;
     }
 
     /**
@@ -485,6 +510,16 @@ public class ExamService {
      */
     private void validateSchedule(LocalDateTime start, LocalDateTime end) {
         if (start == null || end == null || !start.isBefore(end)) {
+            throw new BusinessException(ErrorCode.EXAM_INVALID_SCHEDULE);
+        }
+    }
+
+    /**
+     * 입장 허용 시작 시각 검증.
+     * admissionStartAt 이 있을 때는 scheduledStart 보다 늦을 수 없다.
+     */
+    private void validateAdmissionSchedule(LocalDateTime admissionStartAt, LocalDateTime scheduledStart) {
+        if (admissionStartAt != null && scheduledStart != null && admissionStartAt.isAfter(scheduledStart)) {
             throw new BusinessException(ErrorCode.EXAM_INVALID_SCHEDULE);
         }
     }

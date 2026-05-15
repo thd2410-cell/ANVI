@@ -88,11 +88,12 @@ public class Exam extends BaseEntity {
 
     /**
      * 전달된 필드 중 null 이 아닌 것만 덮어쓴다.
-     * `accessUrl`/`admissionStartAt`/`proctor` 는 수정 대상에서 제외 — 불변.
+     * `accessUrl`/`proctor` 는 수정 대상에서 제외 — 불변.
      */
     public void updateExamInfo(
             String title,
             String description,
+            LocalDateTime admissionStartAt,
             LocalDateTime scheduledStart,
             LocalDateTime scheduledEnd,
             Short durationMinutes,
@@ -100,6 +101,7 @@ public class Exam extends BaseEntity {
     ) {
         if (title != null) this.title = title;
         if (description != null) this.description = description;
+        if (admissionStartAt != null) this.admissionStartAt = admissionStartAt;
         if (scheduledStart != null) this.scheduledStart = scheduledStart;
         if (scheduledEnd != null) this.scheduledEnd = scheduledEnd;
         if (durationMinutes != null) this.durationMinutes = durationMinutes;

@@ -63,11 +63,11 @@ class AuthServiceImplTest {
         given(mockExam.getAdmissionStartAt()).willReturn(LocalDateTime.now().minusHours(1));
         given(mockExam.getScheduledStart()).willReturn(LocalDateTime.now().minusMinutes(30));
         given(mockExam.getScheduledEnd()).willReturn(LocalDateTime.now().plusHours(2));
-        given(mockExam.getMaxExaminees()).willReturn((short) 100);
-        given(examStatusRepository.findTopByExamIdOrderByChangedAtDesc(7)).willReturn(Optional.empty());
+        ExamStatus scheduledStatus = mock(ExamStatus.class);
+        given(scheduledStatus.getCode()).willReturn("EXM_SCH");
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDesc(7)).willReturn(Optional.of(scheduledStatus));
         given(examineeRepository.findByExamIdAndPinCodeAndDeletedFalse(7, PIN_CODE)).willReturn(Optional.of(mockExaminee));
         given(mockExaminee.getId()).willReturn(1);
-        given(examineeStatusRepository.countConnectedExaminees(7)).willReturn(0);
         given(jwtProvider.generateToken(anyInt(), anyInt(), any())).willReturn("mock.jwt.token");
 
         AuthResponseDto.Login response = authService.login(ACCESS_URL, validRequest);
@@ -104,8 +104,10 @@ class AuthServiceImplTest {
     @Test
     void 입장_허용_시각_전_EXAM_NOT_ADMITTED() {
         given(examRepository.findByAccessUrlAndDeletedFalse(ACCESS_URL)).willReturn(Optional.of(mockExam));
+        ExamStatus scheduledStatus = mock(ExamStatus.class);
+        given(scheduledStatus.getCode()).willReturn("EXM_SCH");
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDesc(7)).willReturn(Optional.of(scheduledStatus));
         given(mockExam.getId()).willReturn(7);
-        given(examStatusRepository.findTopByExamIdOrderByChangedAtDesc(7)).willReturn(Optional.empty());
         given(mockExam.getAdmissionStartAt()).willReturn(LocalDateTime.now().plusHours(1)); // 미래
 
         assertThatThrownBy(() -> authService.login(ACCESS_URL, validRequest))
@@ -117,8 +119,10 @@ class AuthServiceImplTest {
     @Test
     void 시험_종료_EXAM_ENDED() {
         given(examRepository.findByAccessUrlAndDeletedFalse(ACCESS_URL)).willReturn(Optional.of(mockExam));
+        ExamStatus scheduledStatus = mock(ExamStatus.class);
+        given(scheduledStatus.getCode()).willReturn("EXM_SCH");
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDesc(7)).willReturn(Optional.of(scheduledStatus));
         given(mockExam.getId()).willReturn(7);
-        given(examStatusRepository.findTopByExamIdOrderByChangedAtDesc(7)).willReturn(Optional.empty());
         given(mockExam.getAdmissionStartAt()).willReturn(LocalDateTime.now().minusHours(2));
         given(mockExam.getScheduledEnd()).willReturn(LocalDateTime.now().minusHours(1)); // 과거
 
@@ -131,8 +135,10 @@ class AuthServiceImplTest {
     @Test
     void PIN_불일치_EXAMINEE_NOT_FOUND() {
         given(examRepository.findByAccessUrlAndDeletedFalse(ACCESS_URL)).willReturn(Optional.of(mockExam));
+        ExamStatus scheduledStatus = mock(ExamStatus.class);
+        given(scheduledStatus.getCode()).willReturn("EXM_SCH");
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDesc(7)).willReturn(Optional.of(scheduledStatus));
         given(mockExam.getId()).willReturn(7);
-        given(examStatusRepository.findTopByExamIdOrderByChangedAtDesc(7)).willReturn(Optional.empty());
         given(mockExam.getAdmissionStartAt()).willReturn(LocalDateTime.now().minusHours(1));
         given(mockExam.getScheduledEnd()).willReturn(LocalDateTime.now().plusHours(2));
         given(examineeRepository.findByExamIdAndPinCodeAndDeletedFalse(7, PIN_CODE)).willReturn(Optional.empty());
@@ -144,19 +150,30 @@ class AuthServiceImplTest {
     }
 
     @Test
-    void 최대_응시자_수_초과_EXAM_CAPACITY_EXCEEDED() {
+    void 시험_진행중_EXAM_ALREADY_STARTED() {
         given(examRepository.findByAccessUrlAndDeletedFalse(ACCESS_URL)).willReturn(Optional.of(mockExam));
         given(mockExam.getId()).willReturn(7);
-        given(examStatusRepository.findTopByExamIdOrderByChangedAtDesc(7)).willReturn(Optional.empty());
-        given(mockExam.getAdmissionStartAt()).willReturn(LocalDateTime.now().minusHours(1));
-        given(mockExam.getScheduledEnd()).willReturn(LocalDateTime.now().plusHours(2));
-        given(mockExam.getMaxExaminees()).willReturn((short) 100);
-        given(examineeRepository.findByExamIdAndPinCodeAndDeletedFalse(7, PIN_CODE)).willReturn(Optional.of(mockExaminee));
-        given(examineeStatusRepository.countConnectedExaminees(7)).willReturn(100); // 정원 꽉 참
+        ExamStatus inProgressStatus = mock(ExamStatus.class);
+        given(inProgressStatus.getCode()).willReturn("EXM_PRG");
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDesc(7)).willReturn(Optional.of(inProgressStatus));
 
         assertThatThrownBy(() -> authService.login(ACCESS_URL, validRequest))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> assertThat(((BusinessException) ex).getErrorCode())
-                        .isEqualTo(ErrorCode.EXAM_CAPACITY_EXCEEDED));
+                        .isEqualTo(ErrorCode.EXAM_ALREADY_STARTED));
+    }
+
+    @Test
+    void 시험_완료된_EXAM_ENDED() {
+        given(examRepository.findByAccessUrlAndDeletedFalse(ACCESS_URL)).willReturn(Optional.of(mockExam));
+        given(mockExam.getId()).willReturn(7);
+        ExamStatus completedStatus = mock(ExamStatus.class);
+        given(completedStatus.getCode()).willReturn("EXM_CMP");
+        given(examStatusRepository.findTopByExamIdOrderByChangedAtDesc(7)).willReturn(Optional.of(completedStatus));
+
+        assertThatThrownBy(() -> authService.login(ACCESS_URL, validRequest))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).getErrorCode())
+                        .isEqualTo(ErrorCode.EXAM_ENDED));
     }
 }

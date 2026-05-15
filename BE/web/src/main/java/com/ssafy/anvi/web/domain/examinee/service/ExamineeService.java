@@ -136,7 +136,6 @@ public class ExamineeService {
      */
     private Examinee doRegisterCore(Exam exam, ExamineeRequestDto.Register request) {
         ensureExamRegistrable(exam.getId());
-        ensureCapacity(exam);
 
         String normalizedEmail = normalizeEmail(request.getEmail());
         ensureEmailNotDuplicated(exam.getId(), normalizedEmail);
@@ -396,20 +395,6 @@ public class ExamineeService {
         }
         if (NON_REGISTRABLE.contains(code.get())) {
             throw new BusinessException(ErrorCode.EXAMINEE_EXAM_NOT_REGISTRABLE);
-        }
-    }
-
-    /**
-     * 정원 초과 검증 (단건 등록).
-     * 현재 등록자 수가 maxExaminees 이상이면 EXAMINEE_EXAM_FULL을 던진다.
-     * bulkRegister 의 partial-success 정책에서는 사전 일괄 검증 없이 각 응시자별로 이 메서드가 호출되어,
-     * 정원이 차오르는 시점부터 후속 응시자가 EXAM_FULL 로 실패 처리된다.
-     */
-    private void ensureCapacity(Exam exam) {
-        if (exam.getMaxExaminees() == null) return;
-        long current = examineeRepository.countByExamIdAndDeletedFalse(exam.getId());
-        if (current + 1 > exam.getMaxExaminees()) {
-            throw new BusinessException(ErrorCode.EXAMINEE_EXAM_FULL);
         }
     }
 

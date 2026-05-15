@@ -22,6 +22,12 @@ public interface DetectionLogRepository extends JpaRepository<DetectionLog, Inte
     List<DetectionLog> findByExamineeIdAndVerdictTrueAndDeletedFalseOrderByDetectedAtAsc(Integer examineeId);
 
     /**
+     * 응시자 IDs 대상 부정 확정 로그를 응시자/감지시각 오름차순으로 batch 조회.
+     */
+    List<DetectionLog> findByExamineeIdInAndVerdictTrueAndDeletedFalseOrderByExamineeIdAscDetectedAtAsc(
+            List<Integer> examineeIds);
+
+    /**
      * 목록 — examineeId / examId / detectionType / verdictFilter nullable 필터 + offset paging.
      * native query 채택 — JPQL 의 enum 비교는 FQCN 명시 필요 + Hibernate 버전별 quirk 회피.
      * verdictFilter는 VerdictFilter의 name() 문자열.

@@ -218,12 +218,12 @@ class ExamServiceTest {
         Exam saved = examWithId(EXAM_ID, proctor);
         given(examRepository.save(any(Exam.class))).willReturn(saved);
 
-        // 2명 모두 실패 (정원 초과 같은 케이스 — 응시자 수가 maxExaminees 보다 많아 첫 번째부터 실패)
+        // 2명 모두 실패 (예: 이메일 중복 같은 응시자 등록 실패)
         ExamineeBulkResult allFail = ExamineeBulkResult.builder()
                 .addFailure(ExamineeBulkResult.FailureItem.of(
-                        0, "김", "kim@s.com", ErrorCode.EXAMINEE_EXAM_FULL))
+                        0, "김", "kim@s.com", ErrorCode.EXAMINEE_DUPLICATE_EMAIL))
                 .addFailure(ExamineeBulkResult.FailureItem.of(
-                        1, "이", "lee@s.com", ErrorCode.EXAMINEE_EXAM_FULL))
+                        1, "이", "lee@s.com", ErrorCode.EXAMINEE_DUPLICATE_EMAIL))
                 .build();
         given(examineeService.bulkRegister(eq(saved), any())).willReturn(allFail);
 
@@ -242,7 +242,7 @@ class ExamServiceTest {
         assertThat(result.getExaminees()).isNull();
         assertThat(result.getExamineeFailures()).hasSize(2);
         assertThat(result.getExamineeFailures()).allSatisfy(f ->
-                assertThat(f.getErrorCode()).isEqualTo("EXAMINEE-003"));
+                assertThat(f.getErrorCode()).isEqualTo("EXAMINEE-006"));
         // 시험 INSERT 와 초기 상태 INSERT 는 발생함
         verify(examRepository, times(1)).save(any(Exam.class));
         verify(examStatusRepository, times(1)).save(any(ExamStatus.class));
@@ -657,7 +657,8 @@ class ExamServiceTest {
                 .willReturn(page);
         given(examStatusRepository.findLatestByExamIds(List.of(EXAM_ID)))
                 .willReturn(List.<Object[]>of(new Object[]{EXAM_ID, ExamStatusCode.SCHEDULED.dbCode(), null}));
-        given(examineeRepository.countByExamIdAndDeletedFalse(EXAM_ID)).willReturn(3L);
+        given(examineeRepository.countByExamIdsGroupByExamId(List.of(EXAM_ID)))
+                .willReturn(List.<Object[]>of(new Object[]{EXAM_ID, 3L}));
 
         // When
         ExamResponseDto.ExamList result = examService.listByDate(PROCTOR_ID, LocalDate.of(2026, 5, 1), 0, 1);
@@ -686,6 +687,11 @@ class ExamServiceTest {
                         new Object[]{101, ExamStatusCode.SCHEDULED.dbCode(), null},
                         new Object[]{102, ExamStatusCode.IN_PROGRESS.dbCode(), null}
                 ));
+        given(examineeRepository.countByExamIdsGroupByExamId(List.of(101, 102)))
+                .willReturn(List.<Object[]>of(
+                        new Object[]{101, 5L},
+                        new Object[]{102, 4L}
+                ));
 
         // When
         ExamResponseDto.ExamCursorList result =
@@ -706,6 +712,8 @@ class ExamServiceTest {
                 .willReturn(List.of(e1));
         given(examStatusRepository.findLatestByExamIds(List.of(101)))
                 .willReturn(List.<Object[]>of(new Object[]{101, ExamStatusCode.SCHEDULED.dbCode(), null}));
+        given(examineeRepository.countByExamIdsGroupByExamId(List.of(101)))
+                .willReturn(List.<Object[]>of(new Object[]{101, 1L}));
 
         // When
         ExamResponseDto.ExamCursorList result =

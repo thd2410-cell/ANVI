@@ -1,28 +1,40 @@
 package com.ssafy.anvi.feature.monitoring.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.ssafy.anvi.core.designsystem.theme.ANVITheme
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
@@ -33,12 +45,17 @@ import java.util.concurrent.TimeUnit
 fun ExamWaitingScreen(
     modifier: Modifier = Modifier,
     scheduledStartMillis: Long,
-    onEnterExamClick: () -> Unit,
     onHomeClick: () -> Unit,
 ) {
-    BackHandler(onBack = onHomeClick)
+    LockLandscape()
+    HideSystemBars()
+
+    var showLeaveDialog by remember { mutableStateOf(false) }
     var currentTimeMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var hasEnteredExam by remember { mutableStateOf(false) }
+
+    BackHandler {
+        showLeaveDialog = true
+    }
 
     LaunchedEffect(scheduledStartMillis) {
         while (true) {
@@ -48,23 +65,43 @@ fun ExamWaitingScreen(
     }
 
     val remainingMillis = (scheduledStartMillis - currentTimeMillis).coerceAtLeast(0L)
-    val remainingMinutes = TimeUnit.MILLISECONDS.toMinutes(remainingMillis)
-    val remainingSeconds = TimeUnit.MILLISECONDS.toSeconds(remainingMillis) % 60
-    val countdownText = String.format("%02d:%02d", remainingMinutes, remainingSeconds)
 
-    LaunchedEffect(remainingMillis, hasEnteredExam) {
-        if (!hasEnteredExam && remainingMillis <= 0L) {
-            hasEnteredExam = true
-            onEnterExamClick()
-        }
+    ExamWaitingContent(
+        modifier = modifier,
+        remainingMillis = remainingMillis,
+        showLeaveDialog = showLeaveDialog,
+        onRequestHome = { showLeaveDialog = true },
+        onDismissLeaveDialog = { showLeaveDialog = false },
+        onConfirmLeave = {
+            showLeaveDialog = false
+            onHomeClick()
+        },
+    )
+}
+
+@Composable
+private fun ExamWaitingContent(
+    modifier: Modifier = Modifier,
+    remainingMillis: Long,
+    showLeaveDialog: Boolean,
+    onRequestHome: () -> Unit,
+    onDismissLeaveDialog: () -> Unit,
+    onConfirmLeave: () -> Unit,
+) {
+    val totalSeconds = TimeUnit.MILLISECONDS.toSeconds(remainingMillis.coerceAtLeast(0L))
+    val hours = totalSeconds / 3_600
+    val minutes = (totalSeconds % 3_600) / 60
+    val seconds = totalSeconds % 60
+    val countdownText = when {
+        remainingMillis > 0 && hours > 0 -> "${hours}시간 ${minutes}분 ${seconds}초 남음"
+        remainingMillis > 0 -> "${minutes}분 ${seconds}초 남음"
+        else -> "잠시만 기다려주세요\n곧 시험이 시작됩니다."
     }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(Color.White)
-            .statusBarsPadding()
-            .navigationBarsPadding()
             .padding(horizontal = AppSpacing.xlPlus, vertical = AppSpacing.xxxl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(AppSpacing.xl),
@@ -79,29 +116,149 @@ fun ExamWaitingScreen(
             text = countdownText,
             color = AppColors.primary,
             style = AppTypographyTokens.screenTitle.copy(fontWeight = FontWeight.ExtraBold),
-        )
-
-        Text(
-            text = "카메라 세팅이 완료되었습니다. 다음 단계에서 남은 시간 표시와 시험장 입장 동작을 연결할 예정입니다.",
-            color = AppColors.textPrimary,
-            style = AppTypographyTokens.bodyStrong,
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
         )
 
-        Button(
-            onClick = {
-                if (!hasEnteredExam) {
-                    hasEnteredExam = true
-                    onEnterExamClick()
-                }
-            }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
         ) {
-            Text("바로 시험장 입장")
+            ExamWaitingBullet("모든 사전 점검이 완료되었습니다.")
+            ExamWaitingBullet("감독관이 시험을 시작하면 시험 감독 페이지로 들어갑니다.")
+            ExamWaitingBullet("시험 중 해당 페이지 이탈 및 재입장은 불가능합니다.")
         }
 
-        Button(onClick = onHomeClick) {
+        Button(onClick = onRequestHome) {
             Text("홈으로")
         }
     }
+
+    if (showLeaveDialog) {
+        AlertDialog(
+            onDismissRequest = onDismissLeaveDialog,
+            title = {
+                Text("홈으로 이동")
+            },
+            text = {
+                Text("홈으로 이동하면 사전점검을 다시 진행해야 합니다.")
+            },
+            confirmButton = {
+                TextButton(onClick = onConfirmLeave) {
+                    Text("확인")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissLeaveDialog) {
+                    Text("취소")
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ExamWaitingBullet(text: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            text = "•",
+            color = AppColors.textPrimary,
+            style = AppTypographyTokens.bodyStrong,
+        )
+        Text(
+            text = text,
+            color = AppColors.textPrimary,
+            style = AppTypographyTokens.bodyStrong,
+            textAlign = TextAlign.Start,
+            modifier = Modifier.padding(start = AppSpacing.sm),
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    widthDp = 915,
+    heightDp = 412,
+    name = "Exam Waiting (Landscape)",
+)
+@Composable
+private fun ExamWaitingScreenPreview() {
+    ANVITheme(dynamicColor = false) {
+        ExamWaitingContent(
+            remainingMillis = TimeUnit.MINUTES.toMillis(5),
+            showLeaveDialog = false,
+            onRequestHome = {},
+            onDismissLeaveDialog = {},
+            onConfirmLeave = {},
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    widthDp = 915,
+    heightDp = 412,
+    name = "Exam Waiting Leave Dialog (Landscape)",
+)
+@Composable
+private fun ExamWaitingLeaveDialogPreview() {
+    ANVITheme(dynamicColor = false) {
+        ExamWaitingContent(
+            remainingMillis = TimeUnit.MINUTES.toMillis(5),
+            showLeaveDialog = true,
+            onRequestHome = {},
+            onDismissLeaveDialog = {},
+            onConfirmLeave = {},
+        )
+    }
+}
+
+/**
+ * 화면 진입 동안 시스템 바를 숨기고, 이탈 시 다시 복원한다.
+ * 가장자리 스와이프로만 일시적으로 다시 보이게 둔다.
+ */
+@Composable
+private fun HideSystemBars() {
+    val context = LocalContext.current
+    DisposableEffect(Unit) {
+        val activity = context.findActivity() ?: return@DisposableEffect onDispose { }
+        val window = activity.window
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+}
+
+/**
+ * 화면 진입 동안 Activity 방향을 LANDSCAPE로 고정하고, 이탈 시 원복한다.
+ * CameraSettingScreen 다음 흐름에서도 가로 화면을 유지한다.
+ */
+@Composable
+private fun LockLandscape() {
+    val context = LocalContext.current
+    DisposableEffect(Unit) {
+        val activity = context.findActivity() ?: return@DisposableEffect onDispose { }
+        val original = activity.requestedOrientation
+        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        onDispose {
+            activity.requestedOrientation = original
+        }
+    }
+}
+
+private fun Context.findActivity(): Activity? {
+    var ctx: Context? = this
+    while (ctx is ContextWrapper) {
+        if (ctx is Activity) return ctx
+        ctx = ctx.baseContext
+    }
+    return null
 }

@@ -41,9 +41,7 @@ fun ExamStartBanner(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
-    // Responsive metrics: 시험 시작 배너의 패딩, 텍스트, 아이콘을 기준 기기 비율에 맞춰 조정한다.
     val normalizedScale = scale.coerceIn(0.82f, 1.18f)
-    // 하단 시험 시작 배너도 기준 기기 비율에 맞춰 패딩, 폰트, 아이콘을 같이 조정한다.
     val horizontalPadding = 22.dp * normalizedScale
     val verticalPadding = 14.dp * normalizedScale
     val iconSize = AppSize.bannerIconSize * normalizedScale
@@ -90,13 +88,11 @@ fun ExamStartBanner(
                     .background(AppColors.textInverse, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                // 시험 시작 아이콘도 기존 반응형 크기 계산을 그대로 따라가게 한다.
                 Image(
                     painter = painterResource(R.drawable.ic_exam_start),
                     contentDescription = null,
                     modifier = Modifier
                         .size(iconMarkSize)
-                        // png 여백 차이 때문에 살짝 왼쪽으로 보이는 아이콘을 중앙 쪽으로 보정한다.
                         .offset(x = 2.dp),
                 )
             }
@@ -105,9 +101,7 @@ fun ExamStartBanner(
 }
 
 private fun TextStyle.scaled(scale: Float): TextStyle {
-    // Safe scaling: lineHeight가 없는 스타일은 그대로 유지해서 NaN 크래시를 막는다.
     val scaledFontSize = if (fontSize.value.isNaN()) fontSize else (fontSize.value * scale).sp
-    // lineHeight 값 자체가 NaN이면 copy에 넘기지 않고 기존 Unspecified 상태를 유지한다.
     return if (lineHeight.value.isNaN()) {
         copy(fontSize = scaledFontSize)
     } else {
@@ -124,7 +118,7 @@ private fun ExamStartBannerPreview() {
     ANVITheme(dynamicColor = false) {
         ExamStartBanner(
             title = "시험 시작하기",
-            subtitle = "QR 코드 또는 URL 링크로 시험에 접속하세요."
+            subtitle = "QR 코드 또는 URL 링크로 시험에 바로 접속하세요."
         )
     }
 }

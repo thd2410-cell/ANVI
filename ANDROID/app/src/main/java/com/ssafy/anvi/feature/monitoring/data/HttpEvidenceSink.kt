@@ -1,6 +1,7 @@
 package com.ssafy.anvi.feature.monitoring.data
 
 import android.util.Log
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.google.gson.Gson
 import com.ssafy.anvi.feature.monitoring.data.dto.DetectionLogRequestDto
 import com.ssafy.anvi.feature.monitoring.data.remote.DetectionLogApi
@@ -18,8 +19,8 @@ import java.time.Instant
  * 실패: HTTP 4xx/5xx, 네트워크 오류 모두 [IOException] 으로 throw — `ProctoringPipeline`
  * 의 `runCatching` 가 잡아서 다음 감지 처리에 영향 주지 않음.
  *
- * @param accessToken JWT (현재는 BuildConfig.DEV_ACCESS_TOKEN 임시값, 추후 TokenStore 로 교체)
- * @param examineeId  서버 측 응시자 ID (현재는 BuildConfig.DEV_EXAMINEE_ID 임시값)
+ * @param accessToken JWT — PIN 로그인 응답에서 [ExamEntrySessionStore] 로 저장된 값.
+ * @param examineeId  서버 측 응시자 ID — 같은 로그인 응답에서 받은 값.
  */
 class HttpEvidenceSink(
     private val api: DetectionLogApi,
@@ -29,9 +30,12 @@ class HttpEvidenceSink(
 ) : ProctoringEvidenceSink {
 
     override suspend fun send(evidence: ProctoringEvidence) {
+        val crashlytics = FirebaseCrashlytics.getInstance()
         val dto = evidence.toDto(examineeId)
         val dataPart = gson.toJson(dto).toRequestBody(JSON_MEDIA_TYPE)
         val imagePart = evidence.blurredImageJpeg.toImagePart()
+
+        crashlytics.log("HttpEvidenceSink → POST detection-logs (examineeId=$examineeId, type=${dto.detectionType})")
 
         val response = api.submit(
             authorization = "Bearer $accessToken",
@@ -40,18 +44,21 @@ class HttpEvidenceSink(
         )
 
         if (!response.isSuccessful) {
+            val errBody = response.errorBody()?.string().orEmpty()
+            crashlytics.log("HttpEvidenceSink ← HTTP ${response.code()} ${response.message()} — $errBody")
             throw IOException(
-                "detection-log HTTP ${response.code()} ${response.message()} — " +
-                    response.errorBody()?.string().orEmpty()
+                "detection-log HTTP ${response.code()} ${response.message()} — $errBody"
             )
         }
         val body = response.body()
         if (body == null || !body.success) {
+            crashlytics.log("HttpEvidenceSink ← API failure code=${body?.code} message=${body?.message}")
             throw IOException(
                 "detection-log API failure — code=${body?.code} message=${body?.message}"
             )
         }
         val data = body.data
+        crashlytics.log("HttpEvidenceSink ← OK logId=${data?.logId} imageS3Key=${data?.imageS3Key}")
         Log.d(
             TAG,
             "posted detection-log → logId=${data?.logId} imageS3Key=${data?.imageS3Key}",

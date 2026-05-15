@@ -3,6 +3,7 @@ package com.ssafy.anvi.app.domain.auth.service;
 import com.ssafy.anvi.app.domain.auth.dto.AuthRequestDto;
 import com.ssafy.anvi.app.domain.auth.dto.AuthResponseDto;
 import com.ssafy.anvi.app.domain.exam.entity.Exam;
+import com.ssafy.anvi.app.domain.exam.entity.ExamStatus;
 import com.ssafy.anvi.app.domain.exam.entity.Examinee;
 import com.ssafy.anvi.app.domain.exam.repository.ExamRepository;
 import com.ssafy.anvi.app.domain.exam.repository.ExamStatusRepository;
@@ -32,9 +33,15 @@ public class AuthServiceImpl implements AuthService {
         Exam exam = examRepository.findByAccessUrlAndDeletedFalse(accessUrl)
                 .orElseThrow(() -> new BusinessException(ErrorCode.EXAM_NOT_FOUND));
 
-        examStatusRepository.findTopByExamIdOrderByChangedAtDesc(exam.getId())
-                .filter(s -> "EXM_CAN".equals(s.getCode()))
-                .ifPresent(s -> { throw new BusinessException(ErrorCode.EXAM_CANCELLED); });
+        String currentStatusCode = examStatusRepository.findTopByExamIdOrderByChangedAtDesc(exam.getId())
+                .map(ExamStatus::getCode)
+                .orElseThrow(() -> new BusinessException(ErrorCode.EXAM_NOT_FOUND));
+
+        switch(currentStatusCode) {
+            case "EXM_CAN" -> throw new BusinessException(ErrorCode.EXAM_CANCELLED);
+            case "EXM_PRG" -> throw new BusinessException(ErrorCode.EXAM_ALREADY_STARTED);
+            case "EXM_CMP" -> throw new BusinessException(ErrorCode.EXAM_ENDED);
+        }
 
         LocalDateTime now = LocalDateTime.now();
 
@@ -45,10 +52,6 @@ public class AuthServiceImpl implements AuthService {
 
         Examinee examinee = examineeRepository.findByExamIdAndPinCodeAndDeletedFalse(exam.getId(), request.pinCode())
                 .orElseThrow(() -> new BusinessException(ErrorCode.EXAMINEE_NOT_FOUND));
-
-        long connectedCount = examineeStatusRepository.countConnectedExaminees(exam.getId());
-        if(connectedCount >= exam.getMaxExaminees())  // 시험 허용 인원 수 초과
-            throw new BusinessException(ErrorCode.EXAM_CAPACITY_EXCEEDED);
 
         // token 발급 & 로그인
         String accessToken = jwtProvider.generateToken(examinee.getId(), exam.getId(), exam.getScheduledEnd());

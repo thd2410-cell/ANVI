@@ -23,6 +23,22 @@ android {
 
     val gitlabVersionCode = System.getenv("CI_PIPELINE_IID")?.toInt() ?: 1
 
+    // Release 서명 설정 — local.properties 의 releaseStoreFile/Password/KeyAlias/KeyPassword 가
+    // 모두 채워진 빌드 환경에서만 활성화된다. 비어 있으면 release buildType 은 미서명 상태로
+    // 빌드되어 CI 등 키 미보유 환경에서도 컴파일은 통과한다 (App Link 검증은 실패).
+    val releaseStoreFile = localProperty("releaseStoreFile", "")
+    val isReleaseSigningConfigured = releaseStoreFile.isNotBlank()
+    signingConfigs {
+        if (isReleaseSigningConfigured) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = localProperty("releaseStorePassword", "")
+                keyAlias = localProperty("releaseKeyAlias", "anvi")
+                keyPassword = localProperty("releaseKeyPassword", "")
+            }
+        }
+    }
+
     defaultConfig {
         applicationId = "com.ssafy.anvi"
         minSdk = 26
@@ -41,42 +57,13 @@ android {
             "API_BASE_URL",
             "\"${localProperty("apiBaseUrl", "http://10.0.2.2:8090/")}\""
         )
-
-        // 감지 로그 API 임시 인증 — PIN 로그인 연동 완료 전까지 사용.
-        // ANDROID/local.properties 에 다음 두 줄 추가하면 HttpEvidenceSink 활성화:
-        //   devAccessToken=eyJhbGciOi...
-        //   devExamineeId=1
-        // 비워두면 LocalFileEvidenceSink 단독으로 동작 (debug 빌드 한정).
-        buildConfigField(
-            "String",
-            "DEV_ACCESS_TOKEN",
-            "\"${localProperty("devAccessToken", "")}\""
-        )
-        buildConfigField(
-            "int",
-            "DEV_EXAMINEE_ID",
-            localProperty("devExamineeId", "0")
-        )
-
-        // 감지 로그 API 임시 인증 — PIN 로그인 연동 완료 전까지 사용.
-        // ANDROID/local.properties 에 다음 두 줄 추가하면 HttpEvidenceSink 활성화:
-        //   devAccessToken=eyJhbGciOi...
-        //   devExamineeId=1
-        // 비워두면 LocalFileEvidenceSink 단독으로 동작 (debug 빌드 한정).
-        buildConfigField(
-            "String",
-            "DEV_ACCESS_TOKEN",
-            "\"${localProperty("devAccessToken", "")}\""
-        )
-        buildConfigField(
-            "int",
-            "DEV_EXAMINEE_ID",
-            localProperty("devExamineeId", "0")
-        )
     }
 
     buildTypes {
         release {
+            if (isReleaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -114,6 +101,7 @@ dependencies {
     implementation(libs.retrofit.core)
     implementation(libs.retrofit.gson.converter)
     implementation(libs.okhttp.logging.interceptor)
+    implementation(libs.okhttp.sse)
 
     implementation(libs.litert)
     implementation(libs.litert.gpu)
@@ -128,6 +116,9 @@ dependencies {
     // LiteRT-LM (VLM / Gemma-4 지원) 및 Coroutines
     implementation(libs.litertlm.android)
     implementation(libs.kotlinx.coroutines.android)
+
+    // WorkManager — VLM 모델(2.5GB) 다운로드를 앱 종료 후에도 이어서 진행
+    implementation(libs.androidx.work.runtime.ktx)
 
     // Firebase (Crashlytics & Analytics)
     implementation(platform(libs.firebase.bom))

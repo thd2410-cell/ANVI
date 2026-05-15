@@ -94,6 +94,13 @@ fun DeviceCheckScreen(
         result = checker.check()
     }
 
+    // "다시 점검하기"는 처음 진입과 동일하게 권한 요청 다이얼로그부터 다시 띄운다.
+    // 미허용/거부된 권한이 있으면 사용자가 허용을 눌러 즉시 부적합을 해소할 수 있고,
+    // 권한 launcher 의 onResult 가 자동으로 재점검까지 트리거한다.
+    fun recheckWithPermissions() {
+        permissionLauncher.launch(deviceCheckPermissions())
+    }
+
     // S24+ 기준 비율을 유지하도록 현재 화면 크기에서 공통 스케일을 계산한다.
     val configuration = LocalConfiguration.current
     val widthScale = configuration.screenWidthDp / DEVICE_CHECK_BASE_WIDTH_DP
@@ -201,7 +208,7 @@ fun DeviceCheckScreen(
                 }
 
                 OutlinedButton(
-                    onClick = ::runCheck,
+                    onClick = ::recheckWithPermissions,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(actionButtonHeight),

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import android.media.MediaPlayer
 import androidx.camera.core.CameraSelector
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +34,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ssafy.anvi.R
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppRadius
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
@@ -52,7 +55,7 @@ private enum class CameraSettingPhase {
 }
 
 /**
- * 사전점검 카메라 세팅 화면.
+ * 응시자가 카메라 세팅을 하는 화면.
  *
  * **방향**: 가로(LANDSCAPE) 강제 잠금 + 시스템 바 immersive 숨김 — EnvironmentCaptureScreen 과 동일 패턴.
  *
@@ -78,6 +81,19 @@ fun CameraSettingScreen(
     // 화면 떠날 때 VM 카운터/잠금 상태 초기화 — 재진입 시 다시 검증해야 함.
     DisposableEffect(Unit) {
         onDispose { viewModel.reset() }
+    }
+
+    // 자세 교정 완료 (isReady = false → true) 순간 한 번만 효과음 재생.
+    // isReady 는 sticky 이므로 LaunchedEffect 가 두 번 호출될 일은 없다.
+    val context = LocalContext.current
+    LaunchedEffect(uiState.isReady) {
+        if (uiState.isReady) {
+            val player = MediaPlayer.create(context, R.raw.posture_complete)
+            player?.apply {
+                setOnCompletionListener { it.release() }
+                start()
+            }
+        }
     }
 
     Box(
@@ -121,19 +137,39 @@ fun CameraSettingScreen(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = AppSpacing.xxxl),
             )
+
+            // Detecting 단계에서도 강제 통과 — 노트북 탐지가 환경에 따라 안 되는 경우
+            // (운영자/테스트가 시험 입장 자체를 검증해야 할 때) 막힘 방지용.
+            Button(
+                onClick = onCompletedHomeClick,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(AppSpacing.lg),
+                colors = ButtonDefaults.buttonColors(containerColor = AppColors.errorText),
+            ) {
+                Text(
+                    text = "테스트로 다음 단계",
+                    color = AppColors.textInverse,
+                    style = AppTypographyTokens.bodyStrong,
+                )
+            }
         } else {
             ReadyOverlay(
                 onStart = {
                     phase = CameraSettingPhase.Detecting
                     viewModel.start()
                 },
+                onTestPass = onCompletedHomeClick,
             )
         }
     }
 }
 
 @Composable
-private fun ReadyOverlay(onStart: () -> Unit) {
+private fun ReadyOverlay(
+    onStart: () -> Unit,
+    onTestPass: () -> Unit,
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -149,9 +185,9 @@ private fun ReadyOverlay(onStart: () -> Unit) {
                     .padding(horizontal = AppSpacing.xxxl, vertical = AppSpacing.lg),
             ) {
                 Text(
-                    text = "1. 응시자 측면에 폰을 거치해 주세요\n" +
-                        "2. 카메라 각도를 30~45° 로 맞춰 주세요\n" +
-                        "3. 응시자와 노트북이 한 프레임에 모두 보이도록 해 주세요",
+                    text = "1. 응시자 측면을 거치해 주세요.\n" +
+                        "2. 카메라 각도를 30~45도로 맞춰 주세요.\n" +
+                        "3. 응시자와 노트북이 모두 프레임에 보이도록 해주세요.",
                     color = AppColors.textInverse,
                     style = AppTypographyTokens.bodyMedium,
                     textAlign = TextAlign.Start,
@@ -163,6 +199,18 @@ private fun ReadyOverlay(onStart: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary),
             ) {
                 Text(text = "시작하기", style = AppTypographyTokens.bodyStrong)
+            }
+
+            Button(
+                onClick = onTestPass,
+                modifier = Modifier.padding(top = AppSpacing.sm),
+                colors = ButtonDefaults.buttonColors(containerColor = AppColors.errorText),
+            ) {
+                Text(
+                    text = "테스트로 다음 단계",
+                    color = AppColors.textInverse,
+                    style = AppTypographyTokens.bodyStrong,
+                )
             }
         }
     }

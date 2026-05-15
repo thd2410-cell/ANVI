@@ -47,14 +47,29 @@ build_and_deploy_apk:
     - chmod +x ANDROID/gradlew
     # google-services.json 파일 생성 (GitLab 기밀 변수 사용)
     - cp $GOOGLE_SERVICES_JSON ANDROID/app/google-services.json
+    # release keystore + 운영 BASE_URL + 서명 비밀번호를 local.properties 로 한 번에 주입.
+    # - apiBaseUrl: nginx 가 https://anvi.info → http://anvi-app:9091 로 라우팅
+    # - releaseStoreFile 외 3개: Android App Links 검증을 위해 release APK 가
+    #   anvi-release-key.jks 로 서명되어야 한다 (debug 서명 APK 는 assetlinks.json 의
+    #   SHA-256 과 다르므로 이메일→앱 자동 열기가 실패함).
+    # RELEASE_KEYSTORE 는 .jks 를 base64 인코딩한 텍스트를 담은 File 타입 변수.
+    - base64 -d $RELEASE_KEYSTORE > ANDROID/anvi-release-key.jks
+    - |
+      cat > ANDROID/local.properties <<EOF
+      apiBaseUrl=$API_BASE_URL
+      releaseStoreFile=$(pwd)/ANDROID/anvi-release-key.jks
+      releaseStorePassword=$RELEASE_STORE_PASSWORD
+      releaseKeyAlias=$RELEASE_KEY_ALIAS
+      releaseKeyPassword=$RELEASE_KEY_PASSWORD
+      EOF
   script:
-    # 1. APK 빌드
-    - cd ANDROID && ./gradlew assembleDebug
+    # 1. Release APK 빌드 (anvi-release-key.jks 로 서명)
+    - cd ANDROID && ./gradlew assembleRelease
     - cd ..
 
-    # 2. 빌드된 APK를 Firebase qa-team 테스터 그룹에 직행 배포
+    # 2. 빌드된 release APK 를 Firebase qa-team 테스터 그룹에 직행 배포
     - |
-      firebase appdistribution:distribute ANDROID/app/build/outputs/apk/debug/app-debug.apk \
+      firebase appdistribution:distribute ANDROID/app/build/outputs/apk/release/app-release.apk \
         --app $FIREBASE_APP_ID \
         --token $FIREBASE_TOKEN \
         --groups "qa-team" \

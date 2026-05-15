@@ -3,6 +3,7 @@ package com.ssafy.anvi.feature.monitoring.data
 import android.graphics.Bitmap
 import android.graphics.RectF
 import android.util.Log
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.ssafy.anvi.core.ai.AnviQueryGenerator
 import com.ssafy.anvi.core.ai.FaceBlurEngine
 import com.ssafy.anvi.core.ai.VlmInferenceEngine
@@ -125,9 +126,35 @@ class ProctoringPipeline(
             // "부정 아님" 판정은 감독관에게 보낼 evidence 가 아님 → sink 스킵
             val shouldSend = evidence.judgement?.isCheating ?: true
             if (shouldSend) {
-                runCatching { sink.send(evidence) }
-                    .onFailure { e -> Log.e(TAG, "Sink failed", e) }
-                _state.update { it.copy(stage = Stage.IDLE, sentCount = it.sentCount + 1) }
+                val crashlytics = FirebaseCrashlytics.getInstance()
+                crashlytics.log(
+                    "ProctoringPipeline sink.send → class=${detection.className} " +
+                        "judgement=${evidence.judgement?.category} confidence=${evidence.judgement?.confidence}"
+                )
+                val sinkResult = runCatching { sink.send(evidence) }
+                sinkResult.onFailure { e ->
+                    Log.e(TAG, "Sink failed", e)
+                    crashlytics.log("ProctoringPipeline sink.send FAILED: ${e.message}")
+                    crashlytics.recordException(e)
+                }
+                _state.update { current ->
+                    if (sinkResult.isSuccess) {
+                        crashlytics.setCustomKey(KEY_SINK_SUCCESS, current.sentCount + 1)
+                        current.copy(
+                            stage = Stage.IDLE,
+                            sentCount = current.sentCount + 1,
+                            lastSinkError = null,
+                        )
+                    } else {
+                        val msg = sinkResult.exceptionOrNull()?.message.orEmpty()
+                        crashlytics.setCustomKey(KEY_SINK_FAIL, current.failCount + 1)
+                        current.copy(
+                            stage = Stage.IDLE,
+                            failCount = current.failCount + 1,
+                            lastSinkError = msg,
+                        )
+                    }
+                }
             } else {
                 Log.d(TAG, "skip sink — judgement=부정 아님 (confidence=${evidence.judgement.confidence})")
                 _state.update { it.copy(stage = Stage.IDLE, skippedNotCheating = it.skippedNotCheating + 1) }
@@ -162,6 +189,9 @@ class ProctoringPipeline(
     private companion object {
         const val TAG = "ProctoringPipeline"
         const val JPEG_QUALITY = 80
+        // Crashlytics custom keys — 가장 마지막 누적값을 다음 비-치명/치명 보고서에 첨부.
+        const val KEY_SINK_SUCCESS = "proctoring_sink_success"
+        const val KEY_SINK_FAIL = "proctoring_sink_fail"
     }
 }
 
@@ -177,6 +207,8 @@ data class ProctoringPipelineState(
     val blurLatencyMs: Long = 0,
     val lastEvidence: ProctoringEvidence? = null,
     val sentCount: Int = 0,
+    val failCount: Int = 0,
+    val lastSinkError: String? = null,
     val skippedDueToBusy: Int = 0,
     val skippedNotCheating: Int = 0,
 )
