@@ -40,4 +40,17 @@ class CustomAccessDeniedHandlerTest {
         assertThat(result.get("data")).isNull();
         assertThat(result.get("errors")).isNull();
     }
+
+    @Test
+    @DisplayName("응답이 이미 committed 상태면 추가 응답 쓰기 없이 종료한다.")
+    void handle_CommittedResponse_NoWrite() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        response.setCommitted(true);
+
+        handler.handle(request, response, new AccessDeniedException("인가 실패"));
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getContentAsString()).isEmpty();
+    }
 }
