@@ -1,5 +1,6 @@
 import { CandidateLiveReportPage, useCandidateLiveReport } from '@features/live-candidate-report';
 import { LuChevronRight } from 'react-icons/lu';
+import { useSearchParams } from 'react-router-dom';
 import type { ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
 import { AdminTopNav } from '@shared/ui/admin-mock';
@@ -31,7 +32,9 @@ export function LiveCandidateReportRoute({
   backLabel?: string;
   currentLabel?: string;
 }) {
-  const { candidateReport, isLoading, loadError, refreshReport, setVerdict } = useCandidateLiveReport(exam, candidateId);
+  const [searchParams] = useSearchParams();
+  const mockTimeline = searchParams.get('mockTimeline') === '1';
+  const { candidateReport, isLoading, loadError, refreshReport, setVerdict } = useCandidateLiveReport(exam, candidateId, { mockTimeline });
 
   return (
     <main className="flex h-screen flex-col overflow-hidden bg-[#f4f8fc] text-slate-900">

@@ -233,7 +233,7 @@ export function CandidateLiveReportPage({
 
           <div
             ref={timelineListRef}
-            className="relative mt-5 flex min-h-0 flex-1 scroll-smooth gap-4 overflow-x-auto pb-2 pl-6 pr-4 pt-12 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="relative mt-5 flex min-h-0 flex-1 items-stretch scroll-smooth gap-4 overflow-x-auto pb-2 pl-6 pr-4 pt-12 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             onWheel={(event) => {
               const container = timelineListRef.current;
               if (!container || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
@@ -255,11 +255,11 @@ export function CandidateLiveReportPage({
                   ref={(node) => {
                     timelineItemRefs.current[item.id] = node;
                   }}
-                  className="relative flex w-[22rem] shrink-0 flex-col"
+                  className="relative flex h-full w-[22rem] shrink-0 flex-col"
                 >
                   <span className={`absolute -top-[35px] left-0 z-10 h-3.5 w-3.5 rounded-full border-2 border-white ${tone.dot} shadow-sm`} />
                   <span className="absolute -top-[2.75rem] left-5 z-10 whitespace-nowrap text-xs font-bold text-slate-500">{item.time}</span>
-                  <div className={`relative flex min-h-full flex-col rounded-[1.5rem] border p-4 ${tone.card}`}>
+                  <div className={`relative flex h-full min-h-0 flex-col overflow-hidden rounded-[1.5rem] border p-4 ${tone.card}`}>
                     {verdictBadge ? (
                       <span className={`absolute right-4 top-4 rounded-full border px-3 py-1 text-xs font-black ${verdictBadge.className}`}>
                         {verdictBadge.label}
@@ -287,7 +287,7 @@ export function CandidateLiveReportPage({
                       </div>
                     </div>
 
-                    <div className="mt-2 flex flex-1 flex-col gap-3">
+                    <div className="mt-2 flex min-h-0 flex-1 flex-col gap-3">
                       <div className="flex min-h-10 flex-wrap justify-end gap-2">
                         {!verdict ? (
                           <>
@@ -304,7 +304,7 @@ export function CandidateLiveReportPage({
                           </>
                         ) : null}
                       </div>
-                      <div className="mt-auto flex aspect-square w-full shrink-0 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-100 text-sm font-semibold text-slate-400">
+                      <div className="flex h-44 w-full shrink-0 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-100 text-sm font-semibold text-slate-400">
                         이미지 없음
                       </div>
                     </div>

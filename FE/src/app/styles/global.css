@@ -284,6 +284,92 @@ body {
 
 }
 
+@media (min-width: 1024px) {
+  body[data-anvi-route="app"] {
+    --anvi-app-scale: 0.75;
+    --anvi-app-scale-inverse: 1.3333333333;
+    width: 100%;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  body[data-anvi-route="app"] #root {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: calc(100vw * var(--anvi-app-scale-inverse));
+    height: calc(100vh * var(--anvi-app-scale-inverse));
+    min-height: 0;
+    overflow: hidden;
+    transform: scale(var(--anvi-app-scale));
+    transform-origin: 0 0;
+  }
+
+  body[data-anvi-route="app"] #root :where(.h-screen) {
+    height: calc(100vh * var(--anvi-app-scale-inverse));
+  }
+
+  body[data-anvi-route="app"] #root :where(.lg\:h-screen) {
+    height: calc(100vh * var(--anvi-app-scale-inverse));
+  }
+
+  body[data-anvi-route="app"] #root :where(.min-h-screen) {
+    min-height: calc(100vh * var(--anvi-app-scale-inverse));
+  }
+
+  body[data-anvi-route="app"] #root :where(.lg\:min-h-screen) {
+    min-height: calc(100vh * var(--anvi-app-scale-inverse));
+  }
+
+  body[data-anvi-route="app"] #root :where(.w-screen) {
+    width: calc(100vw * var(--anvi-app-scale-inverse));
+  }
+
+  body[data-anvi-route="app"] #root :where(.lg\:w-screen) {
+    width: calc(100vw * var(--anvi-app-scale-inverse));
+  }
+
+  body[data-anvi-route="app"] #root [class~="h-[calc(100vh-56px)]"] {
+    height: calc((100vh * var(--anvi-app-scale-inverse)) - 56px);
+  }
+
+  body[data-anvi-route="app"] #root [class~="min-h-[calc(100vh-56px)]"] {
+    min-height: calc((100vh * var(--anvi-app-scale-inverse)) - 56px);
+  }
+
+  body[data-anvi-route="app"] #root [class~="min-h-[calc(100vh-12rem)]"] {
+    min-height: calc((100vh * var(--anvi-app-scale-inverse)) - 12rem);
+  }
+
+  body[data-anvi-route="app"] #root [class~="lg:h-[calc(100vh-2rem)]"] {
+    height: calc((100vh * var(--anvi-app-scale-inverse)) - 2rem);
+  }
+
+  body[data-anvi-route="app"] #root [class~="h-[46vh]"] {
+    height: calc(46vh * var(--anvi-app-scale-inverse));
+  }
+
+  body[data-anvi-route="app"] #root [class~="h-[min(72vh,720px)]"] {
+    height: min(calc(72vh * var(--anvi-app-scale-inverse)), 720px);
+  }
+
+  body[data-anvi-route="app"] #root [class~="w-[min(90vw,1240px)]"] {
+    width: min(calc(90vw * var(--anvi-app-scale-inverse)), 1240px);
+  }
+
+  body[data-anvi-route="app"] #root [class~="w-[min(86vw,1240px)]"] {
+    width: min(calc(86vw * var(--anvi-app-scale-inverse)), 1240px);
+  }
+
+  body[data-anvi-route="app"] #root [class~="w-[min(86vw,900px)]"] {
+    width: min(calc(86vw * var(--anvi-app-scale-inverse)), 900px);
+  }
+
+  body[data-anvi-route="app"] #root [class~="w-[min(72vw,352px)]"] {
+    width: min(calc(72vw * var(--anvi-app-scale-inverse)), 352px);
+  }
+}
+
 button,
 input,
 textarea,
