@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
+  getDetectionLogDetail,
   getDetectionLogs,
   getExamineeDashboard,
   getExamineeDetail,
   getExamineeStatusHistory,
   subscribeExamEvents,
   updateDetectionLogVerdict,
+  type DetectionLogDetailResponse,
   type DetectionLogInfoResponse,
   type ExamineeDashboardResponse,
   type ExamineeDetailResponse,
   type ExamineeStatusHistoryResponse
 } from '@shared/api';
+import { getVlmDisplayContent } from '@shared/utils/vlm';
 import type { AppExam } from '@shared/types/admin-mock';
 
 import type { CandidateLiveReport, CandidateScenarioRow, CandidateTimelineItem } from './types';
@@ -50,7 +53,9 @@ export function useCandidateLiveReport(exam: AppExam | null | undefined, candida
         getDetectionLogs({ examineeId: candidateId, page: 0, size: DETECTION_LOG_PAGE_SIZE })
       ]);
 
-      setCandidateReport(buildCandidateLiveReport(dashboard, detail, statusHistory, detectionLogs.logs, exam, mockTimeline));
+      const detectionDetailByLogId = await loadDetectionLogDetailMap(detectionLogs.logs);
+
+      setCandidateReport(buildCandidateLiveReport(dashboard, detail, statusHistory, detectionLogs.logs, detectionDetailByLogId, exam, mockTimeline));
       setLoadError(false);
     } catch {
       setCandidateReport(null);
@@ -103,11 +108,26 @@ export function useCandidateLiveReport(exam: AppExam | null | undefined, candida
   return { candidateReport, isLoading, loadError, refreshReport, setVerdict };
 }
 
+async function loadDetectionLogDetailMap(detectionLogs: DetectionLogInfoResponse[]) {
+  const logsNeedingDetail = detectionLogs.filter((log) => !log.vlmResult);
+  const results = await Promise.allSettled(logsNeedingDetail.map(async (log) => [log.logId, await getDetectionLogDetail(log.logId)] as const));
+  const detailByLogId = new Map<number, DetectionLogDetailResponse>();
+
+  results.forEach((result) => {
+    if (result.status === 'fulfilled') {
+      detailByLogId.set(result.value[0], result.value[1]);
+    }
+  });
+
+  return detailByLogId;
+}
+
 function buildCandidateLiveReport(
   dashboard: ExamineeDashboardResponse,
   detail: ExamineeDetailResponse,
   statusHistory: ExamineeStatusHistoryResponse,
   detectionLogs: DetectionLogInfoResponse[],
+  detectionDetailByLogId: Map<number, DetectionLogDetailResponse>,
   fallbackExam: AppExam,
   mockTimeline = false
 ): CandidateLiveReport {
@@ -121,7 +141,7 @@ function buildCandidateLiveReport(
   }).length;
 
   const timeline = detectionLogs
-    .map(mapTimelineItem)
+    .map((log) => mapTimelineItem(log, detectionDetailByLogId.get(log.logId)))
     .sort((left, right) => right.sortTime - left.sortTime)
     .map(({ sortTime: _sortTime, ...item }) => item);
 
@@ -169,19 +189,20 @@ function buildMockTimelineItem(): CandidateTimelineItem {
   };
 }
 
-function mapTimelineItem(log: DetectionLogInfoResponse): CandidateTimelineItem & { sortTime: number } {
+function mapTimelineItem(log: DetectionLogInfoResponse, detail?: DetectionLogDetailResponse): CandidateTimelineItem & { sortTime: number } {
   const isCheating = log.detectionType === 'CHEATING';
   const scenario = formatScenario(log.vlmScenario);
+  const vlmContent = getVlmDisplayContent(log.vlmResult ?? detail?.vlmResult, scenario);
 
   return {
     id: `log-${log.logId}`,
     logId: log.logId,
     category: isCheating ? '부정행위' : '의심행동',
-    title: scenario,
+    title: vlmContent.title,
     time: formatClock(log.detectedAt, '--:--'),
-    description: `${scenario} 감지 로그가 접수되었습니다. 로그 ID ${log.logId}의 상세 이미지를 확인해 주세요.`,
+    description: vlmContent.description || vlmContent.title,
     confidenceText: formatConfidence(log.confidence),
-    imageUrl: log.imageUrl ?? undefined,
+    imageUrl: detail?.imageUrl ?? log.imageUrl ?? undefined,
     tone: isCheating ? 'danger' : 'warning',
     actions: log.verdict === null ? ['오탐 처리', '부정 확정'] : [],
     verdict: log.verdict,
