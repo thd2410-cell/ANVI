@@ -205,8 +205,13 @@ class RotationTracker(context: Context) {
     }
 
     companion object {
-        /** 방향 잠금에 필요한 최소 yaw 변화. 손 떨림 노이즈와 의도적 회전 구분. */
-        const val MIN_DIRECTION_LOCK_DEG = 5f
+        /**
+         * 방향 잠금에 필요한 한 샘플 당 yaw 변화. 손 떨림 노이즈(<0.1°/sample)와 의도적 회전 구분.
+         * 5° 였을 때는 SENSOR_DELAY_GAME(~20ms) 기준 각속도 250°/s 이상이 필요해 사용자가
+         * 핸드폰을 세게 휘둘러야 잠금이 풀렸음. 1° 로 낮추면 ~50°/s (자연스러운 회전 시작 속도)
+         * 부터 즉시 잠금. 잘못 잠겨도 REVERSE_RESET_THRESHOLD_DEG 가 90° 누적 시 자동 리셋.
+         */
+        const val MIN_DIRECTION_LOCK_DEG = 1f
 
         /** 사람이 자연스럽게 도는 속도 상한. 초과 시 tooFast 경고. */
         const val MAX_ANGULAR_VELOCITY_DEG_S = 80f
