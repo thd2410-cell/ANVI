@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getDetectionLogs,
   getExamDashboard,
+  getExamDetail,
   getExamExaminees,
   getExamStatusHistory,
   subscribeExamEvents,
@@ -42,14 +43,15 @@ export function useActiveExamManagementData(exam?: AppExam | null) {
       }
 
       try {
-        const [dashboard, examinees, detectionLogs, statusHistory] = await Promise.all([
+        const [dashboard, examinees, detectionLogs, statusHistory, examDetail] = await Promise.all([
           getExamDashboard(examId),
           loadExamExaminees(examId),
           getDetectionLogs({ examId, verdict: 'pending', page: 0, size: 20 }),
-          getExamStatusHistory(examId)
+          getExamStatusHistory(examId),
+          getExamDetail(examId).catch(() => null)
         ]);
 
-        setData(buildLiveData(dashboard, examinees, detectionLogs.logs, statusHistory, exam, sourceLabel));
+        setData(buildLiveData(dashboard, examinees, detectionLogs.logs, statusHistory, examDetail?.durationMinutes, exam, sourceLabel));
         setLoadError(false);
       } catch {
         setLoadError(true);
@@ -125,13 +127,14 @@ function buildLiveData(
   examinees: ExamExamineeInfoResponse[],
   detectionLogs: DetectionLogInfoResponse[],
   statusHistory: ExamStatusHistoryResponse,
+  durationMinutesFromDetail: number | null | undefined,
   fallbackExam: AppExam | null | undefined,
   sourceLabel: string
 ): ActiveExamManagementData {
   const examineeById = new Map(examinees.map((examinee) => [examinee.examineeId, examinee]));
   const start = dashboard.exam.scheduledStart;
   const end = dashboard.exam.scheduledEnd;
-  const durationMinutes = getDurationMinutes(start, end);
+  const durationMinutes = normalizeDurationMinutes(durationMinutesFromDetail) ?? getDurationMinutes(start, end);
   const actualStartedAt = getStatusChangedAt(statusHistory, 'EXM_PRG');
   const actualEndAt = actualStartedAt ? addMinutes(actualStartedAt, durationMinutes) : null;
 
@@ -235,6 +238,15 @@ function getDurationMinutes(startIso: string, endIso: string) {
   }
 
   return Math.max(1, Math.round((endTime - startTime) / 60_000));
+}
+
+function normalizeDurationMinutes(durationMinutes: unknown) {
+  const numericDuration = typeof durationMinutes === 'number' ? durationMinutes : Number(durationMinutes);
+  if (!Number.isFinite(numericDuration) || numericDuration <= 0) {
+    return null;
+  }
+
+  return Math.max(1, Math.round(numericDuration));
 }
 
 function getStatusChangedAt(statusHistory: ExamStatusHistoryResponse, code: string) {

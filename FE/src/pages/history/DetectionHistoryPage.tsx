@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BsArrowLeftShort, BsArrowRightShort } from 'react-icons/bs';
 import { LuCalendarDays, LuChevronDown, LuChevronRight, LuCircleCheck, LuClipboardList, LuClock3, LuLoader, LuSearch, LuShieldAlert } from 'react-icons/lu';
-
+// 1
 import {
   getDetectionLogDetail,
   getDetectionLogs,

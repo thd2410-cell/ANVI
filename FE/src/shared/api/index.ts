@@ -802,6 +802,8 @@ export type ExamEventStreamOptions = {
   onError?: (error: unknown) => void;
 };
 
+const SSE_RECONNECT_DELAY_MS = 2_500;
+
 export function subscribeExamEvents(examId: number | string, options: ExamEventStreamOptions): () => void {
   const controller = new AbortController();
   let closed = false;
@@ -822,7 +824,7 @@ export function subscribeExamEvents(examId: number | string, options: ExamEventS
     clearReconnectTimer();
     reconnectTimer = window.setTimeout(() => {
       void connect(false);
-    }, 3000);
+    }, SSE_RECONNECT_DELAY_MS);
   };
 
   const connect = async (retriedAfterRefresh: boolean) => {

@@ -19,11 +19,12 @@ import type { CandidateLiveReport, CandidateScenarioRow, CandidateTimelineItem }
 const LIVE_REFRESH_DELAY_MS = 350;
 const DETECTION_LOG_PAGE_SIZE = 100;
 
-export function useCandidateLiveReport(exam: AppExam | null | undefined, candidateId?: string) {
+export function useCandidateLiveReport(exam: AppExam | null | undefined, candidateId?: string, options?: { mockTimeline?: boolean }) {
   const [candidateReport, setCandidateReport] = useState<CandidateLiveReport | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const refreshTimerRef = useRef<number | null>(null);
+  const mockTimeline = options?.mockTimeline ?? false;
 
   const clearRefreshTimer = useCallback(() => {
     if (refreshTimerRef.current !== null) {
@@ -49,7 +50,7 @@ export function useCandidateLiveReport(exam: AppExam | null | undefined, candida
         getDetectionLogs({ examineeId: candidateId, page: 0, size: DETECTION_LOG_PAGE_SIZE })
       ]);
 
-      setCandidateReport(buildCandidateLiveReport(dashboard, detail, statusHistory, detectionLogs.logs, exam));
+      setCandidateReport(buildCandidateLiveReport(dashboard, detail, statusHistory, detectionLogs.logs, exam, mockTimeline));
       setLoadError(false);
     } catch {
       setCandidateReport(null);
@@ -57,7 +58,7 @@ export function useCandidateLiveReport(exam: AppExam | null | undefined, candida
     } finally {
       setIsLoading(false);
     }
-  }, [candidateId, exam]);
+  }, [candidateId, exam, mockTimeline]);
 
   const scheduleRefresh = useCallback(() => {
     clearRefreshTimer();
@@ -107,7 +108,8 @@ function buildCandidateLiveReport(
   detail: ExamineeDetailResponse,
   statusHistory: ExamineeStatusHistoryResponse,
   detectionLogs: DetectionLogInfoResponse[],
-  fallbackExam: AppExam
+  fallbackExam: AppExam,
+  mockTimeline = false
 ): CandidateLiveReport {
   const cheatingCount = dashboard.detectionStats.byType.cheating;
   const suspiciousCount = dashboard.detectionStats.byType.suspicious;
@@ -117,6 +119,11 @@ function buildCandidateLiveReport(
     const normalized = normalizeStatusCode(item.code);
     return normalized.includes('DISCONNECTED') || normalized.includes('TKR_DIS');
   }).length;
+
+  const timeline = detectionLogs
+    .map(mapTimelineItem)
+    .sort((left, right) => right.sortTime - left.sortTime)
+    .map(({ sortTime: _sortTime, ...item }) => item);
 
   return {
     candidateId: String(dashboard.examinee.examineeId),
@@ -132,10 +139,7 @@ function buildCandidateLiveReport(
       { label: '총 감지', value: `${totalCount}건`, tone: totalCount > 0 ? 'danger' : 'success' },
       { label: '연결 상태', value: statusLabel, tone: statusLabel.includes('끊김') ? 'danger' : 'success' }
     ],
-    timeline: detectionLogs
-      .map(mapTimelineItem)
-      .sort((left, right) => right.sortTime - left.sortTime)
-      .map(({ sortTime: _sortTime, ...item }) => item),
+    timeline: timeline.length === 0 && mockTimeline ? [buildMockTimelineItem()] : timeline,
     processingSummary: [
       { label: '전체 감지', value: `${totalCount}건` },
       { label: '부정 확정', value: `${dashboard.detectionStats.byVerdict.confirmed}건`, tone: 'danger' },
@@ -143,6 +147,25 @@ function buildCandidateLiveReport(
       { label: '미처리', value: `${dashboard.detectionStats.byVerdict.pending}건`, tone: 'warning' }
     ],
     scenarioDistribution: buildScenarioDistribution(dashboard.detectionStats.byVlmScenario)
+  };
+}
+
+function buildMockTimelineItem(): CandidateTimelineItem {
+  return {
+    id: 'mock-detection-log',
+    category: '부정행위',
+    title: '확인용 감지 이벤트',
+    time: new Intl.DateTimeFormat('ko-KR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    }).format(new Date()),
+    description: 'UI 확인을 위한 임시 감지 타임라인입니다. 실제 서버 데이터에는 저장되지 않습니다.',
+    confidenceText: '신뢰도 95%',
+    tone: 'danger',
+    actions: ['오탐 처리', '부정 확정'],
+    verdict: null
   };
 }
 
