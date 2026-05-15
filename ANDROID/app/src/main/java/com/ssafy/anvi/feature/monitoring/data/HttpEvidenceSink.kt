@@ -31,8 +31,20 @@ class HttpEvidenceSink(
     private val gson: Gson = Gson(),
 ) : ProctoringEvidenceSink {
 
+    // (응시자, 부정행위 클래스) 쌍 당 1회만 서버 전송 — S3 비용 방어용. 성공한 className 만 누적해서
+    // 첫 시도가 네트워크 실패하면 다음 detection 에서 재시도되도록 함. examineeId 는 sink 인스턴스마다
+    // 고정이라 className 만으로 충분. 인스턴스(=시험 세션) 수명만 유지되며 앱 재시작 시 초기화됨.
+    private val sentClassNames = mutableSetOf<String>()
+
     override suspend fun send(evidence: ProctoringEvidence) {
         val crashlytics = FirebaseCrashlytics.getInstance()
+        val className = evidence.detection.className
+        if (className in sentClassNames) {
+            crashlytics.log("HttpEvidenceSink skip — already sent for examineeId=$examineeId class=$className")
+            Log.d(TAG, "skip detection-log — already sent for class=$className")
+            return
+        }
+
         val dto = evidence.toDto(examineeId)
         val dataPart = gson.toJson(dto).toRequestBody(JSON_MEDIA_TYPE)
         val imagePart = evidence.blurredImageJpeg.toImagePart()
@@ -60,6 +72,7 @@ class HttpEvidenceSink(
             )
         }
         val data = body.data
+        sentClassNames.add(className)
         crashlytics.log("HttpEvidenceSink ← OK logId=${data?.logId} imageS3Key=${data?.imageS3Key}")
         Log.d(
             TAG,
