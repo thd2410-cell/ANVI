@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -93,7 +94,8 @@ fun HomeScreen(
     val contentBottomPadding = AppSize.contentBottomPadding * layoutScale
     val sectionSpacing = AppSpacing.xxl * layoutScale
     val subsectionSpacing = AppSpacing.mdPlus * layoutScale
-    val cardSpacing = AppSpacing.lg * layoutScale
+    // 사전점검 카드 사이 가로·세로 간격을 같은 값으로 통일. 시각적 균형 위해 lg → md.
+    val cardSpacing = AppSpacing.md * layoutScale
     val contentOffset = AppSpacing.sm * layoutScale
 
     // 섹션 제목도 기준 기기 비율에 맞춰 함께 줄고 커지도록 맞춘다.
@@ -188,10 +190,15 @@ fun HomeScreen(
                             text = "사전 점검",
                             style = sectionTitleStyle,
                             color = AppColors.textPrimary,
+                            modifier = Modifier.padding(top = AppSpacing.sm, start = AppSpacing.sm),
                         )
 
                         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                             val isCompactCard = maxWidth < 360.dp || layoutScale < 0.9f
+                            // 4개 카드 height 통일 — requiredHeight 로 PreCheckCard 내부 cardHeight 도 부모 제약도 모두 무시.
+                            // layoutScale 곱셈으로 큰 화면/작은 화면 반응형. coerceIn 으로 너무 작거나 큰 값 방지.
+                            val unifiedCardHeight = (if (isCompactCard) 140.dp else 150.dp) *
+                                layoutScale.coerceIn(0.82f, 1.18f)
 
                             Column(verticalArrangement = Arrangement.spacedBy(cardSpacing)) {
                                 preCheckItems.chunked(2).forEach { rowItems ->
@@ -204,7 +211,9 @@ fun HomeScreen(
                                                 item = item,
                                                 scale = layoutScale,
                                                 compact = isCompactCard,
-                                                modifier = Modifier.weight(1f),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .requiredHeight(unifiedCardHeight),
                                                 onClick = when (item.tag) {
                                                     "SYS" -> onDeviceCheckClick
                                                     "ID" -> onIdentityCardClick
