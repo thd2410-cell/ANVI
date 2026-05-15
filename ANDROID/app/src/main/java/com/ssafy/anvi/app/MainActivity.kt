@@ -81,7 +81,6 @@ import com.ssafy.anvi.feature.monitoring.ui.MonitoringScreen
 import com.ssafy.anvi.feature.monitoring.viewmodel.HeartbeatViewModel
 import com.ssafy.anvi.feature.entry.ui.AnviPinInputScreen
 import com.ssafy.anvi.feature.entry.ui.QrRegistrationScreen
-import com.ssafy.anvi.feature.entry.ui.UrlDirectInputScreen
 import com.ssafy.anvi.feature.entry.util.AccessUrlParser
 import com.ssafy.anvi.feature.monitoring.ui.ObjectDetectionTestScreen
 import com.ssafy.anvi.feature.entry.data.session.ExamEntrySessionStore
@@ -130,7 +129,6 @@ private enum class TestDestination {
     Launcher,
     Home,
     ExamQr,
-    ExamUrlInput,
     ExamPinInput,
     MonitoringGate,
     DeviceCheck,
@@ -155,6 +153,11 @@ private enum class TestDestination {
 private enum class PrecheckFlowMode {
     ExamEntry,
     Standalone,
+}
+
+private enum class ExamEndReason {
+    Completed,
+    AppExited,
 }
 
 @Composable
@@ -213,6 +216,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
     var verifiedName by rememberSaveable { mutableStateOf("Hong Gil Dong") }
     var verifiedBirthDate by rememberSaveable { mutableStateOf("990101") }
     var verifiedFaceMatched by rememberSaveable { mutableStateOf(false) }
+    var examEndReason by rememberSaveable { mutableStateOf(ExamEndReason.Completed.name) }
     var hasRequestedStartupCameraPermission by rememberSaveable { mutableStateOf(false) }
     var hasSentDevPau by rememberSaveable { mutableStateOf(false) }
     var hasSentDevCon by rememberSaveable { mutableStateOf(false) }
@@ -250,6 +254,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
         identityPassed = false
         isMockExamEntry = false
         scheduledStartMillis = 0L
+        examEndReason = ExamEndReason.Completed.name
         hasSentDevPau = false
         hasSentDevCon = false
         hasSentDevCmp = false
@@ -292,6 +297,14 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
         hasSentDevPau = true
         hasSentDevCon = false
         updateCurrentDeviceStatus(code = "DEV_PAU")
+    }
+
+    fun finishExamDueToAppExit() {
+        if (destination != TestDestination.ExamMain || hasSentDevCmp) return
+
+        examEndReason = ExamEndReason.AppExited.name
+        heartbeatViewModel.stopHeartbeat()
+        destination = TestDestination.ExamEnd
     }
 
     fun markExamConnected() {
@@ -507,6 +520,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                                 }
 
                                 is ExamSseEvent.ExamCompleted -> {
+                                    examEndReason = ExamEndReason.Completed.name
                                     heartbeatViewModel.stopHeartbeat()
                                     destination = TestDestination.ExamEnd
                                 }
@@ -569,7 +583,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
 
                 when (event) {
                     Lifecycle.Event.ON_START -> markExamConnected()
-                    Lifecycle.Event.ON_STOP -> markExamPaused()
+                    Lifecycle.Event.ON_STOP -> finishExamDueToAppExit()
                     else -> Unit
                 }
             }
@@ -613,10 +627,9 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
             TestDestination.CameraSetting -> destination = TestDestination.Home
             TestDestination.ExamWaiting -> destination = TestDestination.CameraSetting
             TestDestination.ExamQr -> destination = TestDestination.Home
-            TestDestination.ExamUrlInput -> destination = TestDestination.ExamQr
             TestDestination.ExamPinInput -> {
                 examEntryLoginViewModel.clearError()
-                destination = TestDestination.ExamUrlInput
+                destination = TestDestination.ExamQr
             }
             // Mock E2E 吏꾩엯? entry chain ??嫄대꼫?곕?濡?ExamPinInput ?쇰줈 ?뚯븘媛硫???????Launcher 濡?
             TestDestination.ExamMain -> {
@@ -651,7 +664,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                         onPinInputClick = {
                             precheckFlowMode = PrecheckFlowMode.ExamEntry
                             resetExamEntryFlow()
-                            destination = TestDestination.ExamUrlInput
+                            destination = TestDestination.ExamQr
                         },
                         // ?⑤룆 ?먭?? ?⑤룆 ?먭? 紐⑤뱶濡?吏꾩엯(Standalone)
                         onDeviceCheckClick = {
@@ -1126,25 +1139,10 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                     QrRegistrationScreen(
                         modifier = Modifier.fillMaxSize(),
                         onBack = { destination = TestDestination.Home },
-                        onUrlDirectInputClick = { destination = TestDestination.ExamUrlInput },
                         onQrScanned = { accessUrl ->
                             examEntryLoginViewModel.clearError()
                             openExamEntryPinInput(accessUrl)
                         }
-                    )
-                }
-
-                TestDestination.ExamUrlInput -> {
-                    UrlDirectInputScreen(
-                        modifier = Modifier.fillMaxSize(),
-                        onBack = { destination = TestDestination.ExamQr },
-                        onConnectClick = { accessUrl ->
-                            examEntryLoginViewModel.clearError()
-                            openExamEntryPinInput(accessUrl)
-                        },
-                        showMockEntryButton = isDebugBuild,
-                        onMockEntryClick = { startMockExamEntry() },
-                        onQrRegistrationClick = { destination = TestDestination.ExamQr }
                     )
                 }
 
@@ -1153,7 +1151,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                         modifier = Modifier.fillMaxSize(),
                         onBack = {
                             examEntryLoginViewModel.clearError()
-                            destination = TestDestination.ExamUrlInput
+                            destination = TestDestination.ExamQr
                         },
                         errorCode = examEntryLoginUiState.errorCode,
                         errorMessage = examEntryLoginUiState.errorMessage,
@@ -1183,7 +1181,10 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                 TestDestination.ExamMain -> {
                     ExamMainScreen(
                         modifier = Modifier.fillMaxSize(),
-                        onEndExamClick = { destination = TestDestination.ExamEnd },
+                        onEndExamClick = {
+                            examEndReason = ExamEndReason.Completed.name
+                            destination = TestDestination.ExamEnd
+                        },
                         // Mock E2E 吏꾩엯 ?쒖뿉留??붾쾭洹??ㅻ쾭?덉씠 + 移대찓???꾪솚 ?몄텧
                         proctoringDebugMode = isMockFullFlow,
                     )
@@ -1192,6 +1193,11 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                 TestDestination.ExamEnd -> {
                     ExamEndScreen(
                         modifier = Modifier.fillMaxSize(),
+                        message = if (examEndReason == ExamEndReason.AppExited.name) {
+                            "시험 중 앱을 이탈하여 응시가 종료되었습니다."
+                        } else {
+                            "응시가 종료되었습니다."
+                        },
                         onHomeClick = {
                             resetIdentityFlow()
                             resetExamEntryFlow()

@@ -9,7 +9,7 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
-import androidx.camera.core.Preview
+import androidx.camera.core.Preview as CameraPreview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
@@ -35,7 +35,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -58,8 +57,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -67,6 +68,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import com.ssafy.anvi.core.designsystem.theme.ANVITheme
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppElevation
 import com.ssafy.anvi.core.designsystem.theme.AppRadius
@@ -83,10 +85,10 @@ import kotlin.math.min
 fun QrRegistrationScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
-    onUrlDirectInputClick: () -> Unit = {},
     onQrScanned: (String) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
+    val isPreview = LocalInspectionMode.current
 
     // DeviceCheckScreen 과 동일한 스케일 공식을 사용해 뒤로가기 버튼 크기/상단 여백을 통일한다.
     val configuration = LocalConfiguration.current
@@ -126,14 +128,14 @@ fun QrRegistrationScreen(
         onResult = { granted -> hasCameraPermission = granted }
     )
 
-    DisposableEffect(lifecycleOwner, hasCameraPermission, torchEnabled) {
-        if (!hasCameraPermission) {
+    DisposableEffect(lifecycleOwner, hasCameraPermission, torchEnabled, isPreview) {
+        if (isPreview || !hasCameraPermission) {
             onDispose { }
         } else {
             val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
             cameraProviderFuture.addListener({
                 val cameraProvider = cameraProviderFuture.get()
-                val preview = Preview.Builder().build().also {
+                val preview = CameraPreview.Builder().build().also {
                     it.setSurfaceProvider(previewView.surfaceProvider)
                 }
                 val analysis = ImageAnalysis.Builder()
@@ -229,7 +231,13 @@ fun QrRegistrationScreen(
                     .clip(RoundedCornerShape(AppRadius.xlg))
                     .background(Color.Black)
             ) {
-                if (hasCameraPermission) {
+                if (isPreview) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFF12151B))
+                    )
+                } else if (hasCameraPermission) {
                     AndroidView(
                         factory = { previewView },
                         modifier = Modifier.fillMaxSize()
@@ -293,29 +301,6 @@ fun QrRegistrationScreen(
                 text = if (torchEnabled) "플래시 끄기" else "플래시 켜기",
                 color = AppColors.textInverse,
                 style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Bold)
-            )
-        }
-
-        OutlinedButton(
-            onClick = onUrlDirectInputClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = AppSpacing.md)
-                .height(AppSize.buttonHeight),
-            shape = RoundedCornerShape(AppRadius.mdLg),
-            border = BorderStroke(AppStroke.thin, AppColors.controlBorder),
-            elevation = ButtonDefaults.buttonElevation(
-                defaultElevation = AppElevation.lg,
-                pressedElevation = AppElevation.sm
-            ),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = Color.White,
-                contentColor = AppColors.textPrimary
-            )
-        ) {
-            Text(
-                text = "URL 직접 입력",
-                style = AppTypographyTokens.bodyMedium
             )
         }
     }
@@ -403,5 +388,23 @@ private fun TextStyle.scaled(scale: Float): TextStyle {
     val scaledFontSize = if (fontSize.value.isNaN()) fontSize else (fontSize.value * normalizedScale).sp
     val scaledLineHeight = if (lineHeight.value.isNaN()) lineHeight else (lineHeight.value * normalizedScale).sp
     return copy(fontSize = scaledFontSize, lineHeight = scaledLineHeight)
+}
+
+@Preview(
+    name = "QR Registration",
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    widthDp = 412,
+    heightDp = 915
+)
+@Composable
+private fun QrRegistrationScreenPreview() {
+    ANVITheme(dynamicColor = false) {
+        QrRegistrationScreen(
+            modifier = Modifier.fillMaxSize(),
+            onBack = {},
+            onQrScanned = {}
+        )
+    }
 }
 
