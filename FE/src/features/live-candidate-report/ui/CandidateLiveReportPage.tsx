@@ -304,8 +304,8 @@ export function CandidateLiveReportPage({
                           </>
                         ) : null}
                       </div>
-                      <div className="flex min-h-[12rem] w-full flex-1 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-100 text-sm font-semibold text-slate-400">
-                        이미지 없음
+                      <div className="flex min-h-[12rem] w-full flex-1 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-slate-300 bg-slate-100 text-sm font-semibold text-slate-400">
+                        {item.imageUrl ? <img src={item.imageUrl} alt={`${item.title} 감지 이미지`} className="h-full w-full object-cover" loading="lazy" /> : '이미지 없음'}
                       </div>
                     </div>
                   </div>

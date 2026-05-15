@@ -15,6 +15,7 @@ import com.ssafy.anvi.web.domain.examinee.entity.Examinee;
 import com.ssafy.anvi.web.domain.examinee.repository.ExamineeRepository;
 import com.ssafy.anvi.web.global.exception.BusinessException;
 import com.ssafy.anvi.web.global.exception.ErrorCode;
+import com.ssafy.anvi.web.global.s3.S3ImageUrlSigner;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -38,6 +39,7 @@ public class DetectionLogService {
     private final DetectionLogStatusRepository detectionLogStatusRepository;
     private final ExamRepository examRepository;
     private final ExamineeRepository examineeRepository;
+    private final S3ImageUrlSigner s3ImageUrlSigner;
 
     /**
      * 감지 로그 목록 — examineeId / examId / detectionType / verdictFilter nullable 필터.
@@ -62,7 +64,15 @@ public class DetectionLogService {
         String verdictName = (verdict == null) ? null : verdict.name();
         Page<DetectionLog> result = detectionLogRepository.findByFilters(
                 examineeId, examId, typeName, verdictName, pageable);
-        return DetectionLogResponseDto.LogList.from(result);
+        List<DetectionLogResponseDto.LogInfo> logs = result.getContent().stream()
+                .map(log -> DetectionLogResponseDto.LogInfo.from(log, resolveImageUrl(log.getImageUrl())))
+                .toList();
+        return DetectionLogResponseDto.LogList.builder()
+                .totalElements(result.getTotalElements())
+                .totalPages(result.getTotalPages())
+                .isLast(result.isLast())
+                .logs(logs)
+                .build();
     }
 
     /**
@@ -71,7 +81,7 @@ public class DetectionLogService {
      */
     public DetectionLogResponseDto.Detail detail(Integer proctorId, Integer logId) {
         DetectionLog log = loadDetectionLogOwned(proctorId, logId);
-        return DetectionLogResponseDto.Detail.from(log);
+        return DetectionLogResponseDto.Detail.from(log, resolveImageUrl(log.getImageUrl()));
     }
 
     /**
@@ -153,6 +163,13 @@ public class DetectionLogService {
             throw new BusinessException(ErrorCode.DETECTION_NOT_FOUND);
         }
         return detectionLog;
+    }
+
+    private String resolveImageUrl(String key) {
+        if (key == null || key.isBlank()) {
+            return null;
+        }
+        return s3ImageUrlSigner.presignGetUrl(key).orElse(null);
     }
 
     /**

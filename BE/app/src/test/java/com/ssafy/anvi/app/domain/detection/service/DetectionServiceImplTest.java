@@ -18,6 +18,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -100,6 +102,27 @@ class DetectionServiceImplTest {
         assertThat(response.imageS3Key()).isNull();
         verify(redisTemplate).convertAndSend(eq("DETECTION_ALERT"), any());
         verify(s3Client, never()).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+    }
+
+    @Test
+    void save_트랜잭션_동기화_활성시_Redis_afterCommit_발행() {
+        stubSaveSuccess();
+        given(mockDetectionLog.getImageUrl()).willReturn(null);
+        TransactionSynchronizationManager.initSynchronization();
+
+        try {
+            DetectionResponseDto.Save response = detectionService.save(EXAMINEE_ID, validRequest(EXAMINEE_ID), null);
+
+            assertThat(response.logId()).isEqualTo(LOG_ID);
+            verify(redisTemplate, never()).convertAndSend(eq("DETECTION_ALERT"), any());
+
+            TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(TransactionSynchronization::afterCommit);
+
+            verify(redisTemplate).convertAndSend(eq("DETECTION_ALERT"), any());
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @Test

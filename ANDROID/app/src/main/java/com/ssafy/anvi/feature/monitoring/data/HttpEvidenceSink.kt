@@ -11,6 +11,8 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /**
  * Spring 앱 서버의 `POST /api/v1/app/detection-logs` 로 evidence 1건을 multipart 업로드.
@@ -82,7 +84,10 @@ class HttpEvidenceSink(
         )
         return DetectionLogRequestDto(
             examineeId = examineeId,
-            detectedAt = Instant.ofEpochMilli(timestamp).toString(),
+            detectedAt = Instant.ofEpochMilli(timestamp)
+                .atZone(ZoneId.systemDefault())
+                .toLocalDateTime()
+                .format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
             detectionType = type,
             rawInference = rawInference,
             vlmResult = vlmRawResponse,

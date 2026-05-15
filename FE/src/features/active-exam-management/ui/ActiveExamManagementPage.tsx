@@ -335,8 +335,8 @@ export function ActiveExamManagementPage({
                 onClick={() => setSelectedAlert(alert)}
                 className={`group relative flex h-28 w-[20rem] shrink-0 gap-3 rounded-[1.25rem] border p-3 text-left transition hover:-translate-y-px hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-200 ${alertToneMap[alert.tone]}`}
               >
-                <div className="flex h-full w-20 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white/70 text-xs font-bold text-slate-400">
-                  이미지 없음
+                <div className="flex h-full w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white/70 text-xs font-bold text-slate-400">
+                  {alert.imageUrl ? <img src={alert.imageUrl} alt={`${alert.candidateName} 감지 이미지`} className="h-full w-full object-cover" loading="lazy" /> : '이미지 없음'}
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col pr-12">
                   <div className="min-w-0">
@@ -488,7 +488,9 @@ export function ActiveExamManagementPage({
                   부정 확정
                 </button>
               </div>
-              <div className="flex h-[46vh] w-full items-center justify-center rounded-[1.25rem] border border-dashed border-slate-300 bg-slate-50 text-base font-bold text-slate-400">이미지 없음</div>
+              <div className="flex h-[46vh] w-full items-center justify-center overflow-hidden rounded-[1.25rem] border border-dashed border-slate-300 bg-slate-50 text-base font-bold text-slate-400">
+                {selectedAlert.imageUrl ? <img src={selectedAlert.imageUrl} alt={`${selectedAlert.candidateName} 감지 이미지`} className="h-full w-full object-contain" /> : '이미지 없음'}
+              </div>
               <div className={`mt-5 rounded-[1.25rem] border p-5 ${alertToneMap[selectedAlert.tone]}`}>
                 <p className="text-sm font-bold text-slate-500">감지 사유</p>
                 <p className="mt-2 text-base font-semibold leading-7 text-slate-800">{selectedAlert.reason}</p>
