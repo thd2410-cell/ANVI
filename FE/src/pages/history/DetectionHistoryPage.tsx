@@ -14,6 +14,7 @@ import {
 } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
 import { AdminTopNav } from '@shared/ui/admin-mock';
+import { getVlmDisplayContent } from '@shared/utils/vlm';
 
 type DetectionFilterValue = 'all' | DetectionTypeValue | 'pending';
 
@@ -364,6 +365,7 @@ export function DetectionHistoryPage({
       valueColor: 'text-slate-800'
     }
   ];
+  const selectedVlmContent = selectedDetail ? getVlmDisplayContent(selectedDetail.vlmResult, selectedDetail.vlmScenario, '-') : null;
 
   const openDetail = async (logId: number) => {
     setDetailLoadingId(logId);
@@ -603,7 +605,7 @@ export function DetectionHistoryPage({
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-sm font-bold text-blue-600">감지 로그 #{selectedDetail.logId}</p>
-                <h2 className="mt-1 text-xl font-black text-slate-950">{selectedDetail.vlmScenario}</h2>
+                <h2 className="mt-1 text-xl font-black text-slate-950">{selectedVlmContent?.title ?? selectedDetail.vlmScenario}</h2>
                 <p className="mt-1 text-sm font-semibold text-slate-500">{formatDetectedAt(selectedDetail.detectedAt)} · {getCandidateLabel(candidatesById, selectedDetail.examineeId)}</p>
               </div>
               <button type="button" onClick={() => setSelectedDetail(null)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-600 transition hover:bg-slate-50">
@@ -622,13 +624,13 @@ export function DetectionHistoryPage({
               </div>
               <div className="rounded-xl bg-slate-50 p-4 sm:col-span-2">
                 <p className="text-xs font-extrabold text-slate-500">VLM 판단</p>
-                <p className="mt-1 leading-6">{selectedDetail.vlmResult || '-'}</p>
+                <p className="mt-1 leading-6">{selectedVlmContent?.description || '-'}</p>
               </div>
               <div className="rounded-xl bg-slate-50 p-4 sm:col-span-2">
-                <p className="text-xs font-extrabold text-slate-500">이미지 URL</p>
+                <p className="text-xs font-extrabold text-slate-500">감지 이미지</p>
                 {selectedDetail.imageUrl ? (
-                  <a href={selectedDetail.imageUrl} target="_blank" rel="noreferrer" className="mt-1 block truncate text-blue-600 hover:text-blue-500">
-                    {selectedDetail.imageUrl}
+                  <a href={selectedDetail.imageUrl} target="_blank" rel="noreferrer" className="mt-2 flex max-h-[24rem] min-h-[14rem] w-full items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white">
+                    <img src={selectedDetail.imageUrl} alt={`${selectedVlmContent?.title ?? selectedDetail.vlmScenario} 감지 이미지`} className="max-h-[24rem] w-full object-contain" loading="lazy" />
                   </a>
                 ) : (
                   <p className="mt-1">-</p>

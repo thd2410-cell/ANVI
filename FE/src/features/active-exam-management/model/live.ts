@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
+  getDetectionLogDetail,
   getDetectionLogs,
   getExamDashboard,
   getExamDetail,
   getExamExaminees,
   getExamStatusHistory,
   subscribeExamEvents,
+  type DetectionLogDetailResponse,
   type DetectionLogInfoResponse,
   type ExamDashboardResponse,
   type ExamExamineeInfoResponse,
   type ExamStatusHistoryResponse,
   type ExamSseEvent
 } from '@shared/api';
+import { getVlmDisplayContent } from '@shared/utils/vlm';
 import type { AppExam } from '@shared/types/admin-mock';
 
 import type { ActiveExamAlert, ActiveExamCandidateRow, ActiveExamManagementData } from './types';
@@ -51,7 +54,9 @@ export function useActiveExamManagementData(exam?: AppExam | null) {
           getExamDetail(examId).catch(() => null)
         ]);
 
-        setData(buildLiveData(dashboard, examinees, detectionLogs.logs, statusHistory, examDetail?.durationMinutes, exam, sourceLabel));
+        const detectionDetailByLogId = await loadDetectionLogDetailMap(detectionLogs.logs);
+
+        setData(buildLiveData(dashboard, examinees, detectionLogs.logs, detectionDetailByLogId, statusHistory, examDetail?.durationMinutes, exam, sourceLabel));
         setLoadError(false);
       } catch {
         setLoadError(true);
@@ -118,6 +123,20 @@ async function loadExamExaminees(examId: string) {
   return examinees;
 }
 
+async function loadDetectionLogDetailMap(detectionLogs: DetectionLogInfoResponse[]) {
+  const logsNeedingDetail = detectionLogs.filter((log) => !log.vlmResult);
+  const results = await Promise.allSettled(logsNeedingDetail.map(async (log) => [log.logId, await getDetectionLogDetail(log.logId)] as const));
+  const detailByLogId = new Map<number, DetectionLogDetailResponse>();
+
+  results.forEach((result) => {
+    if (result.status === 'fulfilled') {
+      detailByLogId.set(result.value[0], result.value[1]);
+    }
+  });
+
+  return detailByLogId;
+}
+
 function handleLiveEvent(_event: ExamSseEvent, scheduleRefresh: (sourceLabel?: string) => void) {
   scheduleRefresh('Live API');
 }
@@ -126,6 +145,7 @@ function buildLiveData(
   dashboard: ExamDashboardResponse,
   examinees: ExamExamineeInfoResponse[],
   detectionLogs: DetectionLogInfoResponse[],
+  detectionDetailByLogId: Map<number, DetectionLogDetailResponse>,
   statusHistory: ExamStatusHistoryResponse,
   durationMinutesFromDetail: number | null | undefined,
   fallbackExam: AppExam | null | undefined,
@@ -154,7 +174,7 @@ function buildLiveData(
       { label: '연결 끊김', value: dashboard.examineeCounts.disconnected, tone: 'muted' }
     ],
     candidates: examinees.map(mapCandidateRow),
-    alerts: detectionLogs.map((log) => mapAlert(log, examineeById.get(log.examineeId)))
+    alerts: detectionLogs.map((log) => mapAlert(log, examineeById.get(log.examineeId), detectionDetailByLogId.get(log.logId)))
   };
 }
 
@@ -175,9 +195,10 @@ function mapCandidateRow(examinee: ExamExamineeInfoResponse, index: number): Act
   };
 }
 
-function mapAlert(log: DetectionLogInfoResponse, examinee?: ExamExamineeInfoResponse): ActiveExamAlert {
+function mapAlert(log: DetectionLogInfoResponse, examinee?: ExamExamineeInfoResponse, detail?: DetectionLogDetailResponse): ActiveExamAlert {
   const candidateName = examinee?.name ?? `응시자 #${log.examineeId}`;
   const scenario = formatScenario(log.vlmScenario);
+  const vlmContent = getVlmDisplayContent(log.vlmResult ?? detail?.vlmResult, scenario);
   const isCheating = log.detectionType === 'CHEATING';
 
   return {
@@ -185,9 +206,9 @@ function mapAlert(log: DetectionLogInfoResponse, examinee?: ExamExamineeInfoResp
     candidateId: String(log.examineeId),
     candidateName,
     category: isCheating ? '부정행위' : '의심행동',
-    title: `${candidateName} - ${scenario}`,
-    reason: `실시간 감지 로그가 접수되었습니다. 로그 ID ${log.logId}를 확인하세요.`,
-    imageUrl: log.imageUrl ?? '',
+    title: `${candidateName} - ${vlmContent.title}`,
+    reason: vlmContent.description || vlmContent.title,
+    imageUrl: detail?.imageUrl ?? log.imageUrl ?? '',
     confidenceText: formatConfidence(log.confidence),
     time: formatClock(log.detectedAt, ''),
     tone: isCheating ? 'danger' : 'warning'

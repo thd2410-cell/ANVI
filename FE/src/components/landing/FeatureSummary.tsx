@@ -32,13 +32,13 @@ export function FeatureSummary({ onLoginClick }: FeatureSummaryProps) {
           <span className="mt-2 block whitespace-nowrap">필요한 순간만 정확히 기록합니다.</span>
         </h2>
 
-        <button
-          type="button"
+        <a
+          href="/login"
           onClick={onLoginClick}
           className="mt-10 rounded-full bg-gradient-to-r from-cyan-300 to-blue-500 px-8 py-4 text-base font-extrabold text-slate-950 shadow-[0_18px_46px_rgba(14,165,233,0.28)] transition hover:brightness-110"
         >
           로그인
-        </button>
+        </a>
 
         <div className="mt-14 grid w-full grid-cols-1 gap-5 md:grid-cols-3 lg:gap-7">
           {SUMMARY_CARDS.map((card) => (

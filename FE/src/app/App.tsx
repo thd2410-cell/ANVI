@@ -46,16 +46,16 @@ function syncStoredUser(user: CurrentUser) {
   localStorage.setItem('proctorName', user.name);
 }
 
-function mapExamStatus(status: ExamInfoResponse['currentStatus'], scheduledStart: string, _scheduledEnd: string): AppExam['status'] {
+function mapExamStatus(status: ExamInfoResponse['currentStatus'], scheduledStart: string, _scheduledEnd: string, admissionStartAt?: string | null): AppExam['status'] {
   const now = Date.now();
-  const startTime = new Date(scheduledStart).getTime();
+  const readinessTime = getReadinessTime(scheduledStart, admissionStartAt);
 
   if (status === 'IN_PROGRESS') {
     return 'in-progress';
   }
 
   if (status === 'SCHEDULED') {
-    if (Number.isFinite(startTime) && startTime <= now) {
+    if (Number.isFinite(readinessTime) && readinessTime <= now) {
       return 'ready';
     }
 
@@ -74,20 +74,23 @@ function toExamDateTime(date: string, time?: string) {
 function getExamTimeRange(exam: AppExam) {
   const startTime = toExamDateTime(exam.date, exam.time);
   const endTime = toExamDateTime(exam.date, exam.endTime);
-  return { startTime, endTime };
+  const admissionStartAt = getKnownAdmissionStartAt(exam);
+  const admissionStartTime = admissionStartAt ? new Date(admissionStartAt).getTime() : Number.NaN;
+  const readinessTime = Number.isFinite(admissionStartTime) ? admissionStartTime : startTime;
+  return { startTime, endTime, readinessTime };
 }
 
 function isExamCurrentlyActive(exam: AppExam, now = Date.now()) {
   if (exam.serverStatus === 'COMPLETED' || exam.serverStatus === 'CANCELLED') return false;
 
-  const { startTime } = getExamTimeRange(exam);
+  const { readinessTime } = getExamTimeRange(exam);
 
   if (exam.serverStatus === 'IN_PROGRESS') {
     return true;
   }
 
   if (exam.serverStatus === 'SCHEDULED') {
-    return Number.isFinite(startTime) && now >= startTime;
+    return Number.isFinite(readinessTime) && now >= readinessTime;
   }
 
   return exam.status === 'ready' || exam.status === 'in-progress';
@@ -99,14 +102,14 @@ function hasTerminalServerStatus(exam: AppExam) {
 
 function normalizeExamStatusByTime(exam: AppExam): AppExam['status'] {
   const now = Date.now();
-  const { startTime } = getExamTimeRange(exam);
+  const { readinessTime } = getExamTimeRange(exam);
 
   if (exam.serverStatus === 'COMPLETED' || exam.serverStatus === 'CANCELLED') return 'finished';
   if (exam.serverStatus === 'IN_PROGRESS') return 'in-progress';
-  if (exam.serverStatus === 'SCHEDULED') return Number.isFinite(startTime) && now >= startTime ? 'ready' : 'scheduled';
+  if (exam.serverStatus === 'SCHEDULED') return Number.isFinite(readinessTime) && now >= readinessTime ? 'ready' : 'scheduled';
 
-  if (!Number.isFinite(startTime)) return exam.status;
-  if (now >= startTime && exam.status === 'scheduled') return 'ready';
+  if (!Number.isFinite(readinessTime)) return exam.status;
+  if (now >= readinessTime && exam.status === 'scheduled') return 'ready';
   return 'scheduled';
 }
 
@@ -162,15 +165,43 @@ const EXAM_TIME_STATUS_SYNC_INTERVAL_MS = 1_000;
 const EXPIRED_READY_EXAM_CLEANUP_INTERVAL_MS = 5_000;
 const EXPIRED_READY_EXAM_CLEANUP_RETRY_MS = 30_000;
 const EXPIRED_READY_EXAM_CLEANUP_TOAST_STORAGE_KEY = 'expiredReadyExamCleanupToast';
+const examAdmissionStartAtCache = new Map<string, string | null>();
 
-function getBaseUiStatus(serverStatus: ExamStatusValue): AppExam['status'] {
+function getOptionalAdmissionStartAt(source: { admissionStartAt?: string | null }) {
+  return Object.prototype.hasOwnProperty.call(source, 'admissionStartAt') ? source.admissionStartAt ?? null : undefined;
+}
+
+function cacheExamAdmissionStartAt(examId: number | string, admissionStartAt: string | null | undefined) {
+  if (admissionStartAt !== undefined) {
+    examAdmissionStartAtCache.set(String(examId), admissionStartAt);
+  }
+}
+
+function getKnownAdmissionStartAt(exam: AppExam) {
+  if (exam.admissionStartAt !== undefined) {
+    return exam.admissionStartAt;
+  }
+
+  return examAdmissionStartAtCache.get(exam.id);
+}
+
+function getReadinessTime(scheduledStart: string, admissionStartAt?: string | null) {
+  const startTime = new Date(scheduledStart).getTime();
+  const admissionTime = admissionStartAt ? new Date(admissionStartAt).getTime() : Number.NaN;
+
+  return Number.isFinite(admissionTime) ? admissionTime : startTime;
+}
+
+function getBaseUiStatus(serverStatus: ExamStatusValue, scheduledStart?: string, admissionStartAt?: string | null): AppExam['status'] {
   if (serverStatus === 'IN_PROGRESS') return 'in-progress';
-  if (serverStatus === 'SCHEDULED') return 'scheduled';
-  return 'finished';
+  if (serverStatus !== 'SCHEDULED') return 'finished';
+
+  const readinessTime = scheduledStart ? getReadinessTime(scheduledStart, admissionStartAt) : Number.NaN;
+  return Number.isFinite(readinessTime) && Date.now() >= readinessTime ? 'ready' : 'scheduled';
 }
 
 function withServerStatus(exam: AppExam, serverStatus: ExamStatusValue): AppExam {
-  return normalizeExamByTime({ ...exam, serverStatus, status: getBaseUiStatus(serverStatus) });
+  return normalizeExamByTime({ ...exam, serverStatus, status: getBaseUiStatus(serverStatus, `${exam.date}T${exam.time}:00`, getKnownAdmissionStartAt(exam)) });
 }
 
 function updateExamServerStatus(exams: AppExam[], examId: string, serverStatus: ExamStatusValue) {
@@ -186,13 +217,17 @@ function getDueExamStatusSteps(exam: AppExam, now = Date.now()): ExamStatusCodeV
 function mapExamInfoToAppExam(exam: ExamInfoResponse): AppExam {
   const [date, startTimeWithSeconds] = exam.scheduledStart.split('T');
   const [, endTimeWithSeconds] = exam.scheduledEnd.split('T');
+  const admissionStartAt = getOptionalAdmissionStartAt(exam);
+  cacheExamAdmissionStartAt(exam.examId, admissionStartAt);
+
   return {
     id: String(exam.examId),
     title: exam.title,
     date,
     time: startTimeWithSeconds.slice(0, 5),
     endTime: endTimeWithSeconds.slice(0, 5),
-    status: mapExamStatus(exam.currentStatus, exam.scheduledStart, exam.scheduledEnd),
+    admissionStartAt,
+    status: mapExamStatus(exam.currentStatus, exam.scheduledStart, exam.scheduledEnd, admissionStartAt),
     serverStatus: exam.currentStatus,
     applicants: exam.examineeCount,
     alerts: 0
@@ -202,17 +237,49 @@ function mapExamInfoToAppExam(exam: ExamInfoResponse): AppExam {
 function mapExamDetailToAppExam(exam: ExamDetailResponse): AppExam {
   const [date, startTimeWithSeconds] = exam.scheduledStart.split('T');
   const [, endTimeWithSeconds] = exam.scheduledEnd.split('T');
+  cacheExamAdmissionStartAt(exam.examId, exam.admissionStartAt);
+
   return {
     id: String(exam.examId),
     title: exam.title,
     date,
     time: startTimeWithSeconds.slice(0, 5),
     endTime: endTimeWithSeconds.slice(0, 5),
-    status: mapExamStatus(exam.currentStatus, exam.scheduledStart, exam.scheduledEnd),
+    admissionStartAt: exam.admissionStartAt,
+    status: mapExamStatus(exam.currentStatus, exam.scheduledStart, exam.scheduledEnd, exam.admissionStartAt),
     serverStatus: exam.currentStatus,
     applicants: 0,
     alerts: 0
   };
+}
+
+async function hydrateExamAdmissionStartAt(exams: AppExam[]) {
+  const examsWithCachedAdmission = exams.map((exam) => {
+    const cachedAdmissionStartAt = getKnownAdmissionStartAt(exam);
+    return exam.admissionStartAt === undefined && cachedAdmissionStartAt !== undefined ? { ...exam, admissionStartAt: cachedAdmissionStartAt } : exam;
+  });
+  const examsNeedingDetail = examsWithCachedAdmission.filter((exam) => /^\d+$/.test(exam.id) && exam.serverStatus === 'SCHEDULED' && exam.admissionStartAt === undefined);
+
+  if (examsNeedingDetail.length === 0) {
+    return normalizeExamsByTime(examsWithCachedAdmission);
+  }
+
+  const results = await Promise.allSettled(examsNeedingDetail.map(async (exam) => [exam.id, (await getExamDetail(exam.id)).admissionStartAt] as const));
+  const admissionStartAtByExamId = new Map<string, string | null>();
+
+  results.forEach((result) => {
+    if (result.status === 'fulfilled') {
+      const [examId, admissionStartAt] = result.value;
+      admissionStartAtByExamId.set(examId, admissionStartAt);
+      cacheExamAdmissionStartAt(examId, admissionStartAt);
+    }
+  });
+
+  return normalizeExamsByTime(
+    examsWithCachedAdmission.map((exam) =>
+      admissionStartAtByExamId.has(exam.id) ? { ...exam, admissionStartAt: admissionStartAtByExamId.get(exam.id) ?? null } : exam
+    )
+  );
 }
 
 function isScheduledExamForConflictCheck(exam: AppExam) {
@@ -420,7 +487,7 @@ export function App() {
       pageCount += 1;
     } while (cursor && pageCount < 5);
 
-    setExams(normalizeExamsByTime(loadedExams));
+    setExams(await hydrateExamAdmissionStartAt(loadedExams));
   }, []);
 
   const refreshDashboardCalendar = useCallback(async (yearMonth: string) => {
@@ -440,7 +507,7 @@ export function App() {
       page += 1;
     } while (!isLast && page < 10);
 
-    setDashboardExams(normalizeExamsByTime(loadedExams));
+    setDashboardExams(await hydrateExamAdmissionStartAt(loadedExams));
   }, []);
 
   const refreshDashboardData = useCallback(async (date = getKoreaTodayKey()) => {
@@ -617,6 +684,7 @@ export function App() {
       maxExaminees: payload.maxExaminees,
       examinees: payload.examinees
     });
+    cacheExamAdmissionStartAt(createdExam.examId, payload.admissionStartAt);
     await refreshExams();
     await refreshDashboardData(payload.date);
 
@@ -631,6 +699,7 @@ export function App() {
     }
 
     if (/^\d+$/.test(examId)) {
+      cacheExamAdmissionStartAt(examId, payload.admissionStartAt);
       await updateExam(examId, {
         title: payload.title,
         description: payload.description,
