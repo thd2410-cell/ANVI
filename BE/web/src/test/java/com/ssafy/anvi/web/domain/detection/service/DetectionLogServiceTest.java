@@ -15,6 +15,7 @@ import com.ssafy.anvi.web.domain.examinee.repository.ExamineeRepository;
 import com.ssafy.anvi.web.domain.proctor.entity.Proctor;
 import com.ssafy.anvi.web.global.exception.BusinessException;
 import com.ssafy.anvi.web.global.exception.ErrorCode;
+import com.ssafy.anvi.web.global.s3.S3ImageUrlSigner;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -48,6 +49,7 @@ class DetectionLogServiceTest {
     @Mock private DetectionLogStatusRepository detectionLogStatusRepository;
     @Mock private ExamRepository examRepository;
     @Mock private ExamineeRepository examineeRepository;
+    @Mock private S3ImageUrlSigner s3ImageUrlSigner;
 
     @InjectMocks
     private DetectionLogService detectionLogService;
@@ -57,6 +59,8 @@ class DetectionLogServiceTest {
     private static final Integer EXAM_ID = 10;
     private static final Integer EXAMINEE_ID = 100;
     private static final Integer LOG_ID = 1000;
+    private static final String IMAGE_KEY = "logs/1000/image.jpg";
+    private static final String SIGNED_IMAGE_URL = "https://signed.example/image.jpg";
 
     // ============================================================ list
 
@@ -79,6 +83,7 @@ class DetectionLogServiceTest {
         Page<DetectionLog> page = new PageImpl<>(List.of(log), Pageable.unpaged(), 1);
         given(detectionLogRepository.findByFilters(eq(null), eq(EXAM_ID), eq(null), eq(null), any()))
                 .willReturn(page);
+        given(s3ImageUrlSigner.presignGetUrl(IMAGE_KEY)).willReturn(Optional.of(SIGNED_IMAGE_URL));
 
         DetectionLogResponseDto.LogList result =
                 detectionLogService.list(PROCTOR_ID, null, EXAM_ID, null, null, 0, 20);
@@ -86,6 +91,7 @@ class DetectionLogServiceTest {
         assertThat(result.getTotalElements()).isEqualTo(1);
         assertThat(result.getLogs()).hasSize(1);
         assertThat(result.getLogs().get(0).getVlmScenario()).isEqualTo("PHN_001");
+        assertThat(result.getLogs().get(0).getImageUrl()).isEqualTo(SIGNED_IMAGE_URL);
     }
 
     @Test
@@ -190,11 +196,13 @@ class DetectionLogServiceTest {
         DetectionLog log = detectionLogWithProctor(PROCTOR_ID, "PHN_001");
         ReflectionTestUtils.setField(log, "rawInference", "{\"a\":1}");
         given(detectionLogRepository.findByIdAndDeletedFalse(LOG_ID)).willReturn(Optional.of(log));
+        given(s3ImageUrlSigner.presignGetUrl(IMAGE_KEY)).willReturn(Optional.of(SIGNED_IMAGE_URL));
 
         DetectionLogResponseDto.Detail result = detectionLogService.detail(PROCTOR_ID, LOG_ID);
 
         assertThat(result.getLogId()).isEqualTo(LOG_ID);
         assertThat(result.getRawInference()).isEqualTo("{\"a\":1}");
+        assertThat(result.getImageUrl()).isEqualTo(SIGNED_IMAGE_URL);
     }
 
     @Test
@@ -356,7 +364,7 @@ class DetectionLogServiceTest {
                 .vlmResult("응시자가 스마트폰을 조작하고 있습니다.")
                 .vlmScenario(vlmScenario)
                 .confidence(new BigDecimal("0.9345"))
-                .imageUrl("https://s3.../img.jpg")
+                .imageUrl(IMAGE_KEY)
                 .rawInference(null)
                 .build();
         ReflectionTestUtils.setField(log, "id", LOG_ID);

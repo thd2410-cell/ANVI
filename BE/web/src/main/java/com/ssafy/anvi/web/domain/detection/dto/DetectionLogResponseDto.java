@@ -46,6 +46,10 @@ public class DetectionLogResponseDto {
         private Boolean verdict;
 
         public static LogInfo from(DetectionLog log) {
+            return from(log, log.getImageUrl());
+        }
+
+        public static LogInfo from(DetectionLog log, String imageUrl) {
             return LogInfo.builder()
                     .logId(log.getId())
                     .examineeId(log.getExaminee().getId())
@@ -53,7 +57,7 @@ public class DetectionLogResponseDto {
                     .detectionType(log.getDetectionType())
                     .vlmScenario(log.getVlmScenario())
                     .confidence(log.getConfidence())
-                    .imageUrl(log.getImageUrl())
+                    .imageUrl(imageUrl)
                     .verdict(log.getVerdict())
                     .build();
         }
@@ -127,6 +131,10 @@ public class DetectionLogResponseDto {
         private LocalDateTime createdAt;
 
         public static Detail from(DetectionLog log) {
+            return from(log, log.getImageUrl());
+        }
+
+        public static Detail from(DetectionLog log, String imageUrl) {
             return Detail.builder()
                     .logId(log.getId())
                     .examineeId(log.getExaminee().getId())
@@ -135,7 +143,7 @@ public class DetectionLogResponseDto {
                     .vlmResult(log.getVlmResult())
                     .vlmScenario(log.getVlmScenario())
                     .confidence(log.getConfidence())
-                    .imageUrl(log.getImageUrl())
+                    .imageUrl(imageUrl)
                     .rawInference(log.getRawInference())
                     .verdict(log.getVerdict())
                     .createdAt(log.getCreatedAt())

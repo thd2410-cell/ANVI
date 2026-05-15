@@ -17,13 +17,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
@@ -70,7 +71,7 @@ public class DetectionServiceImpl implements DetectionService {
         if(image != null && !image.isEmpty())
             uploadImageToS3(detectionLog, image);
 
-        redisTemplate.convertAndSend(CHANNEL_DETECTION, Map.of(
+        publishDetectionAlertAfterCommit(Map.of(
                 "type", "DETECTION_ALERT",
                 "examId", examinee.getExamId(),
                 "examineeId", examineeId,
@@ -83,6 +84,20 @@ public class DetectionServiceImpl implements DetectionService {
     }
 
     // =========== private helper method
+    private void publishDetectionAlertAfterCommit(Map<String, Object> payload) {
+        if(!TransactionSynchronizationManager.isSynchronizationActive()) {
+            redisTemplate.convertAndSend(CHANNEL_DETECTION, payload);
+            return;
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                redisTemplate.convertAndSend(CHANNEL_DETECTION, payload);
+            }
+        });
+    }
+
     private void uploadImageToS3(DetectionLog detectionLog, MultipartFile image) {
         String contentType = image.getContentType();
 
