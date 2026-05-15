@@ -304,7 +304,7 @@ export function CandidateLiveReportPage({
                           </>
                         ) : null}
                       </div>
-                      <div className="flex h-44 w-full shrink-0 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-100 text-sm font-semibold text-slate-400">
+                      <div className="flex min-h-[12rem] w-full flex-1 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-100 text-sm font-semibold text-slate-400">
                         이미지 없음
                       </div>
                     </div>
