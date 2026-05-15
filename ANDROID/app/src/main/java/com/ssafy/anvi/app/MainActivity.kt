@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -166,10 +167,15 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
     // 紐⑤컮??寃뚯엫??珥덇린 ?ㅼ슫濡쒕뱶 ?⑦꽩 ??READY 媛 ?섏뼱??蹂몃Ц(Scaffold + ?붾㈃ ?꾪솚)??而댄룷利덈맂??
     val modelDownloadState by ModelPreloader.state.collectAsState()
     val modelDownloadProgress by ModelPreloader.progress.collectAsState()
-    if (modelDownloadState != ModelPreloader.State.READY) {
+    // 다운로드 실패/지연 시 운영자/테스트가 강제 진입할 수 있는 우회 스위치.
+    // 스킵 시 VLM 미초기화 상태로 시험 화면 진입 — YOLO 탐지/UI 는 동작하지만
+    // VLM 기반 부정행위 판단은 발화하지 않음 (CameraPreview 의 isReady 체크가 차단).
+    var modelDownloadSkipped by rememberSaveable { mutableStateOf(false) }
+    if (modelDownloadState != ModelPreloader.State.READY && !modelDownloadSkipped) {
         LandingScreen(
             state = modelDownloadState,
             progress = modelDownloadProgress,
+            onSkip = { modelDownloadSkipped = true },
             modifier = Modifier.fillMaxSize(),
         )
         return
@@ -1462,6 +1468,7 @@ private fun ScreenContainer(
 private fun LandingScreen(
     state: ModelPreloader.State,
     progress: Int,
+    onSkip: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -1474,6 +1481,21 @@ private fun LandingScreen(
                 .padding(AppSpacing.xxxl),
             contentAlignment = Alignment.Center,
         ) {
+            // 다운로드가 너무 오래 걸리거나 실패할 때 강제 진입할 수 있는 우회 버튼.
+            // VLM 미준비 상태로 들어가므로 시험 진행 중 부정행위 판단은 동작하지 않는다.
+            TextButton(
+                onClick = onSkip,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = AppSpacing.xl),
+            ) {
+                Text(
+                    text = "다운로드 건너뛰기 (VLM 감독 비활성)",
+                    style = AppTypographyTokens.bodySmall,
+                    color = AppColors.textSecondary,
+                )
+            }
+
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
