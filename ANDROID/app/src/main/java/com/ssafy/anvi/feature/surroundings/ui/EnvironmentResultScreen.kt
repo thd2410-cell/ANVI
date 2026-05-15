@@ -27,13 +27,23 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import android.graphics.BitmapFactory
 import com.ssafy.anvi.R
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppStroke
@@ -52,6 +62,9 @@ fun EnvironmentResultScreen(
     onPrecheckErrorDismiss: () -> Unit = {},
 ) {
     LockPortrait()
+
+    // 그리드에서 클릭한 스냅샷 상세보기. null 이면 다이얼로그 닫힘.
+    var selectedAnalysis by remember { mutableStateOf<SnapshotAnalysis?>(null) }
 
     Box(
         modifier = Modifier
@@ -101,7 +114,8 @@ fun EnvironmentResultScreen(
                             analysis = analysis,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(3f / 4f),
+                                .aspectRatio(3f / 4f)
+                                .clickable { selectedAnalysis = analysis },
                         )
                     }
                 }
@@ -120,6 +134,64 @@ fun EnvironmentResultScreen(
                 onRetake = onRetake,
                 onNext = onNext,
             )
+        }
+
+        // 사진 1장 풀스크린 상세보기 — 그리드에서 셀 클릭 시 표시. bbox 그대로 보임.
+        selectedAnalysis?.let { analysis ->
+            SnapshotDetailDialog(
+                analysis = analysis,
+                onDismiss = { selectedAnalysis = null },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SnapshotDetailDialog(
+    analysis: SnapshotAnalysis,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.92f))
+                .clickable(onClick = onDismiss),
+            contentAlignment = Alignment.Center,
+        ) {
+            // SnapshotWithBoxes 그대로 재사용 — bbox 까지 함께 표시. ContentScale 은 컴포넌트 안에서 Crop 이지만
+            // 풀스크린 크기에 맞춰 보임. 이미지 비율 그대로 보고 싶으면 별도 fit 이미지 사용.
+            SnapshotWithBoxes(
+                analysis = analysis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(3f / 4f)
+                    .padding(AppSpacing.xl),
+            )
+
+            // 좌상단 닫기 (X) 버튼
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(AppSpacing.lg)
+                    .size(AppSpacing.giant)
+                    .background(Color.White.copy(alpha = 0.2f), androidx.compose.foundation.shape.CircleShape)
+                    .clickable(onClick = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "✕",
+                    color = Color.White,
+                    fontSize = 22.sp,
+                )
+            }
         }
     }
 }
