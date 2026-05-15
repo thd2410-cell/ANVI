@@ -6,11 +6,17 @@ import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.media.MediaPlayer
 import androidx.camera.core.CameraSelector
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -26,14 +32,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ssafy.anvi.BuildConfig
 import com.ssafy.anvi.R
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppRadius
@@ -176,41 +185,73 @@ private fun ReadyOverlay(
             .background(Color(0x66000000)),
     ) {
         Column(
-            modifier = Modifier.align(Alignment.Center),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = AppSpacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                modifier = Modifier
-                    .background(Color(0xCC1D1F24), RoundedCornerShape(AppRadius.smMd))
-                    .padding(horizontal = AppSpacing.xxxl, vertical = AppSpacing.lg),
+            // 위쪽: [이미지 | 텍스트] 좌우 배치 — 두 영역 높이 동일하게.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
             ) {
-                Text(
-                    text = "1. 응시자 측면을 거치해 주세요.\n" +
-                        "2. 카메라 각도를 30~45도로 맞춰 주세요.\n" +
-                        "3. 응시자와 노트북이 모두 프레임에 보이도록 해주세요.",
-                    color = AppColors.textInverse,
-                    style = AppTypographyTokens.bodyMedium,
-                    textAlign = TextAlign.Start,
+                // 왼쪽: 거치 자세 예시 이미지
+                Image(
+                    painter = painterResource(R.drawable.posture_guide),
+                    contentDescription = "카메라 거치 예시",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .width(280.dp)
+                        .height(200.dp),
                 )
-            }
-            Button(
-                onClick = onStart,
-                modifier = Modifier.padding(top = AppSpacing.xxxl),
-                colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary),
-            ) {
-                Text(text = "시작하기", style = AppTypographyTokens.bodyStrong)
+
+                // 오른쪽: 가이드 텍스트 (이미지와 동일 높이로 정렬). 좌상단 홈 버튼 가리지 않도록 가로 폭 제한.
+                Box(
+                    modifier = Modifier
+                        .height(200.dp)
+                        .widthIn(max = 360.dp)
+                        .background(Color(0xCC1D1F24), RoundedCornerShape(AppRadius.smMd))
+                        .padding(horizontal = AppSpacing.xl, vertical = AppSpacing.lg),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = "1. 응시자 측면을 거치해 주세요.\n" +
+                            "2. 카메라 각도를 30~45도로 맞춰 주세요.\n" +
+                            "3. 응시자와 노트북이 모두 프레임에 보이도록 해주세요.",
+                        color = AppColors.textInverse,
+                        style = AppTypographyTokens.bodyMedium,
+                        textAlign = TextAlign.Start,
+                    )
+                }
             }
 
-            Button(
-                onClick = onTestPass,
-                modifier = Modifier.padding(top = AppSpacing.sm),
-                colors = ButtonDefaults.buttonColors(containerColor = AppColors.errorText),
+            // 아래쪽: [시작하기] [테스트로 다음 단계] 가로 나란히 배치
+            Row(
+                modifier = Modifier.padding(top = AppSpacing.xl),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "테스트로 다음 단계",
-                    color = AppColors.textInverse,
-                    style = AppTypographyTokens.bodyStrong,
-                )
+                Button(
+                    onClick = onStart,
+                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary),
+                ) {
+                    Text(text = "시작하기", style = AppTypographyTokens.bodyStrong)
+                }
+
+                // 자세 교정 우회용 디버그 버튼 — debug 빌드에서만 노출.
+                // release APK 에는 보이지 않아 응시자가 검증을 우회할 수 없다.
+                if (BuildConfig.DEBUG) {
+                    Button(
+                        onClick = onTestPass,
+                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.errorText),
+                    ) {
+                        Text(
+                            text = "테스트로 다음 단계",
+                            color = AppColors.textInverse,
+                            style = AppTypographyTokens.bodyStrong,
+                        )
+                    }
+                }
             }
         }
     }
