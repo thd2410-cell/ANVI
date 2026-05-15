@@ -22,6 +22,9 @@ android {
     compileSdk = 35
 
     val gitlabVersionCode = System.getenv("CI_PIPELINE_IID")?.toInt() ?: 1
+    // 브랜치별 메이저·마이너 버전 — CI 가 release=1.1, develop=1.0 환경변수 주입.
+    // 로컬 빌드는 기본 "1.1" 로 동작.
+    val appBaseVersion = System.getenv("APP_BASE_VERSION") ?: "1.1"
 
     // Release 서명 설정 — local.properties 의 releaseStoreFile/Password/KeyAlias/KeyPassword 가
     // 모두 채워진 빌드 환경에서만 활성화된다. 비어 있으면 release buildType 은 미서명 상태로
@@ -44,7 +47,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = gitlabVersionCode
-        versionName = "1.0.$gitlabVersionCode"
+        versionName = "$appBaseVersion.$gitlabVersionCode"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

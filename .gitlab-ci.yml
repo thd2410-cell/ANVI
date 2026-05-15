@@ -73,17 +73,35 @@ build_and_deploy_apk:
         --app $FIREBASE_APP_ID \
         --token $FIREBASE_TOKEN \
         --groups "qa-team" \
-        --release-notes "🚀 Anvi - 새로운 테스트 빌드가 도착했습니다!
-        
-        📌 빌드 정보
-        - 버전: 1.0.$CI_PIPELINE_IID ($CI_PIPELINE_IID)
-        - 브랜치: $CI_COMMIT_REF_NAME
-        - 빌드 시각: $(TZ='Asia/Seoul' date +'%Y-%m-%d %H:%M:%S')
-        
-        📝 수정 내용:
-        [$CI_COMMIT_SHORT_SHA] $CI_COMMIT_MESSAGE"
+        --release-notes "📢 Release Notes: v$APP_BASE_VERSION.$CI_PIPELINE_IID ($BUILD_CHANNEL)
+        날짜: $(TZ='Asia/Seoul' date +'%Y. %m. %d')
+        작업자: Anvi Dev Team
+
+        🛠 변경 사항 (Changelog)
+        [$CI_COMMIT_SHORT_SHA] $CI_COMMIT_MESSAGE
+
+        🧪 테스트 가이드
+        - 기존 debug APK 설치되어 있으면 삭제 후 재설치 권장
+        - 이메일 링크 클릭 → 앱 자동 실행 확인 (Android App Links)
+        - 비정상 종료 발생 시 슬랙 #qa 채널로 logcat 첨부 신고
+
+        🔗 다운로드 및 관련 링크
+        - Install: Firebase App Distribution 알림 또는 본 메시지 상단 링크
+        - Issue Tracker: GitLab Issues (lab.ssafy.com/s14-final/S14P31S301)"
+  # release 브랜치 → v1.1.X (정식 배포)
+  # develop 브랜치 → v1.0.X (개발 빌드)
+  # APP_BASE_VERSION 은 build.gradle.kts 가 System.getenv 로 읽어서 versionName 에 사용.
   rules:
+    - if: '$CI_COMMIT_BRANCH == "release"'
+      variables:
+        APP_BASE_VERSION: "1.1"
+        BUILD_CHANNEL: "release"
+      changes:
+        - ANDROID/**/*
     - if: '$CI_COMMIT_BRANCH == "develop"'
+      variables:
+        APP_BASE_VERSION: "1.0"
+        BUILD_CHANNEL: "develop"
       changes:
         - ANDROID/**/*
 
