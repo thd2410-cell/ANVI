@@ -26,7 +26,7 @@ public class ExamSseController implements ExamSseControllerDocs {
             @CurrentUser CustomUserPrincipal principal,
             @PathVariable Integer examId) {
 
-        SseEmitter response = examSseService.subscribe(examId);
+        SseEmitter response = examSseService.subscribe(principal.getExamId(), examId);
         return response;
     }
 }
