@@ -47,6 +47,23 @@ class RedisMessageSubscriberTest {
     }
 
     @Test
+    @DisplayName("시험 상태 이벤트 payload 수신 시 동일 type 으로 broadcast 한다.")
+    void onMessage_ExamStatusPayload_BroadcastsToRegistry() throws Exception {
+        // given
+        byte[] body = "{\"type\":\"EXAM_STARTED\",\"examId\":7}".getBytes();
+        Message message = mock(Message.class);
+        given(message.getBody()).willReturn(body);
+        Map<String, Object> payload = Map.of("type", "EXAM_STARTED", "examId", 7);
+        given(objectMapper.readValue(body, Map.class)).willReturn(payload);
+
+        // when
+        subscriber.onMessage(message, null);
+
+        // then
+        verify(emitterRegistry, times(1)).broadcast(7, "EXAM_STARTED", payload);
+    }
+
+    @Test
     @DisplayName("type 이 없는 payload 는 경고 로그 후 broadcast 미호출.")
     void onMessage_MissingType_DoesNotBroadcast() throws Exception {
         // given

@@ -26,7 +26,10 @@ public class RedisSubscriberConfig {
                 "EXAMINEE_CONNECTED",
                 "EXAMINEE_DISCONNECTED",
                 "EXAMINEE_PAUSED",
-                "DETECTION_ALERT"
+                "DETECTION_ALERT",
+                "EXAM_STARTED",
+                "EXAM_COMPLETED",
+                "EXAM_CANCELLED"
         ).forEach(channel -> container.addMessageListener(subscriber, new ChannelTopic(channel)));
 
         return container;
