@@ -11,8 +11,8 @@ type ExamListFilter = 'all' | AppExam['status'];
 
 const examListFilters: Array<{ label: string; value: ExamListFilter }> = [
   { label: '전체', value: 'all' },
-  { label: '진행중', value: 'in-progress' },
-  { label: '준비중', value: 'ready' },
+  { label: '진행 중', value: 'in-progress' },
+  { label: '준비 중', value: 'ready' },
   { label: '예정', value: 'scheduled' }
 ];
 
@@ -163,6 +163,8 @@ export function DashboardPage({
   const [isExamFilterOpen, setIsExamFilterOpen] = useState(false);
   const [examTitleQuery, setExamTitleQuery] = useState('');
   const [deletingExamId, setDeletingExamId] = useState<string | null>(null);
+  const [deleteTargetExam, setDeleteTargetExam] = useState<AppExam | null>(null);
+  const [deleteResultModal, setDeleteResultModal] = useState<{ title: string; message: string; tone: 'success' | 'error' } | null>(null);
   const [visibleMonth, setVisibleMonth] = useState(() => {
     const base = parseDateKey(activeDate);
     return new Date(base.getFullYear(), base.getMonth(), 1);
@@ -212,14 +214,14 @@ export function DashboardPage({
       iconColor: 'text-blue-600'
     },
     {
-      label: '진행중',
+      label: '진행 중',
       value: `${statExams.filter((exam) => exam.status === 'in-progress').length}개`,
       icon: LuPlay,
       iconBg: 'bg-emerald-50',
       iconColor: 'text-emerald-600'
     },
     {
-      label: '준비중',
+      label: '준비 중',
       value: `${statExams.filter((exam) => exam.status === 'ready').length}개`,
       icon: LuClock3,
       iconBg: 'bg-amber-50',
@@ -266,21 +268,34 @@ export function DashboardPage({
     onOpenExam(exam.id);
   };
 
-  const handleDeleteExam = async (exam: AppExam) => {
+  const openDeleteExamModal = (exam: AppExam) => {
     if (exam.status !== 'scheduled' || deletingExamId) {
       return;
     }
 
-    const confirmed = window.confirm(`"${exam.title}" 시험을 삭제하시겠습니까?`);
-    if (!confirmed) {
+    setDeleteTargetExam(exam);
+  };
+
+  const handleConfirmDeleteExam = async () => {
+    if (!deleteTargetExam || deletingExamId) {
       return;
     }
 
-    setDeletingExamId(exam.id);
+    setDeletingExamId(deleteTargetExam.id);
     try {
-      await onDeleteExam(exam.id);
+      await onDeleteExam(deleteTargetExam.id);
+      setDeleteTargetExam(null);
+      setDeleteResultModal({
+        title: '시험 삭제 완료',
+        message: `"${deleteTargetExam.title}" 시험이 삭제되었습니다.`,
+        tone: 'success'
+      });
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : '시험 삭제에 실패했습니다.');
+      setDeleteResultModal({
+        title: '시험 삭제 실패',
+        message: error instanceof Error ? error.message : '시험 삭제에 실패했습니다.',
+        tone: 'error'
+      });
     } finally {
       setDeletingExamId(null);
     }
@@ -464,7 +479,7 @@ export function DashboardPage({
             <div className="order-4 mt-3 grid shrink-0 grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-xs font-semibold text-slate-500 sm:flex sm:flex-wrap sm:gap-4">
               <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
                 <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                진행중
+                진행 중
               </span>
               <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
                 <span className="h-2 w-2 rounded-full bg-blue-500" />
@@ -557,7 +572,7 @@ export function DashboardPage({
                         {exam.status === 'scheduled' ? (
                           <button
                             type="button"
-                            onClick={() => handleDeleteExam(exam)}
+                            onClick={() => openDeleteExamModal(exam)}
                             disabled={deletingExamId === exam.id}
                             className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-500 transition hover:border-red-300 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
                           >
@@ -582,6 +597,61 @@ export function DashboardPage({
           </aside>
         </div>
       </div>
+      {deleteTargetExam ? (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 px-4">
+          <section role="dialog" aria-modal="true" aria-labelledby="delete-exam-modal-title" className="w-full max-w-md rounded-[1.5rem] border border-slate-200 bg-white p-6 shadow-[0_24px_80px_rgba(15,23,42,0.22)]">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600">
+              <LuFileText className="h-6 w-6" />
+            </div>
+            <h2 id="delete-exam-modal-title" className="mt-5 text-xl font-black text-slate-950">
+              시험을 삭제하시겠습니까?
+            </h2>
+            <p className="mt-3 text-sm font-semibold leading-6 text-slate-500">
+              삭제한 시험은 다시 복구할 수 없습니다. 아래 시험 정보를 확인한 뒤 삭제를 진행해주세요.
+            </p>
+            <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <p className="truncate text-sm font-black text-slate-950">{deleteTargetExam.title}</p>
+              <p className="mt-1 text-sm font-semibold text-slate-500">
+                {deleteTargetExam.date} · {getExamTimeRange(deleteTargetExam)}
+              </p>
+            </div>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTargetExam(null)}
+                disabled={deletingExamId === deleteTargetExam.id}
+                className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmDeleteExam()}
+                disabled={deletingExamId === deleteTargetExam.id}
+                className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {deletingExamId === deleteTargetExam.id ? '삭제 중' : '삭제'}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
+      {deleteResultModal ? (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 px-4">
+          <section role="dialog" aria-modal="true" aria-labelledby="delete-result-modal-title" className="w-full max-w-sm rounded-[1.5rem] border border-slate-200 bg-white p-6 text-center shadow-[0_24px_80px_rgba(15,23,42,0.22)]">
+            <div className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${deleteResultModal.tone === 'success' ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'}`}>
+              <LuFileText className="h-6 w-6" />
+            </div>
+            <h2 id="delete-result-modal-title" className="mt-5 text-xl font-black text-slate-950">
+              {deleteResultModal.title}
+            </h2>
+            <p className="mt-3 text-sm font-semibold leading-6 text-slate-500">{deleteResultModal.message}</p>
+            <button type="button" onClick={() => setDeleteResultModal(null)} className="mt-6 w-full rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-blue-700">
+              확인
+            </button>
+          </section>
+        </div>
+      ) : null}
     </main>
   );
 }

@@ -1,10 +1,18 @@
 import { useRef, useState } from 'react';
 import type { AppExam } from '@shared/types/admin-mock';
 import { LuActivity, LuCircleCheck, LuClipboardList, LuClock3, LuShieldAlert } from 'react-icons/lu';
+import { ImagePreviewModal } from '@shared/ui/ImagePreviewModal';
 
 import type { CandidateLiveReport, CandidateReportStat, CandidateScenarioRow, CandidateSummaryRow, CandidateTimelineItem } from '../model/types';
 
 type TimelineVerdict = 'false-positive' | 'confirmed';
+const TIMELINE_ACTIONS = ['오탐 처리', '부정 확정'];
+
+function toTimelineVerdict(verdict: boolean | null | undefined): TimelineVerdict | null {
+  if (verdict === true) return 'confirmed';
+  if (verdict === false) return 'false-positive';
+  return null;
+}
 
 export function CandidateLiveReportPage({
   exam,
@@ -18,6 +26,9 @@ export function CandidateLiveReportPage({
   const timelineItemRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const timelineListRef = useRef<HTMLDivElement>(null);
   const [timelineVerdicts, setTimelineVerdicts] = useState<Record<string, TimelineVerdict>>({});
+  const [updatingTimelineItemId, setUpdatingTimelineItemId] = useState<string | null>(null);
+  const [pendingVerdictChange, setPendingVerdictChange] = useState<{ item: CandidateTimelineItem; action: string } | null>(null);
+  const [previewImage, setPreviewImage] = useState<{ imageUrl: string; alt: string } | null>(null);
   const statToneMap: Record<
     CandidateReportStat['tone'],
     {
@@ -122,13 +133,41 @@ export function CandidateLiveReportPage({
       : { label: '부정', className: 'border-rose-200 bg-rose-50 text-rose-700' };
   const handleResolveTimelineItem = async (item: CandidateTimelineItem, action: string) => {
     const nextVerdict: TimelineVerdict = action.includes('오탐') ? 'false-positive' : 'confirmed';
+    const previousVerdict = timelineVerdicts[item.id];
+
     setTimelineVerdicts((current) => ({
       ...current,
       [item.id]: nextVerdict
     }));
-    if (item.logId !== undefined && onUpdateVerdict) {
-      await onUpdateVerdict(item.logId, nextVerdict === 'confirmed');
+    setUpdatingTimelineItemId(item.id);
+
+    try {
+      if (item.logId !== undefined && onUpdateVerdict) {
+        await onUpdateVerdict(item.logId, nextVerdict === 'confirmed');
+      }
+    } catch (error) {
+      setTimelineVerdicts((current) => {
+        const next = { ...current };
+        if (previousVerdict) {
+          next[item.id] = previousVerdict;
+        } else {
+          delete next[item.id];
+        }
+        return next;
+      });
+      throw error;
+    } finally {
+      setUpdatingTimelineItemId(null);
     }
+  };
+  const handleConfirmVerdictChange = async () => {
+    if (!pendingVerdictChange) {
+      return;
+    }
+
+    const { item, action } = pendingVerdictChange;
+    setPendingVerdictChange(null);
+    await handleResolveTimelineItem(item, action);
   };
   const examTitle = exam.title;
   const scenarioTotal = candidateReport?.scenarioDistribution.reduce((total, row) => total + row.count, 0) ?? 0;
@@ -147,7 +186,7 @@ export function CandidateLiveReportPage({
       : '#E2E8F0';
   const unconfirmedEvents =
     candidateReport?.timeline
-      .filter((item) => !timelineVerdicts[item.id])
+      .filter((item) => !(timelineVerdicts[item.id] ?? toTimelineVerdict(item.verdict)))
       .map((item) => ({
         ...item,
         confidence: Number(item.confidenceText.match(/(\d+)%/)?.[1] ?? 0)
@@ -246,8 +285,9 @@ export function CandidateLiveReportPage({
           >
             {candidateReport.timeline.map((item) => {
               const tone = timelineToneMap[item.tone];
-              const verdict = timelineVerdicts[item.id];
+              const verdict = timelineVerdicts[item.id] ?? toTimelineVerdict(item.verdict);
               const verdictBadge = verdict ? getVerdictBadge(verdict) : null;
+              const isUpdating = updatingTimelineItemId === item.id;
 
               return (
                 <div
@@ -289,24 +329,45 @@ export function CandidateLiveReportPage({
 
                     <div className="mt-2 flex min-h-0 flex-1 flex-col gap-3">
                       <div className="flex min-h-10 flex-wrap justify-end gap-2">
-                        {!verdict ? (
+                        {item.logId !== undefined ? (
                           <>
-                          {getOrderedActions(item.actions).map((action) => (
+                          {getOrderedActions(TIMELINE_ACTIONS).map((action) => {
+                            const actionVerdict: TimelineVerdict = action.includes('오탐') ? 'false-positive' : 'confirmed';
+
+                            return (
                             <button
                               key={action}
                               type="button"
-                              onClick={() => void handleResolveTimelineItem(item, action)}
-                              className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${getActionButtonClass(action)}`}
+                              onClick={() => {
+                                if (verdict) {
+                                  setPendingVerdictChange({ item, action });
+                                  return;
+                                }
+
+                                void handleResolveTimelineItem(item, action);
+                              }}
+                              disabled={isUpdating || verdict === actionVerdict}
+                              className={`rounded-full border px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-55 ${getActionButtonClass(action)}`}
                             >
                               {action}
                             </button>
-                          ))}
+                            );
+                          })}
                           </>
                         ) : null}
                       </div>
-                      <div className="flex min-h-[12rem] w-full flex-1 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-slate-300 bg-slate-100 text-sm font-semibold text-slate-400">
-                        {item.imageUrl ? <img src={item.imageUrl} alt={`${item.title} 감지 이미지`} className="h-full w-full object-cover" loading="lazy" /> : '이미지 없음'}
-                      </div>
+                      {item.imageUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewImage({ imageUrl: item.imageUrl!, alt: `${item.title} 감지 이미지` })}
+                          className="flex min-h-[12rem] w-full flex-1 cursor-zoom-in items-center justify-center overflow-hidden rounded-2xl border border-dashed border-slate-300 bg-slate-100 text-sm font-semibold text-slate-400"
+                          aria-label={`${item.title} 감지 이미지 크게 보기`}
+                        >
+                          <img src={item.imageUrl} alt={`${item.title} 감지 이미지`} className="h-full w-full object-cover" loading="lazy" />
+                        </button>
+                      ) : (
+                        <div className="flex min-h-[12rem] w-full flex-1 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-slate-300 bg-slate-100 text-sm font-semibold text-slate-400">이미지 없음</div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -440,6 +501,38 @@ export function CandidateLiveReportPage({
           </article>
         </div>
       </section>
+
+      {pendingVerdictChange ? (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/55 px-6 py-8">
+          <div className="w-full max-w-md overflow-hidden rounded-[1.5rem] bg-white shadow-[0_30px_90px_rgba(15,23,42,0.24)]">
+            <div className="border-b border-slate-100 px-6 py-5">
+              <p className="text-sm font-bold text-blue-600">판단 변경</p>
+              <h3 className="mt-1 text-xl font-black text-slate-950">{pendingVerdictChange.action}로 변경할까요?</h3>
+              <p className="mt-2 text-sm font-semibold leading-6 text-slate-500">
+                {pendingVerdictChange.item.title} 감지 이벤트의 처리 상태가 변경됩니다.
+              </p>
+            </div>
+            <div className="flex justify-end gap-3 px-6 py-5">
+              <button
+                type="button"
+                onClick={() => setPendingVerdictChange(null)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700 transition hover:bg-slate-50"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmVerdictChange()}
+                className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-black text-white transition hover:bg-blue-700"
+              >
+                확인
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {previewImage ? <ImagePreviewModal imageUrl={previewImage.imageUrl} alt={previewImage.alt} onClose={() => setPreviewImage(null)} /> : null}
     </div>
   );
 }

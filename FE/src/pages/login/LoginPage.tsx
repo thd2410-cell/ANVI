@@ -120,7 +120,7 @@ export function LoginPage({
                           <input
                             name="anviLoginId"
                             className="mt-3 h-14 w-full rounded-lg border border-slate-200 bg-white px-5 text-base font-medium text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-sky-500 focus:ring-4 focus:ring-sky-50 [&:-webkit-autofill]:shadow-[inset_0_0_0_1000px_white] [&:-webkit-autofill]:[-webkit-text-fill-color:#0f172a]"
-                            placeholder="아이디(이메일)을 입력하세요"
+                            placeholder="아이디(이메일)를 입력하세요"
                             type="text"
                             autoComplete="new-password"
                             value={loginEmail}

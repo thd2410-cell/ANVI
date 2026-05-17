@@ -203,6 +203,7 @@ function mapAlert(log: DetectionLogInfoResponse, examinee?: ExamExamineeInfoResp
 
   return {
     id: `log-${log.logId}`,
+    logId: log.logId,
     candidateId: String(log.examineeId),
     candidateName,
     category: isCheating ? '부정행위' : '의심행동',

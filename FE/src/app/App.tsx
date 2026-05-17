@@ -307,10 +307,10 @@ function removeExamIds(sourceExams: AppExam[], examIds: Set<string>) {
 
 function buildExpiredReadyExamCleanupMessage(deletedExams: AppExam[]) {
   if (deletedExams.length === 1) {
-    return `시작되지 않은 준비중 시험 "${deletedExams[0].title}"이 종료시간을 지나 자동 삭제되었습니다.`;
+    return `시작되지 않은 준비 중 시험 "${deletedExams[0].title}"이 종료 시간을 지나 자동 삭제되었습니다.`;
   }
 
-  return `시작되지 않은 준비중 시험 ${deletedExams.length}개가 종료시간을 지나 자동 삭제되었습니다.`;
+  return `시작되지 않은 준비 중 시험 ${deletedExams.length}개가 종료 시간을 지나 자동 삭제되었습니다.`;
 }
 
 function readStoredExpiredReadyExamCleanupToast() {
@@ -465,7 +465,7 @@ export function App() {
   const expiredReadyExamCleanupInFlightRef = useRef(new Set<string>());
   const expiredReadyExamCleanupRetryAtRef = useRef(new Map<string, number>());
 
-  const refreshCurrentUser = async () => {
+  const refreshCurrentUser = useCallback(async () => {
     const user = await getMe();
     const nextUser = toCurrentUser(user);
 
@@ -473,7 +473,7 @@ export function App() {
     syncStoredUser(nextUser);
 
     return user;
-  };
+  }, []);
 
   const refreshExams = useCallback(async () => {
     const loadedExams: AppExam[] = [];
@@ -623,7 +623,7 @@ export function App() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [refreshCurrentUser, refreshDashboardData, refreshExams]);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -763,7 +763,7 @@ export function App() {
     if (code === 'EXM_PRG') {
       const activeExam = mergeExamLists(exams, dashboardExams).find((exam) => exam.id !== examId && exam.status === 'in-progress');
       if (activeExam) {
-        throw new Error(`이미 진행중인 시험이 있습니다. (${activeExam.title})`);
+        throw new Error(`이미 진행 중인 시험이 있습니다. (${activeExam.title})`);
       }
     }
 
@@ -1053,7 +1053,7 @@ function DashboardRoute({
             return;
           }
 
-          showToast('현재 진행중인 시험이 없습니다.');
+          showToast('현재 진행 중인 시험이 없습니다.');
         }}
       />
 
@@ -1375,13 +1375,14 @@ function DetectionHistoryRoute({
         onOpenDashboard={() => navigate('/dashboard')}
         onOpenExamList={() => navigate('/history')}
         initialExamId={initialExamId}
+        onOpenCandidateReport={(examId, candidateId) => navigate(`/exams/${examId}/report/${candidateId}`)}
         onOpenActiveExamManagement={() => {
           if (activeExam) {
             navigate(`/exams/${activeExam.id}/active-management`);
             return;
           }
 
-          navigate('/exams/active-management');
+          showToast('현재 진행 중인 시험이 없습니다.');
         }}
       />
 

@@ -91,7 +91,7 @@ export function StatusBadge({ status }: { status: AppExam['status'] }) {
           ? 'bg-amber-50 text-amber-700'
           : 'bg-blue-50 text-blue-600';
 
-  const label = status === 'in-progress' ? '진행중' : status === 'finished' ? '종료' : status === 'ready' ? '준비중' : '예정';
+  const label = status === 'in-progress' ? '진행 중' : status === 'finished' ? '종료' : status === 'ready' ? '준비 중' : '예정';
 
   return <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${tone}`}>{label}</span>;
 }
