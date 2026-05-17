@@ -21,7 +21,7 @@ type SceneCopyProps = {
 };
 
 const DEBUG_SCROLL = false;
-const WHEEL_SNAP_LOCK_MS = 760;
+const WHEEL_SNAP_LOCK_MS = 980;
 
 const SCENES = {
   intro: { start: 0, end: 0.18 },
@@ -29,10 +29,26 @@ const SCENES = {
   vision: { start: 0.36, end: 0.56 },
   vlm: { start: 0.56, end: 0.72 },
   event: { start: 0.72, end: 0.86 },
-  supervisor: { start: 0.86, end: 1 }
+  supervisor: { start: 0.86, end: 0.955 },
+  summary: { start: 0.955, end: 1 }
 } as const;
 
-const SNAP_POINTS = [0, 0.26, 0.46, 0.64, 0.79, 0.92];
+const SNAP_POINTS = [0, 0.26, 0.46, 0.64, 0.79, 0.89, 1];
+
+const SUMMARY_CARDS = [
+  {
+    title: '온디바이스 우선 분석',
+    body: '민감한 영상 데이터를 먼저 기기 안에서 분석해 서버 전송 부담과 개인정보 리스크를 줄입니다.'
+  },
+  {
+    title: '이벤트 기반 기록',
+    body: '정상 구간은 생략하고, 지정된 시나리오에 해당하는 이벤트만 로그로 남깁니다.'
+  },
+  {
+    title: '감독관 중심 검토',
+    body: 'AI 판단을 최종 확정으로 단정하지 않고, 감독관이 필요한 순간을 빠르게 확인할 수 있게 돕습니다.'
+  }
+];
 
 function clamp(value: number, min = 0, max = 1) {
   return Math.min(max, Math.max(min, value));
@@ -48,11 +64,19 @@ function range(progress: number, start: number, end: number) {
 
 function sceneOpacity(progress: number, start: number, end: number) {
   const span = end - start;
-  const fadeWindow = Math.min(0.06, span * 0.34);
+  const fadeWindow = Math.min(0.055, span * 0.42);
   const fadeIn = start <= 0 ? 1 : range(progress, start, start + fadeWindow);
   const fadeOut = 1 - range(progress, end - fadeWindow, end);
 
   return clamp(Math.min(fadeIn, fadeOut));
+}
+
+function getNearestSnapIndex(progress: number) {
+  return SNAP_POINTS.reduce((nearestIndex, point, index) => {
+    const nearestDistance = Math.abs(SNAP_POINTS[nearestIndex] - progress);
+    const currentDistance = Math.abs(point - progress);
+    return currentDistance < nearestDistance ? index : nearestIndex;
+  }, 0);
 }
 
 function SceneCopy({ opacity, title, titleContent, body, eyebrow, className, align = 'center' }: SceneCopyProps) {
@@ -105,24 +129,21 @@ function StoryProgressHint({
   onNext
 }: {
   progress: number;
-  onPrevious: () => void;
-  onNext: () => void;
+  onPrevious: (currentProgress?: number) => void;
+  onNext: (currentProgress?: number) => void;
 }) {
-  const currentIndex = SNAP_POINTS.reduce((nearestIndex, point, index) => {
-    const nearestDistance = Math.abs(SNAP_POINTS[nearestIndex] - progress);
-    const currentDistance = Math.abs(point - progress);
-    return currentDistance < nearestDistance ? index : nearestIndex;
-  }, 0);
+  const currentIndex = getNearestSnapIndex(progress);
   const currentPage = currentIndex + 1;
   const totalPages = SNAP_POINTS.length;
   const fillProgress = clamp(progress);
-  const isFirstPage = progress <= 0.015;
+  const isFirstPage = currentIndex === 0;
+  const isLastPage = currentIndex === SNAP_POINTS.length - 1;
 
   return (
     <div className="pointer-events-none absolute bottom-12 left-1/2 z-50 hidden -translate-x-1/2 items-center gap-3 rounded-full border border-cyan-200/18 bg-slate-950/42 px-3.5 py-2.5 text-xs font-extrabold text-slate-300 shadow-[0_16px_44px_rgba(2,6,23,0.35)] backdrop-blur-[16px] md:flex">
       <button
         type="button"
-        onClick={onPrevious}
+        onClick={() => onPrevious(SNAP_POINTS[currentIndex])}
         disabled={isFirstPage}
         aria-label="이전 장면"
         className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full border border-cyan-100/20 bg-cyan-100/[0.04] text-cyan-50 transition hover:border-cyan-100/45 hover:bg-cyan-100/10 disabled:cursor-default disabled:opacity-35 disabled:hover:border-cyan-100/20 disabled:hover:bg-cyan-100/[0.04]"
@@ -139,9 +160,10 @@ function StoryProgressHint({
       <span>{totalPages}</span>
       <button
         type="button"
-        onClick={onNext}
+        onClick={() => onNext(SNAP_POINTS[currentIndex])}
+        disabled={isLastPage}
         aria-label="다음 장면"
-        className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full border border-cyan-100/20 bg-cyan-100/[0.04] text-cyan-50 transition hover:border-cyan-100/45 hover:bg-cyan-100/10"
+        className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full border border-cyan-100/20 bg-cyan-100/[0.04] text-cyan-50 transition hover:border-cyan-100/45 hover:bg-cyan-100/10 disabled:cursor-default disabled:opacity-35 disabled:hover:border-cyan-100/20 disabled:hover:bg-cyan-100/[0.04]"
       >
         <FiChevronRight className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -185,9 +207,10 @@ function FeatureStorySection({
 }) {
   return (
     <div
-      className="pointer-events-auto absolute left-1/2 top-[52%] z-40 h-[min(72vh,720px)] w-[min(90vw,1240px)] -translate-x-1/2 -translate-y-1/2 transition-opacity duration-700"
+      className="absolute left-1/2 top-[52%] z-40 h-[min(72vh,720px)] w-[min(90vw,1240px)] -translate-x-1/2 -translate-y-1/2 transition-opacity duration-700"
       style={{
         opacity,
+        pointerEvents: opacity > 0.08 ? 'auto' : 'none',
         transform: `translate3d(-50%, -50%, 0) scale(${0.985 + opacity * 0.015})`
       }}
       aria-hidden={opacity < 0.02}
@@ -199,6 +222,47 @@ function FeatureStorySection({
         onNext={onNext}
         onSelectIndex={onSelectIndex}
       />
+    </div>
+  );
+}
+
+function SummaryStorySection({ opacity, onLoginClick }: { opacity: number; onLoginClick: () => void }) {
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center px-6 py-24 transition-opacity duration-700"
+      style={{
+        opacity,
+        transform: `translate3d(0, ${(1 - opacity) * 30}px, 0) scale(${0.975 + opacity * 0.025})`
+      }}
+      aria-hidden={opacity < 0.02}
+    >
+      <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-center text-center">
+        <p className="text-xs font-extrabold uppercase tracking-[0.42em] text-cyan-200/80">ANVI PRINCIPLE</p>
+        <h2 className="mt-6 text-[clamp(2rem,4.4vw,4.7rem)] font-extrabold leading-[1.08] tracking-normal text-slate-50">
+          <span className="block whitespace-nowrap">ANVI는 모든 순간을 감시하지 않습니다.</span>
+          <span className="mt-2 block whitespace-nowrap">필요한 순간만 정확히 기록합니다.</span>
+        </h2>
+
+        <button
+          type="button"
+          onClick={onLoginClick}
+          className="pointer-events-auto relative z-30 mt-10 inline-flex cursor-pointer select-none items-center justify-center rounded-full border border-cyan-100/70 bg-cyan-200 px-8 py-4 text-base font-extrabold text-slate-950 shadow-[0_0_0_1px_rgba(255,255,255,0.24),0_18px_46px_rgba(14,165,233,0.34)] transition hover:bg-cyan-100 hover:shadow-[0_0_0_1px_rgba(255,255,255,0.32),0_22px_54px_rgba(14,165,233,0.42)] focus:outline-none focus:ring-4 focus:ring-cyan-200/35 active:scale-[0.98]"
+        >
+          로그인
+        </button>
+
+        <div className="mt-14 grid w-full grid-cols-1 gap-5 md:grid-cols-3 lg:gap-7">
+          {SUMMARY_CARDS.map((card) => (
+            <article
+              key={card.title}
+              className="rounded-[24px] border border-cyan-200/20 bg-slate-950/42 px-7 py-8 shadow-[0_20px_70px_rgba(2,6,23,0.45),0_0_36px_rgba(56,189,248,0.07)] backdrop-blur-[18px]"
+            >
+              <h3 className="text-xl font-extrabold text-slate-50">{card.title}</h3>
+              <p className="mx-auto mt-4 max-w-[340px] text-base font-medium leading-7 text-slate-300">{card.body}</p>
+            </article>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -255,47 +319,31 @@ export function ScrollStoryLanding({ onLoginClick }: ScrollStoryLandingProps) {
     const sectionTop = window.scrollY + rect.top;
     const total = Math.max(section.offsetHeight - window.innerHeight, 0);
 
-    targetProgressRef.current = clamp(nextProgress);
+    if (reducedMotion) {
+      targetProgressRef.current = clamp(nextProgress);
+    }
+
     window.scrollTo({
       top: sectionTop + total * clamp(nextProgress),
       behavior: reducedMotion ? 'auto' : 'smooth'
     });
   }, [reducedMotion]);
 
-  const scrollToSummary = useCallback(() => {
-    const section = sectionRef.current;
-    if (!section) {
-      return;
-    }
-
-    const rect = section.getBoundingClientRect();
-    const sectionTop = window.scrollY + rect.top;
-
-    targetProgressRef.current = 1;
-    window.scrollTo({
-      top: sectionTop + section.offsetHeight,
-      behavior: reducedMotion ? 'auto' : 'smooth'
-    });
-  }, [reducedMotion]);
-
-  const moveToPreviousStoryStep = useCallback(() => {
-    const current = targetProgressRef.current;
+  const moveToPreviousStoryStep = useCallback((currentProgress = visualProgressRef.current) => {
+    const current = clamp(currentProgress);
     const previousPoint = [...SNAP_POINTS].reverse().find((point) => point < current - 0.035);
 
     scrollToStoryProgress(previousPoint ?? 0);
   }, [scrollToStoryProgress]);
 
-  const moveToNextStoryStep = useCallback(() => {
-    const current = targetProgressRef.current;
+  const moveToNextStoryStep = useCallback((currentProgress = visualProgressRef.current) => {
+    const current = clamp(currentProgress);
     const nextPoint = SNAP_POINTS.find((point) => point > current + 0.035);
 
-    if (nextPoint === undefined) {
-      scrollToSummary();
-      return;
+    if (nextPoint !== undefined) {
+      scrollToStoryProgress(nextPoint);
     }
-
-    scrollToStoryProgress(nextPoint);
-  }, [scrollToStoryProgress, scrollToSummary]);
+  }, [scrollToStoryProgress]);
 
   const moveToFeatureSlide = useCallback((index: number) => {
     const featureSnapPoints = [SNAP_POINTS[2], SNAP_POINTS[3], SNAP_POINTS[4], SNAP_POINTS[5]];
@@ -344,10 +392,14 @@ export function ScrollStoryLanding({ onLoginClick }: ScrollStoryLandingProps) {
         return;
       }
 
+      const total = Math.max(section.offsetHeight - window.innerHeight, 0);
+      const passed = Math.min(Math.max(-rect.top, 0), total);
+      const measuredProgress = total > 0 ? clamp(passed / total) : targetProgressRef.current;
+
       if (event.deltaY > 0) {
-        moveToNextStoryStep();
+        moveToNextStoryStep(measuredProgress);
       } else {
-        moveToPreviousStoryStep();
+        moveToPreviousStoryStep(measuredProgress);
       }
 
       snapLockFrameRef.current = window.setTimeout(() => {
@@ -369,7 +421,7 @@ export function ScrollStoryLanding({ onLoginClick }: ScrollStoryLandingProps) {
     const animateProgress = () => {
       const current = visualProgressRef.current;
       const target = targetProgressRef.current;
-      const next = reducedMotion ? target : current + (target - current) * 0.055;
+      const next = reducedMotion ? target : current + (target - current) * 0.04;
       const settled = Math.abs(target - next) < 0.0005 ? target : next;
 
       if (Math.abs(settled - current) > 0.00025) {
@@ -392,12 +444,13 @@ export function ScrollStoryLanding({ onLoginClick }: ScrollStoryLandingProps) {
   const introOpacity = sceneOpacity(progress, SCENES.intro.start, SCENES.intro.end);
   const revealOpacity = sceneOpacity(progress, SCENES.reveal.start, SCENES.reveal.end);
   const featureOpacity = sceneOpacity(progress, SCENES.vision.start, SCENES.supervisor.end);
+  const summaryOpacity = range(progress, SCENES.summary.start, 0.99);
 
   return (
-    <section id="story-stage" ref={sectionRef} className="relative h-[820vh] bg-[#020617]">
+    <section id="story-stage" ref={sectionRef} className="relative h-[920vh] bg-[#020617]">
       <div
         className={`fixed inset-0 z-20 h-screen w-full overflow-hidden bg-[#020617] text-white transition-opacity duration-300 ${
-          active ? 'opacity-100' : 'pointer-events-none opacity-0'
+          active ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
         }`}
       >
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_44%,rgba(14,165,233,0.16),transparent_29%),radial-gradient(circle_at_78%_24%,rgba(37,99,235,0.12),transparent_28%),linear-gradient(180deg,#020617_0%,#030712_54%,#020617_100%)]" />
@@ -440,6 +493,8 @@ export function ScrollStoryLanding({ onLoginClick }: ScrollStoryLandingProps) {
           onNext={moveToNextStoryStep}
           onSelectIndex={moveToFeatureSlide}
         />
+
+        <SummaryStorySection opacity={summaryOpacity} onLoginClick={onLoginClick} />
 
         <StoryProgressHint progress={progress} onPrevious={moveToPreviousStoryStep} onNext={moveToNextStoryStep} />
 

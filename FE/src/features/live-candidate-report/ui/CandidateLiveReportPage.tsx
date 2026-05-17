@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import type { AppExam } from '@shared/types/admin-mock';
 import { LuActivity, LuCircleCheck, LuClipboardList, LuClock3, LuShieldAlert } from 'react-icons/lu';
 
@@ -244,74 +245,81 @@ export function CandidateLiveReportPage({
               container.scrollBy({ left: event.deltaY, behavior: 'smooth' });
             }}
           >
-            {candidateReport.timeline.map((item) => {
-              const tone = timelineToneMap[item.tone];
-              const verdict = timelineVerdicts[item.id];
-              const verdictBadge = verdict ? getVerdictBadge(verdict) : null;
+            <AnimatePresence initial={false}>
+              {candidateReport.timeline.map((item) => {
+                const tone = timelineToneMap[item.tone];
+                const verdict = timelineVerdicts[item.id];
+                const verdictBadge = verdict ? getVerdictBadge(verdict) : null;
 
-              return (
-                <div
-                  key={item.id}
-                  ref={(node) => {
-                    timelineItemRefs.current[item.id] = node;
-                  }}
-                  className="relative flex h-full w-[22rem] shrink-0 flex-col"
-                >
-                  <span className={`absolute -top-[35px] left-0 z-10 h-3.5 w-3.5 rounded-full border-2 border-white ${tone.dot} shadow-sm`} />
-                  <span className="absolute -top-[2.75rem] left-5 z-10 whitespace-nowrap text-xs font-bold text-slate-500">{item.time}</span>
-                  <div className={`relative flex h-full min-h-0 flex-col overflow-hidden rounded-[1.5rem] border p-4 ${tone.card}`}>
-                    {verdictBadge ? (
-                      <span className={`absolute right-4 top-4 rounded-full border px-3 py-1 text-xs font-black ${verdictBadge.className}`}>
-                        {verdictBadge.label}
-                      </span>
-                    ) : null}
-                    <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                      <div className="min-w-0 flex-1 pr-14">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${tone.badge}`}>{item.category}</span>
+                return (
+                  <motion.div
+                    key={item.id}
+                    layout
+                    initial={{ opacity: 0, x: 32, scale: 0.97 }}
+                    animate={{ opacity: 1, x: 0, scale: 1 }}
+                    exit={{ opacity: 0, x: -24, scale: 0.97 }}
+                    transition={{ duration: 0.26, ease: 'easeOut', layout: { duration: 0.3, ease: 'easeOut' } }}
+                    ref={(node) => {
+                      timelineItemRefs.current[item.id] = node;
+                    }}
+                    className="relative flex h-full w-[22rem] shrink-0 flex-col"
+                  >
+                    <span className={`absolute -top-[35px] left-0 z-10 h-3.5 w-3.5 rounded-full border-2 border-white ${tone.dot} shadow-sm`} />
+                    <span className="absolute -top-[2.75rem] left-5 z-10 whitespace-nowrap text-xs font-bold text-slate-500">{item.time}</span>
+                    <div className={`relative flex h-full min-h-0 flex-col overflow-hidden rounded-[1.5rem] border p-4 ${tone.card}`}>
+                      {verdictBadge ? (
+                        <span className={`absolute right-4 top-4 rounded-full border px-3 py-1 text-xs font-black ${verdictBadge.className}`}>
+                          {verdictBadge.label}
+                        </span>
+                      ) : null}
+                      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                        <div className="min-w-0 flex-1 pr-14">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${tone.badge}`}>{item.category}</span>
+                          </div>
+                          <h4 className="mt-1.5 text-lg font-semibold text-slate-900">{item.title}</h4>
+                          <p className="mt-2 min-h-[4.5rem] text-sm leading-6 text-slate-600">{item.description}</p>
+                          <p className="mt-1 text-sm font-semibold text-slate-500">{item.confidenceText}</p>
                         </div>
-                        <h4 className="mt-1.5 text-lg font-semibold text-slate-900">{item.title}</h4>
-                        <p className="mt-2 min-h-[4.5rem] text-sm leading-6 text-slate-600">{item.description}</p>
-                        <p className="mt-1 text-sm font-semibold text-slate-500">{item.confidenceText}</p>
-                      </div>
-                      <div className="hidden">
-                        {getOrderedActions(item.actions).map((action) => (
-                          <button
-                            key={action}
-                            type="button"
-                            className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${getActionButtonClass(action)}`}
-                          >
-                            {action}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="mt-2 flex min-h-0 flex-1 flex-col gap-3">
-                      <div className="flex min-h-10 flex-wrap justify-end gap-2">
-                        {!verdict ? (
-                          <>
+                        <div className="hidden">
                           {getOrderedActions(item.actions).map((action) => (
                             <button
                               key={action}
                               type="button"
-                              onClick={() => void handleResolveTimelineItem(item, action)}
                               className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${getActionButtonClass(action)}`}
                             >
                               {action}
                             </button>
                           ))}
-                          </>
-                        ) : null}
+                        </div>
                       </div>
-                      <div className="flex min-h-[12rem] w-full flex-1 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-slate-300 bg-slate-100 text-sm font-semibold text-slate-400">
-                        {item.imageUrl ? <img src={item.imageUrl} alt={`${item.title} 감지 이미지`} className="h-full w-full object-cover" loading="lazy" /> : '이미지 없음'}
+
+                      <div className="mt-2 flex min-h-0 flex-1 flex-col gap-3">
+                        <div className="flex min-h-10 flex-wrap justify-end gap-2">
+                          {!verdict ? (
+                            <>
+                            {getOrderedActions(item.actions).map((action) => (
+                              <button
+                                key={action}
+                                type="button"
+                                onClick={() => void handleResolveTimelineItem(item, action)}
+                                className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${getActionButtonClass(action)}`}
+                              >
+                                {action}
+                              </button>
+                            ))}
+                            </>
+                          ) : null}
+                        </div>
+                        <div className="flex min-h-[12rem] w-full flex-1 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-slate-300 bg-slate-100 text-sm font-semibold text-slate-400">
+                          {item.imageUrl ? <img src={item.imageUrl} alt={`${item.title} 감지 이미지`} className="h-full w-full object-cover" loading="lazy" /> : '이미지 없음'}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
-              );
-            })}
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
             <div
               className="pointer-events-none absolute left-6 top-5 h-px bg-slate-200"
               style={{ width: `calc(${candidateReport.timeline.length} * 22rem + ${Math.max(candidateReport.timeline.length - 1, 0)} * 1rem)` }}

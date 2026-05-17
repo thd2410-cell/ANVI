@@ -1381,7 +1381,7 @@ function DetectionHistoryRoute({
             return;
           }
 
-          navigate('/exams/active-management');
+          showToast('현재 진행중인 시험이 없습니다.');
         }}
       />
 
