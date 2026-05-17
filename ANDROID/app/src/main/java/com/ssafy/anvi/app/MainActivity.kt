@@ -1179,6 +1179,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                         } else {
                             "응시가 종료되었습니다."
                         },
+                        isAppExit = examEndReason == ExamEndReason.AppExited.name,
                         onHomeClick = {
                             resetIdentityFlow()
                             resetExamEntryFlow()
