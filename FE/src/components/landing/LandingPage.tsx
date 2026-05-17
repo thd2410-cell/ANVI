@@ -8,7 +8,7 @@ type LandingPageProps = {
 
 export function LandingPage({ onLoginClick }: LandingPageProps) {
   return (
-    <main className="min-h-screen overflow-x-hidden bg-[#020617] text-white">
+    <main className="min-h-screen overflow-x-hidden bg-white text-slate-900">
       <ScrollStoryLanding onLoginClick={onLoginClick} />
     </main>
   );
