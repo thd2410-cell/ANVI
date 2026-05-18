@@ -1,6 +1,6 @@
 import { ActiveExamManagementPage, useActiveExamManagementData } from '@features/active-exam-management';
 import { LuChevronRight } from 'react-icons/lu';
-import type { ChangeExamStatusResponse, ExamStatusCodeValue, ProctorMeResponse } from '@shared/api';
+import { updateDetectionLogVerdict, type ChangeExamStatusResponse, type ExamStatusCodeValue, type ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
 import { AdminTopNav } from '@shared/ui/admin-mock';
 
@@ -59,7 +59,7 @@ export function ActiveExamManagementRoute({
           </button>
           <LuChevronRight className="h-4 w-4 text-slate-300" />
           <button type="button" className="text-blue-600">
-            진행중시험
+            진행 중 시험
           </button>
         </div>
         <ActiveExamManagementPage
@@ -68,6 +68,10 @@ export function ActiveExamManagementRoute({
           onOpenCandidateReport={onOpenCandidateReport}
           onStartExam={() => changeStatus('EXM_PRG')}
           onEndExam={() => changeStatus('EXM_CMP')}
+          onUpdateAlertVerdict={async (logId, verdict) => {
+            await updateDetectionLogVerdict(logId, verdict);
+            await refreshData('REST API');
+          }}
         />
       </div>
     </main>

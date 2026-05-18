@@ -533,7 +533,7 @@ export function AdminTopNav({
                   derivedActiveItem === 'today' ? 'text-blue-600 after:opacity-100' : 'text-slate-600 after:opacity-0'
                 }`}
               >
-                진행중시험
+                진행 중 시험
               </button>
             </div>
           </div>

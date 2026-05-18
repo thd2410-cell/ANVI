@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { BsArrowLeftShort, BsArrowRightShort } from 'react-icons/bs';
 import { LuClock3, LuPlay, LuPlus, LuSearch, LuShieldAlert, LuSquare, LuTriangleAlert, LuUsers, LuWifi, LuWifiOff } from 'react-icons/lu';
 
 import type { AppExam } from '@shared/types/admin-mock';
+import { ImagePreviewModal } from '@shared/ui/ImagePreviewModal';
 
 import type { ActiveExamAlert, ActiveExamCandidateRow, ActiveExamManagementData, ActiveExamSummaryStat } from '../model/types';
 
@@ -26,13 +27,15 @@ export function ActiveExamManagementPage({
   data,
   onOpenCandidateReport,
   onStartExam,
-  onEndExam
+  onEndExam,
+  onUpdateAlertVerdict
 }: {
   exam: AppExam | null;
   data: ActiveExamManagementData | null;
   onOpenCandidateReport: (candidateId?: string) => void;
   onStartExam: () => Promise<unknown>;
   onEndExam: () => Promise<unknown>;
+  onUpdateAlertVerdict?: (logId: number, verdict: boolean) => Promise<void> | void;
 }) {
   const [candidateSearchInput, setCandidateSearchInput] = useState('');
   const [candidateSearchKeyword, setCandidateSearchKeyword] = useState('');
@@ -44,6 +47,9 @@ export function ActiveExamManagementPage({
   const [confirmAction, setConfirmAction] = useState<'start' | 'end' | null>(null);
   const [isStatusChanging, setIsStatusChanging] = useState(false);
   const [statusError, setStatusError] = useState('');
+  const [updatingAlertVerdict, setUpdatingAlertVerdict] = useState<'false-positive' | 'confirmed' | null>(null);
+  const [pendingAlertVerdict, setPendingAlertVerdict] = useState<boolean | null>(null);
+  const [previewImage, setPreviewImage] = useState<{ imageUrl: string; alt: string } | null>(null);
   const candidateListRef = useRef<HTMLDivElement>(null);
   const alertListRef = useRef<HTMLDivElement>(null);
   const autoEndTriggeredRef = useRef(false);
@@ -83,6 +89,23 @@ export function ActiveExamManagementPage({
     warning: 'text-amber-500 group-hover:text-amber-600',
     info: 'text-slate-500 group-hover:text-slate-700',
     success: 'text-emerald-500 group-hover:text-emerald-600'
+  };
+
+  const getConfidenceToneClass = (confidenceText: string) => {
+    const confidence = Number(confidenceText.match(/(\d+(?:\.\d+)?)%/)?.[1] ?? Number.NaN);
+    if (!Number.isFinite(confidence)) {
+      return 'bg-slate-100 text-slate-600 ring-slate-200';
+    }
+
+    if (confidence >= 90) {
+      return 'bg-rose-50 text-rose-700 ring-rose-100';
+    }
+
+    if (confidence >= 75) {
+      return 'bg-amber-50 text-amber-700 ring-amber-100';
+    }
+
+    return 'bg-emerald-50 text-emerald-700 ring-emerald-100';
   };
 
   const filteredCandidates = useMemo(() => {
@@ -129,7 +152,7 @@ export function ActiveExamManagementPage({
   const canStartExam = isReadyToStart && !isStatusChanging;
   const canEndExam = isInProgress && !isStatusChanging;
 
-  const runStatusAction = async (action: 'start' | 'end', options?: { skipConfirmClose?: boolean }) => {
+  const runStatusAction = useCallback(async (action: 'start' | 'end', options?: { skipConfirmClose?: boolean }) => {
     setIsStatusChanging(true);
     setStatusError('');
 
@@ -148,7 +171,7 @@ export function ActiveExamManagementPage({
         setConfirmAction(null);
       }
     }
-  };
+  }, [onEndExam, onStartExam]);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
@@ -176,7 +199,7 @@ export function ActiveExamManagementPage({
 
     autoEndTriggeredRef.current = true;
     void runStatusAction('end');
-  }, [data?.actualStartedAt, data?.durationMinutes, isInProgress, isStatusChanging, now]);
+  }, [data?.actualStartedAt, data?.durationMinutes, isInProgress, isStatusChanging, now, runStatusAction]);
 
   const splitAlertTitle = (title: string, fallbackName: string) => {
     const [candidateName, ...rest] = title.split(' - ');
@@ -189,19 +212,46 @@ export function ActiveExamManagementPage({
   };
 
   useEffect(() => {
+    let animationFrameId: number | null = null;
+
     const updateCandidatePageSize = () => {
       const availableHeight = candidateListRef.current?.clientHeight ?? 0;
-      const headerHeight = 45;
-      const rowHeight = 53;
+      if (availableHeight <= 0) {
+        return;
+      }
+
+      const headerHeight = 42;
+      const rowHeight = 48;
       const nextPageSize = Math.max(1, Math.floor((availableHeight - headerHeight) / rowHeight));
-      setCandidatePageSize(nextPageSize);
+      setCandidatePageSize((current) => (current === nextPageSize ? current : nextPageSize));
     };
 
-    updateCandidatePageSize();
-    window.setTimeout(updateCandidatePageSize, 0);
+    const scheduleUpdate = () => {
+      if (animationFrameId !== null) {
+        window.cancelAnimationFrame(animationFrameId);
+      }
+
+      animationFrameId = window.requestAnimationFrame(() => {
+        animationFrameId = null;
+        updateCandidatePageSize();
+      });
+    };
+
+    scheduleUpdate();
     window.addEventListener('resize', updateCandidatePageSize);
 
-    return () => window.removeEventListener('resize', updateCandidatePageSize);
+    const resizeObserver = new ResizeObserver(scheduleUpdate);
+    if (candidateListRef.current) {
+      resizeObserver.observe(candidateListRef.current);
+    }
+
+    return () => {
+      window.removeEventListener('resize', updateCandidatePageSize);
+      resizeObserver.disconnect();
+      if (animationFrameId !== null) {
+        window.cancelAnimationFrame(animationFrameId);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -212,23 +262,32 @@ export function ActiveExamManagementPage({
   const safeCandidatePage = Math.min(candidatePage, candidatePageCount);
   const pagedCandidates = filteredCandidates.slice((safeCandidatePage - 1) * candidatePageSize, safeCandidatePage * candidatePageSize);
   const statusPillClass = isInProgress ? 'bg-emerald-50 text-emerald-700' : isReadyToStart ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-700';
-  const statusPillLabel = isInProgress ? '진행중' : isReadyToStart ? '준비중' : '예정';
+  const statusPillLabel = isInProgress ? '진행 중' : isReadyToStart ? '준비 중' : '예정';
 
-  const resolveSelectedAlert = () => {
+  const resolveSelectedAlert = async (verdict: boolean) => {
     if (!selectedAlert) {
       return;
     }
 
-    setResolvedAlertIds((current) => [...current, selectedAlert.id]);
-    setSelectedAlert(null);
+    setUpdatingAlertVerdict(verdict ? 'confirmed' : 'false-positive');
+    try {
+      if (selectedAlert.logId !== undefined && onUpdateAlertVerdict) {
+        await onUpdateAlertVerdict(selectedAlert.logId, verdict);
+      }
+      setResolvedAlertIds((current) => [...current, selectedAlert.id]);
+      setSelectedAlert(null);
+      setPendingAlertVerdict(null);
+    } finally {
+      setUpdatingAlertVerdict(null);
+    }
   };
 
   if (!exam || !data) {
     return (
       <section className="flex min-h-0 flex-1 items-center justify-center rounded-[2rem] border border-dashed border-slate-200 bg-white p-8 text-center">
         <div>
-          <p className="text-sm font-bold text-slate-500">진행중 시험 없음</p>
-          <p className="mt-2 text-2xl font-black text-slate-900">현재 진행중인 시험이 없습니다.</p>
+          <p className="text-sm font-bold text-slate-500">진행 중 시험 없음</p>
+          <p className="mt-2 text-2xl font-black text-slate-900">현재 진행 중인 시험이 없습니다.</p>
         </div>
       </section>
     );
@@ -352,7 +411,7 @@ export function ActiveExamManagementPage({
                       <p className="mt-0.5 line-clamp-2 text-xs font-bold leading-4 text-slate-700">{titleParts.detectionName}</p>
                     </div>
                   </div>
-                  <span className="absolute right-3 top-3 rounded-full bg-white/70 px-2.5 py-1 text-xs font-bold text-slate-600">{alert.confidenceText}</span>
+                  <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${getConfidenceToneClass(alert.confidenceText)}`}>{alert.confidenceText}</span>
                   <span className={`absolute bottom-3 right-3 transition ${alertPlusToneMap[alert.tone]}`} aria-hidden="true">
                     <LuPlus className="h-4 w-4" />
                   </span>
@@ -370,7 +429,7 @@ export function ActiveExamManagementPage({
         <div className="flex shrink-0 flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
           <div>
             <h3 className="text-xl font-black text-slate-900">응시자 현황</h3>
-            <p className="mt-1 text-sm font-semibold text-slate-500">진행중인 시험의 응시자 상태를 확인합니다.</p>
+            <p className="mt-1 text-sm font-semibold text-slate-500">진행 중인 시험의 응시자 상태를 확인합니다.</p>
           </div>
           <form
             className="flex w-full gap-2 sm:w-auto"
@@ -488,26 +547,83 @@ export function ActiveExamManagementPage({
               </button>
             </div>
             <div className="p-6">
-              <div className="mb-5 flex justify-center gap-3">
-                <button type="button" onClick={resolveSelectedAlert} className="rounded-xl border border-slate-200 bg-slate-100 px-5 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-200">
-                  오탐 처리
+              <div className={`rounded-[1.25rem] border p-5 ${alertToneMap[selectedAlert.tone]}`}>
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-500">감지 사유</p>
+                    <p className="mt-2 text-base font-semibold leading-7 text-slate-800">{selectedAlert.reason}</p>
+                    <p className={`mt-3 inline-flex rounded-full px-3 py-1 text-sm font-bold ring-1 ${getConfidenceToneClass(selectedAlert.confidenceText)}`}>{selectedAlert.confidenceText}</p>
+                  </div>
+                  <div className="flex shrink-0 justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPendingAlertVerdict(false)}
+                      disabled={updatingAlertVerdict !== null}
+                      className="rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {updatingAlertVerdict === 'false-positive' ? '처리 중' : '오탐 처리'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingAlertVerdict(true)}
+                      disabled={updatingAlertVerdict !== null}
+                      className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-bold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {updatingAlertVerdict === 'confirmed' ? '처리 중' : '부정 확정'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+              {selectedAlert.imageUrl ? (
+                <button
+                  type="button"
+                  onClick={() => setPreviewImage({ imageUrl: selectedAlert.imageUrl, alt: `${selectedAlert.candidateName} 감지 이미지` })}
+                  className="mt-5 flex h-[46vh] w-full cursor-zoom-in items-center justify-center overflow-hidden rounded-[1.25rem] border border-dashed border-slate-300 bg-slate-50 text-base font-bold text-slate-400"
+                  aria-label={`${selectedAlert.candidateName} 감지 이미지 크게 보기`}
+                >
+                  <img src={selectedAlert.imageUrl} alt={`${selectedAlert.candidateName} 감지 이미지`} className="h-full w-full object-contain" />
                 </button>
-                <button type="button" onClick={resolveSelectedAlert} className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-3 text-sm font-bold text-rose-700 transition hover:bg-rose-100">
-                  부정 확정
-                </button>
-              </div>
-              <div className="flex h-[46vh] w-full items-center justify-center overflow-hidden rounded-[1.25rem] border border-dashed border-slate-300 bg-slate-50 text-base font-bold text-slate-400">
-                {selectedAlert.imageUrl ? <img src={selectedAlert.imageUrl} alt={`${selectedAlert.candidateName} 감지 이미지`} className="h-full w-full object-contain" /> : '이미지 없음'}
-              </div>
-              <div className={`mt-5 rounded-[1.25rem] border p-5 ${alertToneMap[selectedAlert.tone]}`}>
-                <p className="text-sm font-bold text-slate-500">감지 사유</p>
-                <p className="mt-2 text-base font-semibold leading-7 text-slate-800">{selectedAlert.reason}</p>
-                <p className="mt-3 text-sm font-bold text-slate-500">{selectedAlert.confidenceText}</p>
-              </div>
+              ) : (
+                <div className="mt-5 flex h-[46vh] w-full items-center justify-center overflow-hidden rounded-[1.25rem] border border-dashed border-slate-300 bg-slate-50 text-base font-bold text-slate-400">이미지 없음</div>
+              )}
             </div>
           </div>
         </div>
       ) : null}
+
+      {selectedAlert && pendingAlertVerdict !== null ? (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/55 px-6 py-8">
+          <div className="w-full max-w-md overflow-hidden rounded-[1.5rem] bg-white shadow-[0_30px_90px_rgba(15,23,42,0.24)]">
+            <div className="border-b border-slate-100 px-6 py-5">
+              <p className="text-sm font-bold text-blue-600">판단 변경</p>
+              <h3 className="mt-1 text-xl font-black text-slate-950">{pendingAlertVerdict ? '부정 확정' : '오탐 처리'}로 변경할까요?</h3>
+              <p className="mt-2 text-sm font-semibold leading-6 text-slate-500">
+                {selectedAlert.title} 알림의 처리 상태가 변경됩니다.
+              </p>
+            </div>
+            <div className="flex justify-end gap-3 px-6 py-5">
+              <button
+                type="button"
+                onClick={() => setPendingAlertVerdict(null)}
+                disabled={updatingAlertVerdict !== null}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                onClick={() => void resolveSelectedAlert(pendingAlertVerdict)}
+                disabled={updatingAlertVerdict !== null}
+                className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-black text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {updatingAlertVerdict ? '처리 중' : '확인'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {previewImage ? <ImagePreviewModal imageUrl={previewImage.imageUrl} alt={previewImage.alt} onClose={() => setPreviewImage(null)} /> : null}
     </div>
   );
 }

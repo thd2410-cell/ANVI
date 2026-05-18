@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   BrainCircuit,
   Camera,
@@ -34,8 +34,7 @@ type Slide = {
   visual: 'device' | 'crosscheck' | 'timeline' | 'review';
 };
 
-const DEVICE_INTERNAL_IMAGE = '/asset/anvi-device-internal.png';
-
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const slides: Slide[] = [
   {
     title: '기기 내부에서 먼저 분석',
@@ -308,7 +307,7 @@ function ReviewVisual() {
   );
 }
 
-function FeatureVisual({ visual }: { visual: Slide['visual'] }) {
+export function FeatureVisual({ visual }: { visual: Slide['visual'] }) {
   if (visual === 'crosscheck') {
     return <CrossCheckVisual />;
   }

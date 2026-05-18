@@ -5,7 +5,7 @@ import { BrowserRouter, useLocation } from 'react-router-dom';
 import { App } from './App';
 import './styles/global.css';
 
-function RoutedApp() {
+export function RoutedApp() {
   const location = useLocation();
 
   useLayoutEffect(() => {

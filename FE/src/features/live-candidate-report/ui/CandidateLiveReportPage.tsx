@@ -2,10 +2,18 @@ import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { AppExam } from '@shared/types/admin-mock';
 import { LuActivity, LuCircleCheck, LuClipboardList, LuClock3, LuShieldAlert } from 'react-icons/lu';
+import { ImagePreviewModal } from '@shared/ui/ImagePreviewModal';
 
 import type { CandidateLiveReport, CandidateReportStat, CandidateScenarioRow, CandidateSummaryRow, CandidateTimelineItem } from '../model/types';
 
 type TimelineVerdict = 'false-positive' | 'confirmed';
+const TIMELINE_ACTIONS = ['오탐 처리', '부정 확정'];
+
+function toTimelineVerdict(verdict: boolean | null | undefined): TimelineVerdict | null {
+  if (verdict === true) return 'confirmed';
+  if (verdict === false) return 'false-positive';
+  return null;
+}
 
 export function CandidateLiveReportPage({
   exam,
@@ -19,6 +27,9 @@ export function CandidateLiveReportPage({
   const timelineItemRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const timelineListRef = useRef<HTMLDivElement>(null);
   const [timelineVerdicts, setTimelineVerdicts] = useState<Record<string, TimelineVerdict>>({});
+  const [updatingTimelineItemId, setUpdatingTimelineItemId] = useState<string | null>(null);
+  const [pendingVerdictChange, setPendingVerdictChange] = useState<{ item: CandidateTimelineItem; action: string } | null>(null);
+  const [previewImage, setPreviewImage] = useState<{ imageUrl: string; alt: string } | null>(null);
   const statToneMap: Record<
     CandidateReportStat['tone'],
     {
@@ -123,13 +134,41 @@ export function CandidateLiveReportPage({
       : { label: '부정', className: 'border-rose-200 bg-rose-50 text-rose-700' };
   const handleResolveTimelineItem = async (item: CandidateTimelineItem, action: string) => {
     const nextVerdict: TimelineVerdict = action.includes('오탐') ? 'false-positive' : 'confirmed';
+    const previousVerdict = timelineVerdicts[item.id];
+
     setTimelineVerdicts((current) => ({
       ...current,
       [item.id]: nextVerdict
     }));
-    if (item.logId !== undefined && onUpdateVerdict) {
-      await onUpdateVerdict(item.logId, nextVerdict === 'confirmed');
+    setUpdatingTimelineItemId(item.id);
+
+    try {
+      if (item.logId !== undefined && onUpdateVerdict) {
+        await onUpdateVerdict(item.logId, nextVerdict === 'confirmed');
+      }
+    } catch (error) {
+      setTimelineVerdicts((current) => {
+        const next = { ...current };
+        if (previousVerdict) {
+          next[item.id] = previousVerdict;
+        } else {
+          delete next[item.id];
+        }
+        return next;
+      });
+      throw error;
+    } finally {
+      setUpdatingTimelineItemId(null);
     }
+  };
+  const handleConfirmVerdictChange = async () => {
+    if (!pendingVerdictChange) {
+      return;
+    }
+
+    const { item, action } = pendingVerdictChange;
+    setPendingVerdictChange(null);
+    await handleResolveTimelineItem(item, action);
   };
   const examTitle = exam.title;
   const scenarioTotal = candidateReport?.scenarioDistribution.reduce((total, row) => total + row.count, 0) ?? 0;
@@ -148,7 +187,7 @@ export function CandidateLiveReportPage({
       : '#E2E8F0';
   const unconfirmedEvents =
     candidateReport?.timeline
-      .filter((item) => !timelineVerdicts[item.id])
+      .filter((item) => !(timelineVerdicts[item.id] ?? toTimelineVerdict(item.verdict)))
       .map((item) => ({
         ...item,
         confidence: Number(item.confidenceText.match(/(\d+)%/)?.[1] ?? 0)
@@ -248,8 +287,9 @@ export function CandidateLiveReportPage({
             <AnimatePresence initial={false}>
               {candidateReport.timeline.map((item) => {
                 const tone = timelineToneMap[item.tone];
-                const verdict = timelineVerdicts[item.id];
+                const verdict = timelineVerdicts[item.id] ?? toTimelineVerdict(item.verdict);
                 const verdictBadge = verdict ? getVerdictBadge(verdict) : null;
+                const isUpdating = updatingTimelineItemId === item.id;
 
                 return (
                   <motion.div
@@ -264,58 +304,79 @@ export function CandidateLiveReportPage({
                     }}
                     className="relative flex h-full w-[22rem] shrink-0 flex-col"
                   >
-                    <span className={`absolute -top-[35px] left-0 z-10 h-3.5 w-3.5 rounded-full border-2 border-white ${tone.dot} shadow-sm`} />
-                    <span className="absolute -top-[2.75rem] left-5 z-10 whitespace-nowrap text-xs font-bold text-slate-500">{item.time}</span>
-                    <div className={`relative flex h-full min-h-0 flex-col overflow-hidden rounded-[1.5rem] border p-4 ${tone.card}`}>
-                      {verdictBadge ? (
-                        <span className={`absolute right-4 top-4 rounded-full border px-3 py-1 text-xs font-black ${verdictBadge.className}`}>
-                          {verdictBadge.label}
-                        </span>
-                      ) : null}
-                      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                        <div className="min-w-0 flex-1 pr-14">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${tone.badge}`}>{item.category}</span>
-                          </div>
-                          <h4 className="mt-1.5 text-lg font-semibold text-slate-900">{item.title}</h4>
-                          <p className="mt-2 min-h-[4.5rem] text-sm leading-6 text-slate-600">{item.description}</p>
-                          <p className="mt-1 text-sm font-semibold text-slate-500">{item.confidenceText}</p>
+                  <span className={`absolute -top-[35px] left-0 z-10 h-3.5 w-3.5 rounded-full border-2 border-white ${tone.dot} shadow-sm`} />
+                  <span className="absolute -top-[2.75rem] left-5 z-10 whitespace-nowrap text-xs font-bold text-slate-500">{item.time}</span>
+                  <div className={`relative flex h-full min-h-0 flex-col overflow-hidden rounded-[1.5rem] border p-4 ${tone.card}`}>
+                    {verdictBadge ? (
+                      <span className={`absolute right-4 top-4 rounded-full border px-3 py-1 text-xs font-black ${verdictBadge.className}`}>
+                        {verdictBadge.label}
+                      </span>
+                    ) : null}
+                    <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                      <div className="min-w-0 flex-1 pr-14">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${tone.badge}`}>{item.category}</span>
                         </div>
-                        <div className="hidden">
-                          {getOrderedActions(item.actions).map((action) => (
+                        <h4 className="mt-1.5 text-lg font-semibold text-slate-900">{item.title}</h4>
+                        <p className="mt-2 min-h-[4.5rem] text-sm leading-6 text-slate-600">{item.description}</p>
+                        <p className="mt-1 text-sm font-semibold text-slate-500">{item.confidenceText}</p>
+                      </div>
+                      <div className="hidden">
+                        {getOrderedActions(item.actions).map((action) => (
+                          <button
+                            key={action}
+                            type="button"
+                            className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${getActionButtonClass(action)}`}
+                          >
+                            {action}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-2 flex min-h-0 flex-1 flex-col gap-3">
+                      <div className="flex min-h-10 flex-wrap justify-end gap-2">
+                        {item.logId !== undefined ? (
+                          <>
+                          {getOrderedActions(TIMELINE_ACTIONS).map((action) => {
+                            const actionVerdict: TimelineVerdict = action.includes('오탐') ? 'false-positive' : 'confirmed';
+
+                            return (
                             <button
                               key={action}
                               type="button"
-                              className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${getActionButtonClass(action)}`}
+                              onClick={() => {
+                                if (verdict) {
+                                  setPendingVerdictChange({ item, action });
+                                  return;
+                                }
+
+                                void handleResolveTimelineItem(item, action);
+                              }}
+                              disabled={isUpdating || verdict === actionVerdict}
+                              className={`rounded-full border px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-55 ${getActionButtonClass(action)}`}
                             >
                               {action}
                             </button>
-                          ))}
-                        </div>
+                            );
+                          })}
+                          </>
+                        ) : null}
                       </div>
-
-                      <div className="mt-2 flex min-h-0 flex-1 flex-col gap-3">
-                        <div className="flex min-h-10 flex-wrap justify-end gap-2">
-                          {!verdict ? (
-                            <>
-                            {getOrderedActions(item.actions).map((action) => (
-                              <button
-                                key={action}
-                                type="button"
-                                onClick={() => void handleResolveTimelineItem(item, action)}
-                                className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${getActionButtonClass(action)}`}
-                              >
-                                {action}
-                              </button>
-                            ))}
-                            </>
-                          ) : null}
-                        </div>
-                        <div className="flex min-h-[12rem] w-full flex-1 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-slate-300 bg-slate-100 text-sm font-semibold text-slate-400">
-                          {item.imageUrl ? <img src={item.imageUrl} alt={`${item.title} 감지 이미지`} className="h-full w-full object-cover" loading="lazy" /> : '이미지 없음'}
-                        </div>
-                      </div>
+                      {item.imageUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewImage({ imageUrl: item.imageUrl!, alt: `${item.title} 감지 이미지` })}
+                          className="flex min-h-[12rem] w-full flex-1 cursor-zoom-in items-center justify-center overflow-hidden rounded-2xl border border-dashed border-slate-300 bg-slate-100 text-sm font-semibold text-slate-400"
+                          aria-label={`${item.title} 감지 이미지 크게 보기`}
+                        >
+                          <img src={item.imageUrl} alt={`${item.title} 감지 이미지`} className="h-full w-full object-cover" loading="lazy" />
+                        </button>
+                      ) : (
+                        <div className="flex min-h-[12rem] w-full flex-1 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-slate-300 bg-slate-100 text-sm font-semibold text-slate-400">이미지 없음</div>
+                      )}
                     </div>
+                  </div>
                   </motion.div>
                 );
               })}
@@ -448,6 +509,38 @@ export function CandidateLiveReportPage({
           </article>
         </div>
       </section>
+
+      {pendingVerdictChange ? (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/55 px-6 py-8">
+          <div className="w-full max-w-md overflow-hidden rounded-[1.5rem] bg-white shadow-[0_30px_90px_rgba(15,23,42,0.24)]">
+            <div className="border-b border-slate-100 px-6 py-5">
+              <p className="text-sm font-bold text-blue-600">판단 변경</p>
+              <h3 className="mt-1 text-xl font-black text-slate-950">{pendingVerdictChange.action}로 변경할까요?</h3>
+              <p className="mt-2 text-sm font-semibold leading-6 text-slate-500">
+                {pendingVerdictChange.item.title} 감지 이벤트의 처리 상태가 변경됩니다.
+              </p>
+            </div>
+            <div className="flex justify-end gap-3 px-6 py-5">
+              <button
+                type="button"
+                onClick={() => setPendingVerdictChange(null)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700 transition hover:bg-slate-50"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmVerdictChange()}
+                className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-black text-white transition hover:bg-blue-700"
+              >
+                확인
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {previewImage ? <ImagePreviewModal imageUrl={previewImage.imageUrl} alt={previewImage.alt} onClose={() => setPreviewImage(null)} /> : null}
     </div>
   );
 }

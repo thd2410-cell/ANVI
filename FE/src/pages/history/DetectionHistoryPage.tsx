@@ -1,22 +1,31 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BsArrowLeftShort, BsArrowRightShort } from 'react-icons/bs';
-import { LuCalendarDays, LuChevronDown, LuChevronRight, LuCircleCheck, LuClipboardList, LuClock3, LuLoader, LuSearch, LuShieldAlert } from 'react-icons/lu';
-// 1
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  getDetectionLogDetail,
+  LuCalendarDays,
+  LuChevronLeft,
+  LuChevronRight,
+  LuCircleCheck,
+  LuClipboardList,
+  LuClock3,
+  LuLoader,
+  LuSearch,
+  LuShieldAlert
+} from 'react-icons/lu';
+// asd
+import {
   getDetectionLogs,
+  getExamDashboard,
+  getExamDetail,
   getExamExaminees,
-  updateDetectionLogVerdict,
-  type DetectionLogDetailResponse,
+  getExamStatusHistory,
   type DetectionLogInfoResponse,
-  type DetectionTypeValue,
+  type ExamDashboardResponse,
+  type ExamDetailResponse,
+  type ExamExamineeInfoResponse,
+  type ExamStatusHistoryResponse,
   type ProctorMeResponse
 } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
 import { AdminTopNav } from '@shared/ui/admin-mock';
-import { getVlmDisplayContent } from '@shared/utils/vlm';
-
-type DetectionFilterValue = 'all' | DetectionTypeValue | 'pending';
 
 type DetectionHistoryPageProps = {
   exams: AppExam[];
@@ -29,165 +38,195 @@ type DetectionHistoryPageProps = {
   onOpenDashboard?: () => void;
   onOpenExamList?: () => void;
   onOpenActiveExamManagement?: () => void;
+  onOpenCandidateReport?: (examId: string, candidateId: string) => void;
   initialExamId?: string | null;
 };
 
-type CandidateOption = {
+type ExamMetrics = {
+  totalCount: number;
+  participantCount: number;
+  confirmedCount: number;
+  falsePositiveCount: number;
+  pendingCount: number;
+  loading?: boolean;
+};
+
+type ExamDetailBundle = {
+  dashboard: ExamDashboardResponse | null;
+  detail: ExamDetailResponse | null;
+  statusHistory: ExamStatusHistoryResponse | null;
+};
+
+type CandidateRow = {
   examineeId: number;
   name: string;
   email: string;
+  confirmedCount: number;
+  falsePositiveCount: number;
+  pendingCount: number;
 };
 
-type DropdownOption = {
-  value: string;
-  label: string;
-};
+const PAGE_SIZE = 50;
+const MAX_EXAMINEE_PAGES = 30;
+const MAX_DETECTION_LOG_PAGES = 50;
 
-const PAGE_SIZE = 10;
-const dropdownButtonClassName =
-  'flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 text-left text-sm font-semibold text-slate-700 shadow-sm outline-none transition hover:border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400';
-const dropdownPanelClassName =
-  'absolute left-0 top-[calc(100%+0.35rem)] z-50 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_18px_45px_rgba(15,23,42,0.14)] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
+function parseDate(value?: string | null) {
+  if (!value) return null;
 
-function HistoryDropdown({
-  value,
-  options,
-  disabled = false,
-  searchValue,
-  searchPlaceholder,
-  isOpen,
-  onToggle,
-  onSearchChange,
-  onSelect
-}: {
-  value: string;
-  options: DropdownOption[];
-  disabled?: boolean;
-  searchValue?: string;
-  searchPlaceholder?: string;
-  isOpen: boolean;
-  onToggle: () => void;
-  onSearchChange?: (value: string) => void;
-  onSelect: (value: string) => void;
-}) {
-  const selectedOption = options.find((option) => option.value === value) ?? options[0];
-  const normalizedSearchValue = searchValue?.trim().toLowerCase() ?? '';
-  const visibleOptions = normalizedSearchValue
-    ? options.filter((option) => option.label.toLowerCase().includes(normalizedSearchValue))
-    : options;
-
-  return (
-    <div className="relative">
-      <button type="button" disabled={disabled} onClick={onToggle} className={dropdownButtonClassName}>
-        <span className="min-w-0 truncate">{selectedOption?.label ?? '-'}</span>
-        <LuChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition ${isOpen ? 'rotate-180' : ''}`} />
-      </button>
-      {isOpen && !disabled ? (
-        <div className={dropdownPanelClassName}>
-          {onSearchChange ? (
-            <div className="sticky top-0 z-10 bg-white pb-1">
-              <input
-                value={searchValue ?? ''}
-                onChange={(event) => onSearchChange(event.target.value)}
-                onClick={(event) => event.stopPropagation()}
-                placeholder={searchPlaceholder ?? '검색'}
-                className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              />
-            </div>
-          ) : null}
-          {visibleOptions.map((option) => {
-            const isSelected = option.value === value;
-
-            return (
-              <button
-                key={option.value || 'empty'}
-                type="button"
-                onClick={() => onSelect(option.value)}
-                className={`flex w-full items-center rounded-lg px-3 py-2 text-left text-sm font-semibold transition ${
-                  isSelected ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                <span className="truncate">{option.label}</span>
-              </button>
-            );
-          })}
-          {visibleOptions.length === 0 ? <div className="px-3 py-4 text-center text-sm font-semibold text-slate-400">검색 결과가 없습니다.</div> : null}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function getDetectionTypeLabel(type: DetectionTypeValue) {
-  return type === 'CHEATING' ? '부정행위' : '의심행동';
-}
-
-function getVerdictLabel(verdict: boolean | null) {
-  if (verdict === true) {
-    return '부정 확정';
-  }
-
-  if (verdict === false) {
-    return '오탐 처리';
-  }
-
-  return '미처리';
-}
-
-function getVerdictClass(verdict: boolean | null) {
-  if (verdict === true) {
-    return 'bg-rose-50 text-rose-700';
-  }
-
-  if (verdict === false) {
-    return 'bg-slate-100 text-slate-700';
-  }
-
-  return 'bg-slate-100 text-slate-600';
-}
-
-function getDetectionTypeClass(type: DetectionTypeValue) {
-  return type === 'CHEATING'
-    ? 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-100'
-    : 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-100';
-}
-
-function getDetectionDotClass(type: DetectionTypeValue) {
-  return type === 'CHEATING' ? 'bg-red-500' : 'bg-amber-500';
-}
-
-function formatDetectedAt(value: string) {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatDate(value?: string | null, fallback = '-') {
+  const date = parseDate(value);
+  if (!date) return fallback;
 
   return new Intl.DateTimeFormat('ko-KR', {
+    year: 'numeric',
     month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false
+    day: '2-digit'
   }).format(date);
 }
 
-function formatConfidence(value: number | string | null) {
-  if (value === null || value === undefined) {
-    return '-';
+function formatClock(value?: string | null, fallback = '-') {
+  const date = parseDate(value);
+  if (date) {
+    return new Intl.DateTimeFormat('ko-KR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).format(date);
   }
 
-  const numeric = Number(value);
-  if (Number.isNaN(numeric)) {
-    return String(value);
-  }
-
-  return `${Math.round(numeric * 100)}%`;
+  return value || fallback;
 }
 
-function getCandidateLabel(candidatesById: Map<number, CandidateOption>, examineeId: number) {
-  const candidate = candidatesById.get(examineeId);
-  return candidate ? `${candidate.name} (${candidate.email})` : `응시자 #${examineeId}`;
+function formatExamDate(exam: AppExam) {
+  return formatDate(`${exam.date}T00:00:00`, exam.date);
+}
+
+function formatExamTimeRange(exam: AppExam) {
+  return `${exam.time}${exam.endTime ? ` ~ ${exam.endTime}` : ''}`;
+}
+
+function normalizeSearchText(value: string) {
+  return value.normalize('NFKC').toLocaleLowerCase('ko-KR').replace(/\s+/g, '');
+}
+
+function addMinutes(value: string, minutes: number) {
+  const date = parseDate(value);
+  if (!date || !Number.isFinite(minutes)) return null;
+
+  return new Date(date.getTime() + minutes * 60_000).toISOString();
+}
+
+function getParticipantCount(counts: ExamDashboardResponse['examineeCounts'] | undefined, fallbackTotal: number) {
+  if (!counts) return 0;
+
+  const registered = counts.registered || counts.total || fallbackTotal;
+  if (Number.isFinite(counts.absent)) {
+    return Math.max(0, registered - counts.absent);
+  }
+
+  return Math.max(counts.connected, counts.completed + counts.disconnected);
+}
+
+function buildExamMetrics(exam: AppExam, dashboard: ExamDashboardResponse | null, logs?: DetectionLogInfoResponse[]): ExamMetrics {
+  const totalCount = dashboard?.examineeCounts.registered || dashboard?.examineeCounts.total || exam.applicants || 0;
+  const participantCount = getParticipantCount(dashboard?.examineeCounts, totalCount);
+  const confirmedCount = dashboard?.detectionCounts.confirmed ?? logs?.filter((log) => log.verdict === true).length ?? 0;
+  const falsePositiveCount = dashboard?.detectionCounts.falsePositive ?? logs?.filter((log) => log.verdict === false).length ?? 0;
+  const pendingCount = dashboard?.detectionCounts.pending ?? logs?.filter((log) => log.verdict === null).length ?? 0;
+
+  return { totalCount, participantCount, confirmedCount, falsePositiveCount, pendingCount };
+}
+
+function getActualExamWindow(exam: AppExam, bundle: ExamDetailBundle | null) {
+  const statusItems = bundle?.statusHistory?.statusHistory ?? [];
+  const startedAt = statusItems.find((item) => item.code === 'EXM_PRG')?.changedAt ?? null;
+  const endedAt = [...statusItems].reverse().find((item) => item.code === 'EXM_CMP' || item.code === 'EXM_CAN')?.changedAt ?? null;
+  const scheduledStart = bundle?.detail?.scheduledStart ?? `${exam.date}T${exam.time}:00`;
+  const scheduledEnd = bundle?.detail?.scheduledEnd ?? (exam.endTime ? `${exam.date}T${exam.endTime}:00` : null);
+  const actualStart = startedAt ?? scheduledStart;
+  const durationBasedEnd = startedAt && bundle?.detail?.durationMinutes ? addMinutes(startedAt, bundle.detail.durationMinutes) : null;
+  const actualEnd = endedAt ?? durationBasedEnd ?? scheduledEnd;
+
+  return {
+    date: formatDate(actualStart, exam.date),
+    startTime: formatClock(actualStart, exam.time),
+    endTime: formatClock(actualEnd, exam.endTime ?? '-')
+  };
+}
+
+function getVerdictClass(kind: 'confirmed' | 'falsePositive' | 'pending') {
+  if (kind === 'confirmed') return 'bg-rose-50 text-rose-700';
+  if (kind === 'falsePositive') return 'bg-slate-100 text-slate-700';
+  return 'bg-amber-50 text-amber-700';
+}
+
+async function loadAllExaminees(examId: string) {
+  const loaded: ExamExamineeInfoResponse[] = [];
+  let page = 0;
+  let isLast = false;
+
+  do {
+    const response = await getExamExaminees(examId, { page, size: PAGE_SIZE });
+    loaded.push(...response.examinees);
+    isLast = response.isLast || page + 1 >= response.totalPages;
+    page += 1;
+  } while (!isLast && page < MAX_EXAMINEE_PAGES);
+
+  return loaded;
+}
+
+async function loadAllDetectionLogs(examId: string) {
+  const loaded: DetectionLogInfoResponse[] = [];
+  let page = 0;
+  let isLast = false;
+
+  do {
+    const response = await getDetectionLogs({ examId, page, size: PAGE_SIZE });
+    loaded.push(...response.logs);
+    isLast = Boolean(response.isLast ?? response.last) || page + 1 >= response.totalPages;
+    page += 1;
+  } while (!isLast && page < MAX_DETECTION_LOG_PAGES);
+
+  return loaded;
+}
+
+function aggregateCandidates(examinees: ExamExamineeInfoResponse[], logs: DetectionLogInfoResponse[]): CandidateRow[] {
+  const statsByExamineeId = new Map<number, { confirmedCount: number; falsePositiveCount: number; pendingCount: number }>();
+
+  logs.forEach((log) => {
+    const current = statsByExamineeId.get(log.examineeId) ?? {
+      confirmedCount: 0,
+      falsePositiveCount: 0,
+      pendingCount: 0
+    };
+
+    if (log.verdict === true) current.confirmedCount += 1;
+    else if (log.verdict === false) current.falsePositiveCount += 1;
+    else current.pendingCount += 1;
+
+    statsByExamineeId.set(log.examineeId, current);
+  });
+
+  return examinees
+    .map((examinee) => {
+      const stats = statsByExamineeId.get(examinee.examineeId) ?? {
+        confirmedCount: 0,
+        falsePositiveCount: 0,
+        pendingCount: 0
+      };
+
+      return {
+        examineeId: examinee.examineeId,
+        name: examinee.name,
+        email: examinee.email,
+        ...stats
+      };
+    })
+    .sort((left, right) => left.name.localeCompare(right.name, 'ko-KR'));
 }
 
 export function DetectionHistoryPage({
@@ -201,198 +240,222 @@ export function DetectionHistoryPage({
   onOpenDashboard,
   onOpenExamList,
   onOpenActiveExamManagement,
+  onOpenCandidateReport,
   initialExamId
 }: DetectionHistoryPageProps) {
-  const [selectedExamId, setSelectedExamId] = useState('');
-  const [selectedExamineeId, setSelectedExamineeId] = useState('');
-  const [detectionFilter, setDetectionFilter] = useState<DetectionFilterValue>('all');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [logs, setLogs] = useState<DetectionLogInfoResponse[]>([]);
-  const [totalElements, setTotalElements] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-  const [isLoading, setIsLoading] = useState(false);
-  const [loadError, setLoadError] = useState('');
-  const [candidates, setCandidates] = useState<CandidateOption[]>([]);
-  const [selectedDetail, setSelectedDetail] = useState<DetectionLogDetailResponse | null>(null);
-  const [detailLoadingId, setDetailLoadingId] = useState<number | null>(null);
-  const [updatingVerdictId, setUpdatingVerdictId] = useState<number | null>(null);
-  const [openDropdown, setOpenDropdown] = useState<'exam' | 'candidate' | 'type' | null>(null);
-  const [examSearchKeyword, setExamSearchKeyword] = useState('');
-  const [candidateSearchKeyword, setCandidateSearchKeyword] = useState('');
+  const [selectedExamId, setSelectedExamId] = useState<string | null>(initialExamId ?? null);
+  const [examTitleKeyword, setExamTitleKeyword] = useState('');
+  const [examDateKeyword, setExamDateKeyword] = useState('');
+  const [examListPage, setExamListPage] = useState(1);
+  const [examListPageSize, setExamListPageSize] = useState(6);
+  const [candidateKeyword, setCandidateKeyword] = useState('');
+  const [examMetricsById, setExamMetricsById] = useState<Record<string, ExamMetrics>>({});
+  const [detailBundle, setDetailBundle] = useState<ExamDetailBundle | null>(null);
+  const [examinees, setExaminees] = useState<ExamExamineeInfoResponse[]>([]);
+  const [detectionLogs, setDetectionLogs] = useState<DetectionLogInfoResponse[]>([]);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
+  const metricsRequestedRef = useRef(new Set<string>());
+  const examListRef = useRef<HTMLDivElement>(null);
 
   const finishedExams = useMemo(() => exams.filter((exam) => exam.status === 'finished'), [exams]);
-  const examOptions = useMemo<DropdownOption[]>(() => [{ value: '', label: '시험 선택' }, ...finishedExams.map((exam) => ({ value: exam.id, label: exam.title }))], [finishedExams]);
-  const candidateOptions = useMemo<DropdownOption[]>(
-    () => [{ value: '', label: '전체 응시자' }, ...candidates.map((candidate) => ({ value: String(candidate.examineeId), label: `${candidate.name} (${candidate.email})` }))],
-    [candidates]
-  );
-  const detectionTypeOptions = useMemo<DropdownOption[]>(
-    () => [
-      { value: 'all', label: '전체' },
-      { value: 'CHEATING', label: '부정행위' },
-      { value: 'SUSPICIOUS', label: '의심행동' },
-      { value: 'pending', label: '미처리' }
-    ],
-    []
-  );
-  const selectedExam = finishedExams.find((exam) => exam.id === selectedExamId);
-  const candidatesById = useMemo(() => new Map(candidates.map((candidate) => [candidate.examineeId, candidate])), [candidates]);
-  const pageCount = Math.max(1, totalPages);
-  const safeCurrentPage = Math.min(currentPage, pageCount);
-  const shouldFillTable = isLoading || Boolean(loadError) || (!selectedExamId && !selectedExamineeId) || logs.length === 0;
+  const selectedExam = useMemo(() => finishedExams.find((exam) => exam.id === selectedExamId) ?? null, [finishedExams, selectedExamId]);
 
-  useEffect(() => {
-    if (!initialExamId) {
-      return;
-    }
+  const filteredExams = useMemo(() => {
+    const normalizedTitle = normalizeSearchText(examTitleKeyword);
 
-    const initialExam = finishedExams.find((exam) => exam.id === initialExamId);
-    setSelectedExamId(initialExamId);
-    setExamSearchKeyword(initialExam?.title ?? '');
-  }, [finishedExams, initialExamId]);
+    return finishedExams.filter((exam) => {
+      const matchesTitle = !normalizedTitle || normalizeSearchText(exam.title).includes(normalizedTitle);
+      const matchesDate = !examDateKeyword || exam.date === examDateKeyword;
+      return matchesTitle && matchesDate;
+    });
+  }, [examDateKeyword, examTitleKeyword, finishedExams]);
+  const examListPageCount = Math.max(1, Math.ceil(filteredExams.length / examListPageSize));
+  const safeExamListPage = Math.min(examListPage, examListPageCount);
+  const pagedExams = useMemo(() => {
+    const startIndex = (safeExamListPage - 1) * examListPageSize;
+    return filteredExams.slice(startIndex, startIndex + examListPageSize);
+  }, [examListPageSize, filteredExams, safeExamListPage]);
 
-  const loadLogs = useCallback(async () => {
-    if (!selectedExamId && !selectedExamineeId) {
-      setLogs([]);
-      setTotalElements(0);
-      setTotalPages(1);
-      setLoadError('');
-      return;
-    }
+  const candidateRows = useMemo(() => aggregateCandidates(examinees, detectionLogs), [detectionLogs, examinees]);
+  const filteredCandidateRows = useMemo(() => {
+    const normalizedKeyword = candidateKeyword.trim().toLowerCase();
+    if (!normalizedKeyword) return candidateRows;
 
-    setIsLoading(true);
-    setLoadError('');
+    return candidateRows.filter((candidate) => candidate.name.toLowerCase().includes(normalizedKeyword));
+  }, [candidateKeyword, candidateRows]);
+
+  const detailMetrics = selectedExam ? buildExamMetrics(selectedExam, detailBundle?.dashboard ?? null, detectionLogs) : null;
+  const actualExamWindow = selectedExam ? getActualExamWindow(selectedExam, detailBundle) : null;
+
+  const loadSelectedExam = useCallback(async (exam: AppExam) => {
+    setDetailLoading(true);
+    setDetailError('');
+    setDetailBundle(null);
+    setExaminees([]);
+    setDetectionLogs([]);
+    setCandidateKeyword('');
 
     try {
-      const response = await getDetectionLogs({
-        examId: selectedExamId || undefined,
-        examineeId: selectedExamineeId || undefined,
-        detectionType: detectionFilter === 'CHEATING' || detectionFilter === 'SUSPICIOUS' ? detectionFilter : undefined,
-        verdict: detectionFilter === 'pending' ? 'pending' : undefined,
-        page: currentPage - 1,
-        size: PAGE_SIZE
-      });
+      const [dashboardResult, detailResult, statusHistoryResult, examineesResult, logsResult] = await Promise.allSettled([
+        getExamDashboard(exam.id),
+        getExamDetail(exam.id),
+        getExamStatusHistory(exam.id),
+        loadAllExaminees(exam.id),
+        loadAllDetectionLogs(exam.id)
+      ]);
 
-      setLogs(response.logs);
-      setTotalElements(response.totalElements);
-      setTotalPages(Math.max(1, response.totalPages));
-    } catch (error) {
-      setLogs([]);
-      setTotalElements(0);
-      setTotalPages(1);
-      setLoadError(error instanceof Error ? error.message : '감지 로그를 불러오지 못했습니다.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [currentPage, detectionFilter, selectedExamId, selectedExamineeId]);
+      const dashboard = dashboardResult.status === 'fulfilled' ? dashboardResult.value : null;
+      const detail = detailResult.status === 'fulfilled' ? detailResult.value : null;
+      const statusHistory = statusHistoryResult.status === 'fulfilled' ? statusHistoryResult.value : null;
+      const nextExaminees = examineesResult.status === 'fulfilled' ? examineesResult.value : [];
+      const nextLogs = logsResult.status === 'fulfilled' ? logsResult.value : [];
 
-  useEffect(() => {
-    void loadLogs();
-  }, [loadLogs]);
+      setDetailBundle({ dashboard, detail, statusHistory });
+      setExaminees(nextExaminees);
+      setDetectionLogs(nextLogs);
+      setExamMetricsById((current) => ({
+        ...current,
+        [exam.id]: buildExamMetrics(exam, dashboard, nextLogs)
+      }));
 
-  useEffect(() => {
-    setSelectedExamineeId('');
-    setCandidates([]);
-
-    if (!selectedExamId) {
-      return;
-    }
-
-    let isMounted = true;
-    const loadCandidates = async () => {
-      const loadedCandidates: CandidateOption[] = [];
-      let page = 0;
-      let isLast = false;
-
-      do {
-        const response = await getExamExaminees(selectedExamId, { page, size: 100 });
-        loadedCandidates.push(...response.examinees.map((candidate) => ({ examineeId: candidate.examineeId, name: candidate.name, email: candidate.email })));
-        isLast = response.isLast;
-        page += 1;
-      } while (!isLast && page < 10);
-
-      if (isMounted) {
-        setCandidates(loadedCandidates);
+      if (dashboardResult.status === 'rejected' && examineesResult.status === 'rejected' && logsResult.status === 'rejected') {
+        setDetailError('시험 상세 정보를 불러오지 못했습니다.');
       }
+    } finally {
+      setDetailLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!initialExamId) return;
+    setSelectedExamId(initialExamId);
+  }, [initialExamId]);
+
+  useEffect(() => {
+    setExamListPage(1);
+  }, [examDateKeyword, examTitleKeyword]);
+
+  useEffect(() => {
+    setExamListPage((current) => Math.min(current, examListPageCount));
+  }, [examListPageCount]);
+
+  useEffect(() => {
+    if (selectedExam) {
+      return undefined;
+    }
+
+    let animationFrameId: number | null = null;
+
+    const updateExamListPageSize = () => {
+      const availableHeight = examListRef.current?.clientHeight ?? 0;
+      if (availableHeight <= 0) {
+        return;
+      }
+
+      const headerHeight = 52;
+      const rowHeight = 72;
+      const nextPageSize = Math.max(1, Math.floor((availableHeight - headerHeight) / rowHeight));
+      setExamListPageSize((current) => (current === nextPageSize ? current : nextPageSize));
     };
 
-    void loadCandidates().catch(() => {
-      if (isMounted) {
-        setCandidates([]);
+    const scheduleUpdate = () => {
+      if (animationFrameId !== null) {
+        window.cancelAnimationFrame(animationFrameId);
       }
-    });
+
+      animationFrameId = window.requestAnimationFrame(() => {
+        animationFrameId = null;
+        updateExamListPageSize();
+      });
+    };
+
+    scheduleUpdate();
+    window.addEventListener('resize', updateExamListPageSize);
+
+    const resizeObserver = new ResizeObserver(scheduleUpdate);
+    if (examListRef.current) {
+      resizeObserver.observe(examListRef.current);
+    }
 
     return () => {
-      isMounted = false;
+      window.removeEventListener('resize', updateExamListPageSize);
+      resizeObserver.disconnect();
+      if (animationFrameId !== null) {
+        window.cancelAnimationFrame(animationFrameId);
+      }
     };
-  }, [selectedExamId]);
+  }, [selectedExam]);
 
   useEffect(() => {
-    setCurrentPage(1);
-  }, [detectionFilter, selectedExamId, selectedExamineeId]);
+    const missingExams = finishedExams.filter((exam) => !metricsRequestedRef.current.has(exam.id));
+    if (missingExams.length === 0) return;
 
-  const summaryCards = [
-    {
-      label: '검색 결과',
-      value: `${totalElements}건`,
-      icon: LuClipboardList,
-      iconBg: 'bg-blue-50',
-      iconColor: 'text-blue-600',
-      valueColor: 'text-blue-600'
-    },
-    {
-      label: '부정 확정',
-      value: `${logs.filter((entry) => entry.verdict === true).length}건`,
-      icon: LuShieldAlert,
-      iconBg: 'bg-rose-50',
-      iconColor: 'text-rose-500',
-      valueColor: 'text-rose-600'
-    },
-    {
-      label: '오탐 처리',
-      value: `${logs.filter((entry) => entry.verdict === false).length}건`,
-      icon: LuCircleCheck,
-      iconBg: 'bg-slate-100',
-      iconColor: 'text-slate-500',
-      valueColor: 'text-slate-700'
-    },
-    {
-      label: '미처리',
-      value: `${logs.filter((entry) => entry.verdict === null).length}건`,
-      icon: LuClock3,
-      iconBg: 'bg-slate-100',
-      iconColor: 'text-slate-500',
-      valueColor: 'text-slate-800'
-    }
-  ];
-  const selectedVlmContent = selectedDetail ? getVlmDisplayContent(selectedDetail.vlmResult, selectedDetail.vlmScenario, '-') : null;
+    missingExams.forEach((exam) => metricsRequestedRef.current.add(exam.id));
 
-  const openDetail = async (logId: number) => {
-    setDetailLoadingId(logId);
-    try {
-      const detail = await getDetectionLogDetail(logId);
-      setSelectedDetail(detail);
-    } finally {
-      setDetailLoadingId(null);
-    }
-  };
+    setExamMetricsById((current) => {
+      const next = { ...current };
+      missingExams.forEach((exam) => {
+        next[exam.id] = next[exam.id] ?? {
+          totalCount: exam.applicants,
+          participantCount: 0,
+          confirmedCount: 0,
+          falsePositiveCount: 0,
+          pendingCount: 0,
+          loading: true
+        };
+      });
+      return next;
+    });
 
-  const handleUpdateVerdict = async (logId: number, verdict: boolean) => {
-    setUpdatingVerdictId(logId);
-    try {
-      await updateDetectionLogVerdict(logId, verdict);
-      await loadLogs();
-      if (selectedDetail?.logId === logId) {
-        setSelectedDetail(await getDetectionLogDetail(logId));
-      }
-    } finally {
-      setUpdatingVerdictId(null);
+    missingExams.forEach((exam) => {
+      void getExamDashboard(exam.id)
+        .then((dashboard) => {
+          setExamMetricsById((current) => ({
+            ...current,
+            [exam.id]: buildExamMetrics(exam, dashboard)
+          }));
+        })
+        .catch(() => {
+          setExamMetricsById((current) => ({
+            ...current,
+            [exam.id]: {
+              totalCount: exam.applicants,
+              participantCount: 0,
+              confirmedCount: 0,
+              falsePositiveCount: 0,
+              pendingCount: 0
+            }
+          }));
+        });
+    });
+  }, [finishedExams]);
+
+  useEffect(() => {
+    if (!selectedExam) {
+      setDetailBundle(null);
+      setExaminees([]);
+      setDetectionLogs([]);
+      setDetailError('');
+      setDetailLoading(false);
+      return;
     }
-  };
+
+    void loadSelectedExam(selectedExam);
+  }, [loadSelectedExam, selectedExam]);
 
   return (
     <main className="flex h-screen flex-col overflow-hidden bg-[#f5f8ff] text-slate-950">
-      <AdminTopNav userName={userName} userEmail={userEmail} userOrganization={userOrganization} onOpenDashboard={onOpenDashboard} onOpenExamList={onOpenExamList} onOpenTodayExams={onOpenActiveExamManagement} onLogout={onLogout} onProfileRefresh={onProfileRefresh} />
+      <AdminTopNav
+        userName={userName}
+        userEmail={userEmail}
+        userOrganization={userOrganization}
+        onOpenDashboard={onOpenDashboard}
+        onOpenExamList={onOpenExamList}
+        onOpenTodayExams={onOpenActiveExamManagement}
+        onLogout={onLogout}
+        onProfileRefresh={onProfileRefresh}
+      />
 
       <div className="mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 flex-col overflow-hidden px-6 py-4">
         <nav className="flex h-5 shrink-0 items-center gap-2 text-sm font-semibold leading-none">
@@ -400,255 +463,333 @@ export function DetectionHistoryPage({
             감독관 홈
           </button>
           <LuChevronRight className="h-4 w-4 text-slate-300" />
-          <span className="text-blue-600">종료 시험 관리</span>
+          {selectedExam ? (
+            <>
+              <button type="button" onClick={() => setSelectedExamId(null)} className="text-slate-500 transition hover:text-blue-600">
+                종료시험관리
+              </button>
+              <LuChevronRight className="h-4 w-4 text-slate-300" />
+              <span className="text-blue-600">시험 상세</span>
+            </>
+          ) : (
+            <span className="text-blue-600">종료시험관리</span>
+          )}
         </nav>
 
-        <section className="mt-3 grid shrink-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {summaryCards.map((card) => {
-            const Icon = card.icon;
-
-            return (
-              <article key={card.label} className="rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
-                <div className="flex items-center gap-4">
-                  <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${card.iconBg}`}>
-                    <Icon className={`h-6 w-6 ${card.iconColor}`} />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-slate-600">{card.label}</p>
-                    <p className={`mt-0.5 text-3xl font-bold tracking-tight ${card.valueColor}`}>{card.value}</p>
+        {selectedExam ? (
+          <section className="mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
+            <section className="shrink-0 rounded-[1.5rem] border border-slate-200 bg-white p-5">
+              <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+                <div>
+                  <p className="text-sm font-extrabold text-blue-600">종료된 시험</p>
+                  <h1 className="mt-1 text-3xl font-black tracking-tight text-slate-950">{selectedExam.title}</h1>
+                  <div className="mt-3 flex flex-wrap items-center gap-3 text-sm font-bold text-slate-600">
+                    <span className="inline-flex items-center gap-1.5">
+                      <LuCalendarDays className="h-4 w-4 text-blue-500" />
+                      {actualExamWindow?.date ?? formatExamDate(selectedExam)}
+                    </span>
+                    <span className="hidden h-4 w-px bg-slate-200 sm:block" />
+                    <span className="inline-flex items-center gap-1.5">
+                      <LuClock3 className="h-4 w-4 text-blue-500" />
+                      {actualExamWindow ? `${actualExamWindow.startTime} ~ ${actualExamWindow.endTime}` : formatExamTimeRange(selectedExam)}
+                    </span>
                   </div>
                 </div>
-              </article>
-            );
-          })}
-        </section>
-
-        <section className="mt-3 flex min-h-0 flex-1 flex-col rounded-[1.8rem] border border-slate-200 bg-white p-4 shadow-[0_16px_44px_rgba(15,23,42,0.05)]">
-          <div className="mb-3 flex shrink-0 flex-wrap items-end gap-3 border-b border-slate-100 pb-3">
-            <label className="w-full space-y-1.5 sm:w-64">
-              <span className="text-xs font-extrabold text-slate-600">시험</span>
-              <HistoryDropdown
-                value={selectedExamId}
-                options={examOptions}
-                searchValue={examSearchKeyword}
-                searchPlaceholder="시험명 검색"
-                isOpen={openDropdown === 'exam'}
-                onToggle={() => setOpenDropdown((current) => (current === 'exam' ? null : 'exam'))}
-                onSearchChange={setExamSearchKeyword}
-                onSelect={(value) => {
-                  setSelectedExamId(value);
-                  setOpenDropdown(null);
-                  setExamSearchKeyword('');
-                }}
-              />
-            </label>
-
-            <label className="w-full space-y-1.5 sm:w-56">
-              <span className="text-xs font-extrabold text-slate-600">응시자</span>
-              <HistoryDropdown
-                value={selectedExamineeId}
-                options={candidateOptions}
-                disabled={!selectedExamId}
-                searchValue={candidateSearchKeyword}
-                searchPlaceholder="응시자 검색"
-                isOpen={openDropdown === 'candidate'}
-                onToggle={() => setOpenDropdown((current) => (current === 'candidate' ? null : 'candidate'))}
-                onSearchChange={setCandidateSearchKeyword}
-                onSelect={(value) => {
-                  setSelectedExamineeId(value);
-                  setOpenDropdown(null);
-                  setCandidateSearchKeyword('');
-                }}
-              />
-            </label>
-
-            <label className="w-full space-y-1.5 sm:w-40">
-              <span className="text-xs font-extrabold text-slate-600">감지 유형</span>
-              <HistoryDropdown
-                value={detectionFilter}
-                options={detectionTypeOptions}
-                isOpen={openDropdown === 'type'}
-                onToggle={() => setOpenDropdown((current) => (current === 'type' ? null : 'type'))}
-                onSelect={(value) => {
-                  setDetectionFilter(value as DetectionFilterValue);
-                  setOpenDropdown(null);
-                }}
-              />
-            </label>
-
-            <button type="button" onClick={() => void loadLogs()} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white shadow-[0_8px_18px_rgba(37,99,235,0.16)] transition hover:bg-blue-700">
-              <LuSearch className="h-4 w-4" />
-              조회
-            </button>
-
-          </div>
-
-          {selectedExam ? (
-            <section className="mb-2 shrink-0 px-2 sm:px-3">
-              <p className="text-xs font-extrabold text-blue-600">시험 명</p>
-              <h2 className="mt-1 truncate text-2xl font-black text-slate-950">{selectedExam.title}</h2>
-              <div className="mt-2 flex flex-wrap items-center gap-3 text-sm font-bold text-slate-600">
-                <span className="inline-flex items-center gap-1.5">
-                  <LuCalendarDays className="h-4 w-4 text-blue-500" />
-                  {selectedExam.date}
-                </span>
-                <span className="hidden h-4 w-px bg-slate-200 sm:block" />
-                <span className="inline-flex items-center gap-1.5">
-                  <LuClock3 className="h-4 w-4 text-blue-500" />
-                  {selectedExam.time} - {selectedExam.endTime}
-                </span>
+                <div className="rounded-2xl bg-slate-50 px-5 py-4 text-right">
+                  <p className="text-sm font-extrabold text-slate-500">참가 인원</p>
+                  <p className="mt-1 text-3xl font-black text-slate-950">
+                    {detailMetrics?.participantCount ?? 0}
+                    <span className="text-xl text-slate-400"> / {detailMetrics?.totalCount ?? selectedExam.applicants}</span>
+                  </p>
+                </div>
               </div>
             </section>
-          ) : null}
 
-          <div className="flex min-h-0 flex-1 scroll-smooth flex-col overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <table className={`min-w-full table-fixed border-separate border-spacing-y-2 text-left ${shouldFillTable ? 'h-full' : ''}`}>
-              <colgroup>
-                <col className="w-[13%]" />
-                <col className="w-[23%]" />
-                <col className="w-[16%]" />
-                <col className="w-[14%]" />
-                <col className="w-[10%]" />
-                <col className="w-[12%]" />
-                <col className="w-[12%]" />
-              </colgroup>
-              <thead>
-                <tr className="text-sm font-extrabold text-slate-500">
-                  <th className="rounded-l-2xl bg-slate-50 px-5 py-4">감지 시각</th>
-                  <th className="bg-slate-50 px-5 py-4">응시자</th>
-                  <th className="bg-slate-50 px-5 py-4">시나리오</th>
-                  <th className="bg-slate-50 px-5 py-4">감지 유형</th>
-                  <th className="bg-slate-50 px-5 py-4">신뢰도</th>
-                  <th className="bg-slate-50 px-5 py-4">판정</th>
-                  <th className="rounded-r-2xl bg-slate-50 px-5 py-4">관리</th>
-                </tr>
-              </thead>
-              <tbody className={shouldFillTable ? 'h-full' : undefined}>
-                {isLoading ? (
-                  <tr className="h-full">
-                    <td colSpan={7} className="h-full min-h-[22rem] rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-5 text-center text-sm font-semibold text-slate-500">
-                      <span className="inline-flex items-center gap-2">
-                        <LuLoader className="h-4 w-4 animate-spin" />
-                        감지 로그를 불러오는 중입니다.
-                      </span>
-                    </td>
+            <section className="grid shrink-0 grid-cols-1 gap-3 md:grid-cols-3">
+              <SummaryCard icon={LuShieldAlert} label="부정 확정" value={`${detailMetrics?.confirmedCount ?? 0}건`} tone="danger" />
+              <SummaryCard icon={LuCircleCheck} label="오탐 처리" value={`${detailMetrics?.falsePositiveCount ?? 0}건`} tone="muted" />
+              <SummaryCard icon={LuClock3} label="미처리" value={`${detailMetrics?.pendingCount ?? 0}건`} tone="warning" />
+            </section>
+
+            <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white p-4 shadow-[0_16px_44px_rgba(15,23,42,0.05)]">
+              <div className="flex shrink-0 flex-col gap-3 border-b border-slate-100 pb-4 lg:flex-row lg:items-end lg:justify-between">
+                <div>
+                  <h2 className="text-xl font-black text-slate-950">응시자 목록</h2>
+                  <p className="mt-1 text-sm font-semibold text-slate-500">응시자별 부정 확정, 오탐 처리, 미처리 건수를 확인합니다.</p>
+                </div>
+                <label className="relative w-full lg:w-72">
+                  <LuSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    value={candidateKeyword}
+                    onChange={(event) => setCandidateKeyword(event.target.value)}
+                    placeholder="응시자 이름 검색"
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm font-semibold text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  />
+                </label>
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+                <table className="min-w-full table-fixed border-separate border-spacing-y-2 text-left">
+                  <colgroup>
+                    <col className="w-[34%]" />
+                    <col className="w-[17%]" />
+                    <col className="w-[17%]" />
+                    <col className="w-[17%]" />
+                    <col className="w-[15%]" />
+                  </colgroup>
+                  <thead className="sticky top-0 z-10">
+                    <tr className="text-sm font-extrabold text-slate-500">
+                      <th className="rounded-l-2xl bg-slate-50 px-5 py-4">응시자명</th>
+                      <th className="bg-slate-50 px-5 py-4">부정 확정</th>
+                      <th className="bg-slate-50 px-5 py-4">오탐 처리</th>
+                      <th className="bg-slate-50 px-5 py-4">미처리</th>
+                      <th className="rounded-r-2xl bg-slate-50 px-5 py-4">상세</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {detailLoading ? (
+                      <tr>
+                        <td colSpan={5} className="h-80 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 text-center text-sm font-semibold text-slate-500">
+                          <span className="inline-flex items-center gap-2">
+                            <LuLoader className="h-4 w-4 animate-spin" />
+                            시험 상세 정보를 불러오는 중입니다.
+                          </span>
+                        </td>
+                      </tr>
+                    ) : detailError ? (
+                      <tr>
+                        <td colSpan={5} className="h-80 rounded-2xl border border-dashed border-rose-200 bg-rose-50/60 text-center text-sm font-semibold text-rose-600">
+                          {detailError}
+                        </td>
+                      </tr>
+                    ) : filteredCandidateRows.length > 0 ? (
+                      filteredCandidateRows.map((candidate) => (
+                        <tr key={candidate.examineeId} className="h-[4.5rem] text-sm font-semibold text-slate-700">
+                          <td className="rounded-l-2xl bg-white px-5 py-0">
+                            <div>
+                              <p className="font-extrabold text-slate-900">{candidate.name}</p>
+                              <p className="mt-0.5 text-xs font-semibold text-slate-400">{candidate.email}</p>
+                            </div>
+                          </td>
+                          <td className="bg-white px-5 py-0">
+                            <span className={`inline-flex rounded-full px-3 py-1 text-xs font-extrabold ${getVerdictClass('confirmed')}`}>
+                              {candidate.confirmedCount}건
+                            </span>
+                          </td>
+                          <td className="bg-white px-5 py-0">
+                            <span className={`inline-flex rounded-full px-3 py-1 text-xs font-extrabold ${getVerdictClass('falsePositive')}`}>
+                              {candidate.falsePositiveCount}건
+                            </span>
+                          </td>
+                          <td className="bg-white px-5 py-0">
+                            <span className={`inline-flex rounded-full px-3 py-1 text-xs font-extrabold ${getVerdictClass('pending')}`}>
+                              {candidate.pendingCount}건
+                            </span>
+                          </td>
+                          <td className="rounded-r-2xl bg-white px-5 py-0">
+                            <button
+                              type="button"
+                              onClick={() => onOpenCandidateReport?.(selectedExam.id, String(candidate.examineeId))}
+                              className="text-left font-bold text-sky-600 transition hover:text-sky-500"
+                            >
+                              보기
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={5} className="h-80 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 text-center text-sm font-semibold text-slate-500">
+                          표시할 응시자가 없습니다.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </section>
+        ) : (
+          <section className="mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white p-4 shadow-[0_16px_44px_rgba(15,23,42,0.05)]">
+            <div className="flex shrink-0 flex-col gap-4 border-b border-slate-100 pb-4 xl:flex-row xl:items-end xl:justify-between">
+              <div>
+                <p className="text-sm font-extrabold text-blue-600">종료시험관리</p>
+                <h1 className="mt-1 text-3xl font-black tracking-tight text-slate-950">종료된 시험 목록</h1>
+              </div>
+              <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:w-[34rem]">
+                <label>
+                  <span className="mb-1.5 block text-xs font-extrabold text-slate-600">시험명</span>
+                  <div className="relative">
+                    <LuSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      value={examTitleKeyword}
+                      onChange={(event) => setExamTitleKeyword(event.target.value)}
+                      placeholder="시험명 검색"
+                      className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm font-semibold text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    />
+                  </div>
+                </label>
+                <label>
+                  <span className="mb-1.5 block text-xs font-extrabold text-slate-600">날짜</span>
+                  <input
+                    type="date"
+                    value={examDateKeyword}
+                    onChange={(event) => setExamDateKeyword(event.target.value)}
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div ref={examListRef} className="min-h-0 flex-1 overflow-hidden pr-1">
+              <table className="min-w-full table-fixed border-separate border-spacing-y-2 text-left">
+                <colgroup>
+                  <col className="w-[30%]" />
+                  <col className="w-[15%]" />
+                  <col className="w-[18%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[11%]" />
+                </colgroup>
+                <thead className="sticky top-0 z-10">
+                  <tr className="text-base font-extrabold text-slate-500">
+                    <th className="rounded-l-2xl bg-slate-50 px-5 py-4">시험명</th>
+                    <th className="bg-slate-50 px-5 py-4">날짜</th>
+                    <th className="bg-slate-50 px-5 py-4">시험 시각</th>
+                    <th className="bg-slate-50 px-5 py-4">총 인원수</th>
+                    <th className="bg-slate-50 px-5 py-4">참가자수</th>
+                    <th className="rounded-r-2xl bg-slate-50 px-5 py-4">상세보기</th>
                   </tr>
-                ) : loadError ? (
-                  <tr className="h-full">
-                    <td colSpan={7} className="h-full min-h-[22rem] rounded-2xl border border-dashed border-rose-200 bg-rose-50/60 px-5 text-center text-sm font-semibold text-rose-600">
-                      {loadError}
-                    </td>
-                  </tr>
-                ) : !selectedExamId && !selectedExamineeId ? (
-                  <tr className="h-full">
-                    <td colSpan={7} className="h-full min-h-[22rem] rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-5 text-center text-sm font-semibold text-slate-500">
-                      감지 로그를 조회할 시험을 선택하세요.
-                    </td>
-                  </tr>
-                ) : logs.length > 0 ? (
-                  logs.map((entry) => (
-                    <tr key={entry.logId} className="h-[4.5rem] text-sm font-semibold text-slate-700">
-                      <td className="h-[4.5rem] rounded-l-2xl bg-white px-5 py-0">{formatDetectedAt(entry.detectedAt)}</td>
-                      <td className="h-[4.5rem] bg-white px-5 py-0">{getCandidateLabel(candidatesById, entry.examineeId)}</td>
-                      <td className="h-[4.5rem] bg-white px-5 py-0">
-                        <div className="flex items-center gap-2">
-                          <span className={`h-2.5 w-2.5 rounded-full ${getDetectionDotClass(entry.detectionType)}`} />
-                          <span>{entry.vlmScenario}</span>
-                        </div>
-                      </td>
-                      <td className="h-[4.5rem] bg-white px-5 py-0">
-                        <span className={`inline-flex rounded-full px-3 py-1 text-xs font-extrabold ${getDetectionTypeClass(entry.detectionType)}`}>
-                          {getDetectionTypeLabel(entry.detectionType)}
-                        </span>
-                      </td>
-                      <td className="h-[4.5rem] bg-white px-5 py-0">{formatConfidence(entry.confidence)}</td>
-                      <td className="h-[4.5rem] bg-white px-5 py-0">
-                        <span className={`inline-flex rounded-full px-3 py-1 text-xs font-extrabold ${getVerdictClass(entry.verdict)}`}>
-                          {getVerdictLabel(entry.verdict)}
-                        </span>
-                      </td>
-                      <td className="h-[4.5rem] rounded-r-2xl bg-white px-5 py-0">
-                        <button type="button" onClick={() => void openDetail(entry.logId)} className="text-sm font-extrabold text-blue-600 transition hover:text-blue-500">
-                          {detailLoadingId === entry.logId ? '로딩 중' : '보기 >'}
-                        </button>
+                </thead>
+                <tbody>
+                  {filteredExams.length > 0 ? (
+                    pagedExams.map((exam) => {
+                      const metrics = examMetricsById[exam.id];
+
+                      return (
+                        <tr key={exam.id} className="h-[4.5rem] text-base font-semibold text-slate-700">
+                          <td className="rounded-l-2xl bg-white px-5 py-0">
+                            <p className="truncate text-lg font-extrabold text-slate-900">{exam.title}</p>
+                          </td>
+                          <td className="bg-white px-5 py-0">{formatExamDate(exam)}</td>
+                          <td className="bg-white px-5 py-0">{formatExamTimeRange(exam)}</td>
+                          <td className="bg-white px-5 py-0">
+                            {metrics?.loading ? <LuLoader className="h-4 w-4 animate-spin text-slate-400" /> : `${metrics?.totalCount ?? exam.applicants}명`}
+                          </td>
+                          <td className="bg-white px-5 py-0">
+                            {metrics?.loading ? <LuLoader className="h-4 w-4 animate-spin text-slate-400" /> : `${metrics?.participantCount ?? 0}명`}
+                          </td>
+                          <td className="rounded-r-2xl bg-white px-5 py-0">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedExamId(exam.id)}
+                              className="text-left text-base font-bold text-sky-600 transition hover:text-sky-500"
+                            >
+                              보기
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan={6} className="h-96 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 text-center text-sm font-semibold text-slate-500">
+                        조건에 맞는 종료 시험이 없습니다.
                       </td>
                     </tr>
-                  ))
-                ) : (
-                  <tr className="h-full">
-                    <td colSpan={7} className="h-full min-h-[22rem] rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-5 text-center text-sm font-semibold text-slate-500">
-                      조건에 맞는 감지 로그가 없습니다.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="mt-3 flex shrink-0 items-center justify-center gap-2 px-2 text-sm font-semibold text-slate-500">
-            <button type="button" onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} disabled={safeCurrentPage === 1} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label="이전 페이지">
-              <BsArrowLeftShort className="h-5 w-5" />
-            </button>
-            <span className="text-sm font-semibold text-slate-500">
-              {safeCurrentPage} / {pageCount}
-            </span>
-            <button type="button" onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))} disabled={safeCurrentPage === pageCount} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label="다음 페이지">
-              <BsArrowRightShort className="h-5 w-5" />
-            </button>
-          </div>
-        </section>
-      </div>
-
-      {selectedDetail ? (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 px-6">
-          <section className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-[0_24px_80px_rgba(15,23,42,0.22)]">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-sm font-bold text-blue-600">감지 로그 #{selectedDetail.logId}</p>
-                <h2 className="mt-1 text-xl font-black text-slate-950">{selectedVlmContent?.title ?? selectedDetail.vlmScenario}</h2>
-                <p className="mt-1 text-sm font-semibold text-slate-500">{formatDetectedAt(selectedDetail.detectedAt)} · {getCandidateLabel(candidatesById, selectedDetail.examineeId)}</p>
-              </div>
-              <button type="button" onClick={() => setSelectedDetail(null)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-600 transition hover:bg-slate-50">
-                닫기
-              </button>
+                  )}
+                </tbody>
+              </table>
             </div>
 
-            <div className="mt-5 grid gap-3 text-sm font-semibold text-slate-700 sm:grid-cols-2">
-              <div className="rounded-xl bg-slate-50 p-4">
-                <p className="text-xs font-extrabold text-slate-500">감지 유형</p>
-                <p className="mt-1">{getDetectionTypeLabel(selectedDetail.detectionType)}</p>
+            <div className="mt-3 flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 pt-3 text-sm font-semibold text-slate-500">
+              <span>
+                총 {filteredExams.length}개 시험
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExamListPage((page) => Math.max(1, page - 1))}
+                  disabled={safeExamListPage === 1}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <LuChevronLeft className="h-4 w-4" />
+                  이전
+                </button>
+                <span className="min-w-16 text-center text-sm font-extrabold text-slate-700">
+                  {safeExamListPage} / {examListPageCount}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setExamListPage((page) => Math.min(examListPageCount, page + 1))}
+                  disabled={safeExamListPage === examListPageCount}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  다음
+                  <LuChevronRight className="h-4 w-4" />
+                </button>
               </div>
-              <div className="rounded-xl bg-slate-50 p-4">
-                <p className="text-xs font-extrabold text-slate-500">신뢰도</p>
-                <p className="mt-1">{formatConfidence(selectedDetail.confidence)}</p>
-              </div>
-              <div className="rounded-xl bg-slate-50 p-4 sm:col-span-2">
-                <p className="text-xs font-extrabold text-slate-500">VLM 판단</p>
-                <p className="mt-1 leading-6">{selectedVlmContent?.description || '-'}</p>
-              </div>
-              <div className="rounded-xl bg-slate-50 p-4 sm:col-span-2">
-                <p className="text-xs font-extrabold text-slate-500">감지 이미지</p>
-                {selectedDetail.imageUrl ? (
-                  <a href={selectedDetail.imageUrl} target="_blank" rel="noreferrer" className="mt-2 flex max-h-[24rem] min-h-[14rem] w-full items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white">
-                    <img src={selectedDetail.imageUrl} alt={`${selectedVlmContent?.title ?? selectedDetail.vlmScenario} 감지 이미지`} className="max-h-[24rem] w-full object-contain" loading="lazy" />
-                  </a>
-                ) : (
-                  <p className="mt-1">-</p>
-                )}
-              </div>
-            </div>
-
-            <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <button type="button" onClick={() => void handleUpdateVerdict(selectedDetail.logId, false)} disabled={updatingVerdictId === selectedDetail.logId} className="rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-200 disabled:opacity-50">
-                오탐 처리
-              </button>
-              <button type="button" onClick={() => void handleUpdateVerdict(selectedDetail.logId, true)} disabled={updatingVerdictId === selectedDetail.logId} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50">
-                부정 확정
-              </button>
             </div>
           </section>
-        </div>
-      ) : null}
+        )}
+      </div>
     </main>
+  );
+}
+
+function SummaryCard({
+  icon: Icon,
+  label,
+  value,
+  tone
+}: {
+  icon: typeof LuClipboardList;
+  label: string;
+  value: string;
+  tone: 'danger' | 'muted' | 'warning' | 'primary';
+}) {
+  const toneMap = {
+    danger: {
+      iconBg: 'bg-rose-50',
+      iconColor: 'text-rose-500',
+      valueColor: 'text-rose-600'
+    },
+    muted: {
+      iconBg: 'bg-slate-100',
+      iconColor: 'text-slate-500',
+      valueColor: 'text-slate-700'
+    },
+    warning: {
+      iconBg: 'bg-amber-50',
+      iconColor: 'text-amber-500',
+      valueColor: 'text-amber-600'
+    },
+    primary: {
+      iconBg: 'bg-blue-50',
+      iconColor: 'text-blue-600',
+      valueColor: 'text-blue-600'
+    }
+  } satisfies Record<
+    typeof tone,
+    {
+      iconBg: string;
+      iconColor: string;
+      valueColor: string;
+    }
+  >;
+  const currentTone = toneMap[tone];
+
+  return (
+    <article className="rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+      <div className="flex items-center gap-4">
+        <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${currentTone.iconBg}`}>
+          <Icon className={`h-6 w-6 ${currentTone.iconColor}`} />
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-slate-600">{label}</p>
+          <p className={`mt-0.5 text-3xl font-bold tracking-tight ${currentTone.valueColor}`}>{value}</p>
+        </div>
+      </div>
+    </article>
   );
 }
