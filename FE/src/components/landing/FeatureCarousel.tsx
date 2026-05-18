@@ -110,7 +110,7 @@ function GlassPanel({ children, className = '' }: { children: ReactNode; classNa
 function DeviceVisual() {
   return (
     <VisualLayer>
-      <div className="relative flex h-full flex-col items-center justify-start gap-14 px-2 pt-4">
+      <div className="relative flex h-full flex-col items-center justify-start gap-6 px-2 pt-0">
         {/* 2 badges */}
         <div className="flex flex-wrap items-center justify-center gap-3">
           <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 shadow-[0_4px_12px_rgba(15,23,42,0.04)]">
@@ -128,11 +128,11 @@ function DeviceVisual() {
         </div>
 
         {/* 2 images */}
-        <div className="flex items-center justify-center gap-24">
+        <div className="flex flex-col items-center justify-center gap-6 sm:flex-row sm:gap-12 lg:gap-24">
           <motion.img
             src="/images/ondevice-ai.png"
             alt="온디바이스 AI 분석"
-            className="h-[340px] w-[340px] object-contain"
+            className="h-[160px] w-[160px] object-contain sm:h-[220px] sm:w-[220px] md:h-[280px] md:w-[280px] lg:h-[340px] lg:w-[340px]"
             draggable={false}
             animate={{ y: [0, -10, 0] }}
             transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
@@ -140,7 +140,7 @@ function DeviceVisual() {
           <motion.img
             src="/images/ondevice-vision.png"
             alt="시각 분석"
-            className="h-[300px] w-[300px] object-contain"
+            className="h-[140px] w-[140px] object-contain sm:h-[200px] sm:w-[200px] md:h-[250px] md:w-[250px] lg:h-[300px] lg:w-[300px]"
             draggable={false}
             animate={{ y: [0, -8, 0] }}
             transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut', delay: 0.6 }}
@@ -256,49 +256,49 @@ function ReviewVisual() {
 
   return (
     <VisualLayer>
-      <div className="relative grid h-full gap-6 px-2 py-2 md:grid-cols-[0.82fr_1.45fr]">
-        <GlassPanel className="p-6">
-          <div className="mb-5 flex items-center justify-between">
-            <p className="text-base font-extrabold text-slate-900">AI가 정리한 의심 이벤트</p>
+      <div className="relative grid h-full gap-4 px-2 py-2 md:gap-6 md:grid-cols-[0.82fr_1.45fr]">
+        <GlassPanel className="p-4 sm:p-5 md:p-6">
+          <div className="mb-4 flex items-center justify-between md:mb-5">
+            <p className="text-sm font-extrabold text-slate-900 sm:text-base">AI가 정리한 의심 이벤트</p>
             <span className="rounded-full bg-[#1F5F97]/[0.10] px-3 py-1 text-xs font-extrabold text-[#1F5F97]">2</span>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-2 md:space-y-3">
             {events.map(([time, title], index) => (
               <div
                 key={time}
-                className={`rounded-2xl border p-4 ${
+                className={`rounded-2xl border p-3 md:p-4 ${
                   index === 1 ? 'border-[#1F5F97]/30 bg-[#1F5F97]/[0.06] shadow-[0_4px_16px_rgba(31,95,151,0.08)]' : 'border-slate-200 bg-slate-50'
                 }`}
               >
-                <p className="text-sm font-bold text-slate-500">{time}</p>
-                <p className="mt-1 text-base font-extrabold text-slate-900">{title}</p>
+                <p className="text-xs font-bold text-slate-500 sm:text-sm">{time}</p>
+                <p className="mt-1 text-sm font-extrabold text-slate-900 sm:text-base">{title}</p>
               </div>
             ))}
           </div>
         </GlassPanel>
 
-        <GlassPanel className="grid gap-6 p-7 md:grid-cols-[1fr_1.05fr]">
+        <GlassPanel className="grid gap-4 p-4 sm:p-5 md:gap-6 md:p-7 md:grid-cols-[1fr_1.05fr]">
           <div>
-            <div className="mb-8 flex items-center gap-2 text-[#1F5F97]">
+            <div className="mb-4 flex items-center gap-2 text-[#1F5F97] md:mb-8">
               <UserCheck className="h-5 w-5" />
               <span className="text-sm font-extrabold">Human Review</span>
             </div>
-            <p className="text-lg font-bold text-slate-500">10:37:42</p>
-            <h3 className="mt-3 text-4xl font-extrabold tracking-[-0.03em] text-slate-900">핸드폰 사용 확인</h3>
-            <p className="mt-5 max-w-sm text-base font-semibold leading-7 text-slate-600">
+            <p className="text-base font-bold text-slate-500 md:text-lg">10:37:42</p>
+            <h3 className="mt-2 text-2xl font-extrabold tracking-[-0.03em] text-slate-900 sm:text-3xl md:mt-3 md:text-4xl">핸드폰 사용 확인</h3>
+            <p className="mt-3 max-w-sm text-sm font-semibold leading-6 text-slate-600 sm:text-base sm:leading-7 md:mt-5">
               AI가 정리한 이벤트를 바탕으로 감독관이 최종 판단합니다.
             </p>
           </div>
-          <div className="relative overflow-hidden rounded-[28px] border border-slate-200 bg-[radial-gradient(circle_at_50%_50%,rgba(31,95,151,0.10),rgba(248,250,252,0.6))]">
-            <div className="absolute inset-8 rounded-[24px] border border-[#1F5F97]/15 bg-white/60" />
-            <ListChecks className="absolute left-1/2 top-1/2 h-16 w-16 -translate-x-1/2 -translate-y-1/2 text-[#1F5F97]" />
+          <div className="relative h-32 overflow-hidden rounded-[28px] border border-slate-200 bg-[radial-gradient(circle_at_50%_50%,rgba(31,95,151,0.10),rgba(248,250,252,0.6))] sm:h-40 md:h-auto">
+            <div className="absolute inset-4 rounded-[24px] border border-[#1F5F97]/15 bg-white/60 md:inset-8" />
+            <ListChecks className="absolute left-1/2 top-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 text-[#1F5F97] md:h-16 md:w-16" />
           </div>
-          <button type="button" className="flex items-center justify-center gap-3 rounded-2xl bg-[#1F5F97] px-5 py-4 text-lg font-extrabold text-white shadow-[0_8px_24px_rgba(31,95,151,0.18)]">
-            <CheckCircle2 className="h-6 w-6" />
+          <button type="button" className="flex items-center justify-center gap-2 rounded-2xl bg-[#1F5F97] px-4 py-3 text-base font-extrabold text-white shadow-[0_8px_24px_rgba(31,95,151,0.18)] md:gap-3 md:px-5 md:py-4 md:text-lg">
+            <CheckCircle2 className="h-5 w-5 md:h-6 md:w-6" />
             부정행위 확정
           </button>
-          <button type="button" className="flex items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-lg font-extrabold text-slate-700">
-            <XCircle className="h-6 w-6" />
+          <button type="button" className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base font-extrabold text-slate-700 md:gap-3 md:px-5 md:py-4 md:text-lg">
+            <XCircle className="h-5 w-5 md:h-6 md:w-6" />
             오탐 처리
           </button>
         </GlassPanel>
@@ -372,12 +372,12 @@ export default function FeatureCarousel({
       {showCopy ? (
         <div className="relative z-10 mx-auto mb-6 max-w-4xl text-center">
           <h2
-            className="mx-auto max-w-[980px] text-[clamp(2.45rem,4.6vw,5.25rem)] font-extrabold leading-[1.04] tracking-[-0.03em] text-slate-900"
+            className="mx-auto max-w-[980px] text-[clamp(1.6rem,4.6vw,5.25rem)] font-extrabold leading-[1.04] tracking-[-0.03em] text-slate-900"
             style={{ wordBreak: 'keep-all', overflowWrap: 'normal' }}
           >
             {renderSlideTitle(slide, currentIndex)}
           </h2>
-          <p className="mx-auto mt-4 max-w-2xl text-base font-semibold leading-7 text-slate-600 md:text-xl md:leading-8">{slide.description}</p>
+          <p className="mx-auto mt-3 max-w-2xl px-4 text-sm font-semibold leading-6 text-slate-600 sm:text-base sm:leading-7 md:mt-4 md:text-xl md:leading-8">{slide.description}</p>
         </div>
       ) : null}
 
