@@ -7,12 +7,16 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 class GlobalExceptionHandlerTest {
 
@@ -139,6 +143,56 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getBody().success()).isFalse();
         assertThat(response.getBody().code()).isEqualTo("COMMON-001");
         assertThat(response.getBody().message()).isEqualTo("서버 내부 오류가 발생했습니다.");
+    }
+
+    @Test
+    @DisplayName("SSE 요청에서 예외가 발생하면 text/event-stream 응답에 JSON body를 쓰지 않는다.")
+    void handleBusinessException_SseRequest_ReturnsBodylessResponse() {
+        // Given
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/web/exam/1/events");
+        request.addHeader("Accept", "text/event-stream");
+        bindRequestContext(request, new MockHttpServletResponse());
+
+        try {
+            BusinessException exception = new BusinessException(ErrorCode.EXAM_NOT_FOUND);
+
+            // When
+            ResponseEntity<ApiResponse<Void>> response =
+                    exceptionHandler.handleBusinessException(exception);
+
+            // Then
+            assertThat(response.getStatusCode().value()).isEqualTo(404);
+            assertThat(response.getBody()).isNull();
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
+    @Test
+    @DisplayName("committed 응답에서 예외가 발생하면 JSON body를 쓰지 않는다.")
+    void handleException_CommittedResponse_ReturnsBodylessResponse() {
+        // Given
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/web/exam/1/events");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        response.setCommitted(true);
+        bindRequestContext(request, response);
+
+        try {
+            Exception exception = new RuntimeException("SSE write failed");
+
+            // When
+            ResponseEntity<ApiResponse<Void>> result = exceptionHandler.handleException(exception);
+
+            // Then
+            assertThat(result.getStatusCode().value()).isEqualTo(500);
+            assertThat(result.getBody()).isNull();
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
+    private static void bindRequestContext(MockHttpServletRequest request, MockHttpServletResponse response) {
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request, response));
     }
 
     private record TestRequest(String title) {
