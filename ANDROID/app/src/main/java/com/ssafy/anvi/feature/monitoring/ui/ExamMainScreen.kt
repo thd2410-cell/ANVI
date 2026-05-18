@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -67,6 +69,7 @@ import com.ssafy.anvi.feature.monitoring.data.LocalFileEvidenceSink
 import com.ssafy.anvi.feature.monitoring.data.ProctoringEvidenceSink
 import com.ssafy.anvi.feature.monitoring.data.ProctoringPipeline
 import com.ssafy.anvi.feature.monitoring.data.Stage
+import com.ssafy.anvi.feature.monitoring.data.StepStatus
 import com.ssafy.anvi.feature.monitoring.data.remote.DetectionLogApi
 import com.ssafy.anvi.feature.monitoring.ui.component.ProctoringDebugOverlay
 import com.ssafy.anvi.feature.monitoring.vlm_test.VlmViewModel
@@ -212,6 +215,22 @@ fun ExamMainScreen(
             )
         }
 
+        // VLM 추론 활동 인디케이터 — 추론 중이면 primary 색상으로 켜지고, 아니면 dim.
+        // 운영자가 멀리서도 "지금 AI 가 판단 중" 임을 알 수 있는 작은 신호.
+        val vlmActive = pipelineState.vlmStatus == StepStatus.RUNNING
+        Box(
+                modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .systemBarsPadding()
+                        .padding(AppSpacing.sm)
+                        .size(10.dp)
+                        .background(
+                                // 연두 (LawnGreen) — 까만 카메라 위에서도 한눈에 띄도록.
+                                color = if (vlmActive) Color(0xFF7CFC00) else Color(0x33FFFFFF),
+                                shape = CircleShape,
+                        ),
+        )
+
         // 짧게 탭 → 시험 종료, 길게 누르기 → VLM/감독 진단 다이얼로그.
         // 응시자 입장에서는 평범한 종료 버튼으로 보이고, 운영자/개발자가 long-press 로 상태 확인.
         Surface(
@@ -348,6 +367,7 @@ private fun ProctoringDiagnosticDialog(
                             color = if (state.failCount > 0) AppColors.errorText else AppColors.textPrimary,
                     )
                     Text("스킵(부정아님): ${state.skippedNotCheating}건")
+                    Text("스킵(이미 보고됨): ${state.skippedAlreadyReported}회")
                     Text("스킵(busy): ${state.skippedDueToBusy}회")
                     state.lastSinkError?.let {
                         Text("최근 실패: $it", color = AppColors.errorText, fontSize = 12.sp)
