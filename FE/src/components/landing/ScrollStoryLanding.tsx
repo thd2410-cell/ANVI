@@ -89,14 +89,41 @@ function SceneCopy({ opacity, title, titleContent, body, eyebrow, className, ali
   );
 }
 
-function HeroNav({ onLoginClick }: ScrollStoryLandingProps) {
+function MorphingLogo({ progress }: { progress: number }) {
+  const t = Math.min(1, Math.max(0, progress / 0.30));
+  const eased = t * t * (3 - 2 * t);
+  const lerp = (a: number, b: number) => a + (b - a) * eased;
+
+  const xVw = lerp(50, 0);
+  const yVh = lerp(26, 0);
+  const xPx = lerp(0, 16);
+  const yPx = lerp(0, 36);
+  const txPct = lerp(-50, 0);
+  const tyPct = -50;
+  const scale = lerp(5, 2);
+
   return (
-    <header className="relative z-50 flex h-[96px] items-center justify-between bg-[#1F5F97] px-2 shadow-[0_2px_12px_rgba(31,95,151,0.18)] sm:px-3 lg:px-4">
+    <div
+      className="pointer-events-none fixed left-0 top-0 z-[55]"
+      style={{
+        transform: `translate(calc(${xVw}vw + ${xPx}px), calc(${yVh}vh + ${yPx}px)) translate(${txPct}%, ${tyPct}%) scale(${scale})`
+      }}
+      aria-hidden="true"
+    >
       <img
         src="/images/anvi_logo_name2.png"
         alt="ANVI"
-        className="pointer-events-none -ml-10 h-40 w-auto translate-y-2 object-contain sm:-ml-14 sm:h-52 lg:-ml-20 lg:h-64"
+        className="h-24 w-auto object-contain"
+        draggable={false}
       />
+    </div>
+  );
+}
+
+function HeroNav({ onLoginClick }: ScrollStoryLandingProps) {
+  return (
+    <header className="relative z-50 flex h-16 items-center justify-between bg-[#1F5F97] px-2 shadow-[0_2px_12px_rgba(31,95,151,0.18)] sm:px-3 lg:px-4">
+      <span aria-hidden="true" />
       <button
         type="button"
         onClick={onLoginClick}
@@ -125,7 +152,7 @@ function StoryProgressHint({
   const isLastPage = currentIndex === SNAP_POINTS.length - 1;
 
   return (
-    <div className="pointer-events-none absolute bottom-12 left-1/2 z-50 hidden -translate-x-1/2 items-center gap-3 rounded-full border border-slate-200 bg-white/90 px-3.5 py-2.5 text-xs font-extrabold text-slate-600 shadow-[0_8px_24px_rgba(15,23,42,0.06)] backdrop-blur-[16px] md:flex">
+    <div className="pointer-events-none absolute bottom-2 left-1/2 z-50 hidden -translate-x-1/2 items-center gap-3 rounded-full border border-slate-200 bg-white/90 px-3.5 py-2.5 text-xs font-extrabold text-slate-600 shadow-[0_8px_24px_rgba(15,23,42,0.06)] backdrop-blur-[16px] md:flex">
       <button
         type="button"
         onClick={() => onPrevious(SNAP_POINTS[currentIndex])}
@@ -206,7 +233,7 @@ function FeatureStorySection({
 function SummaryStorySection({ opacity, onLoginClick }: { opacity: number; onLoginClick: () => void }) {
   return (
     <div
-      className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center px-6 py-24 transition-opacity duration-700"
+      className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center px-4 py-16 transition-opacity duration-700 sm:px-6 sm:py-20 md:py-24"
       style={{
         opacity,
         transform: `translate3d(0, ${(1 - opacity) * 30}px, 0) scale(${0.975 + opacity * 0.025})`
@@ -215,18 +242,18 @@ function SummaryStorySection({ opacity, onLoginClick }: { opacity: number; onLog
     >
       <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-center text-center">
         <p className="text-xs font-extrabold uppercase tracking-[0.42em] text-[#1F5F97]">ANVI</p>
-        <h2 className="mt-6 text-[clamp(2rem,4.4vw,4.7rem)] font-extrabold leading-[1.08] tracking-normal text-slate-900">
-          <span className="block whitespace-nowrap">응시자의 <span className="text-[#1F5F97]">개인정보</span>는 안전하게 지키고,</span>
-          <span className="mt-2 block whitespace-nowrap">감독관의 <span className="text-[#1F5F97]">모니터링</span>은 더 정확하게.</span>
+        <h2 className="mt-4 text-[clamp(1.3rem,4.4vw,4.7rem)] font-extrabold leading-[1.12] tracking-normal text-slate-900 sm:mt-6 sm:leading-[1.08]">
+          <span className="block md:whitespace-nowrap">응시자의 <span className="text-[#1F5F97]">개인정보</span>는 안전하게 지키고,</span>
+          <span className="mt-1 block sm:mt-2 md:whitespace-nowrap">감독관의 <span className="text-[#1F5F97]">모니터링</span>은 더 정확하게.</span>
         </h2>
-        <p className="mt-6 text-[clamp(1rem,1.55vw,1.25rem)] font-medium leading-8 text-slate-600">
+        <p className="mt-4 text-[clamp(0.9rem,1.55vw,1.25rem)] font-medium leading-7 text-slate-600 sm:mt-6 sm:leading-8">
           수험생과 기업을 위한 스마트한 AI 감독 서비스
         </p>
 
         <button
           type="button"
           onClick={onLoginClick}
-          className="pointer-events-auto relative z-30 mt-10 inline-flex cursor-pointer select-none items-center justify-center rounded-full bg-[#1F5F97] px-8 py-4 text-base font-extrabold text-white shadow-[0_10px_30px_rgba(31,95,151,0.22)] transition hover:bg-[#1A4F80] hover:shadow-[0_14px_36px_rgba(31,95,151,0.28)] focus:outline-none focus:ring-4 focus:ring-[#1F5F97]/20 active:scale-[0.98]"
+          className="pointer-events-auto relative z-30 mt-8 inline-flex cursor-pointer select-none items-center justify-center rounded-full bg-[#1F5F97] px-6 py-3 text-sm font-extrabold text-white shadow-[0_10px_30px_rgba(31,95,151,0.22)] transition hover:bg-[#1A4F80] hover:shadow-[0_14px_36px_rgba(31,95,151,0.28)] focus:outline-none focus:ring-4 focus:ring-[#1F5F97]/20 active:scale-[0.98] sm:mt-10 sm:px-8 sm:py-4 sm:text-base"
         >
           시작하기
         </button>
@@ -328,13 +355,39 @@ export function ScrollStoryLanding({ onLoginClick }: ScrollStoryLandingProps) {
       measureFrameRef.current = window.requestAnimationFrame(measureProgress);
     };
 
+    let resizeTimer: number | null = null;
+    const handleResize = () => {
+      requestMeasure();
+      if (resizeTimer !== null) {
+        window.clearTimeout(resizeTimer);
+      }
+      resizeTimer = window.setTimeout(() => {
+        const section = sectionRef.current;
+        if (!section) return;
+        const rect = section.getBoundingClientRect();
+        const isInsideStory = rect.top <= 0 && rect.bottom > 0;
+        if (!isInsideStory) return;
+        const nearestIndex = getNearestSnapIndex(visualProgressRef.current);
+        const nearestProgress = SNAP_POINTS[nearestIndex];
+        const total = Math.max(section.offsetHeight - window.innerHeight, 0);
+        const sectionTop = window.scrollY + rect.top;
+        targetProgressRef.current = nearestProgress;
+        visualProgressRef.current = nearestProgress;
+        window.scrollTo({ top: sectionTop + total * nearestProgress, behavior: 'auto' });
+        resizeTimer = null;
+      }, 150);
+    };
+
     measureProgress();
     window.addEventListener('scroll', requestMeasure, { passive: true });
-    window.addEventListener('resize', requestMeasure);
+    window.addEventListener('resize', handleResize);
 
     return () => {
       window.removeEventListener('scroll', requestMeasure);
-      window.removeEventListener('resize', requestMeasure);
+      window.removeEventListener('resize', handleResize);
+      if (resizeTimer !== null) {
+        window.clearTimeout(resizeTimer);
+      }
       if (measureFrameRef.current !== null) {
         window.cancelAnimationFrame(measureFrameRef.current);
       }
@@ -344,6 +397,10 @@ export function ScrollStoryLanding({ onLoginClick }: ScrollStoryLandingProps) {
   useEffect(() => {
     const handleWheel = (event: WheelEvent) => {
       const section = sectionRef.current;
+      // Ignore browser zoom (Ctrl/Cmd + wheel) and pinch-zoom
+      if (event.ctrlKey || event.metaKey) {
+        return;
+      }
       if (!section || Math.abs(event.deltaY) < 8) {
         return;
       }
@@ -430,24 +487,25 @@ export function ScrollStoryLanding({ onLoginClick }: ScrollStoryLandingProps) {
           <HeroNav onLoginClick={onLoginClick} />
         </div>
 
+        <MorphingLogo progress={progress} />
+
         <SceneCopy
           opacity={introOpacity}
           titleContent={
-            <span className="inline-flex w-full flex-col items-center gap-6 text-center">
-              <span className="block whitespace-nowrap text-center">온라인 시험 감독,</span>
-              <span className="block whitespace-nowrap text-center">
+            <span className="inline-flex w-full flex-col items-center gap-4 text-center sm:gap-6">
+              <span className="block text-center md:whitespace-nowrap">온라인 시험 감독,</span>
+              <span className="block text-center md:whitespace-nowrap">
                 안전한 <span className="text-[#1F5F97]">개인정보</span>, 정확한 <span className="text-[#1F5F97]">부정행위</span> 판독
               </span>
             </span>
           }
-          eyebrow="AI Exam Integrity Platform"
           className="left-1/2 top-[50%] w-full -translate-x-1/2 -translate-y-1/2 text-center"
         />
 
         <SceneCopy
           opacity={revealOpacity}
           titleContent={
-            <span className="inline-block -translate-x-16 whitespace-nowrap text-[clamp(2.4rem,4.8vw,4.6rem)]">
+            <span className="mx-auto block w-fit text-[clamp(1.4rem,3.8vw,3.8rem)] md:whitespace-nowrap">
               ANVI는 <span className="text-[#1F5F97]">3단계</span>의 큰 흐름으로 시험을 감독합니다.
             </span>
           }

@@ -112,7 +112,7 @@ private fun ExamWaitingContent(
     val countdownText = when {
         remainingMillis > 0 && hours > 0 -> "${hours}시간 ${minutes}분 ${seconds}초 남음"
         remainingMillis > 0 -> "${minutes}분 ${seconds}초 남음"
-        else -> "조금만 기다려 주세요\n곧 시험이 시작됩니다"
+        else -> "조금만 기다려 주세요. 곧 시험이 시작됩니다."
     }
 
     Box(
@@ -159,7 +159,9 @@ private fun ExamWaitingContent(
                         fontFamily = FontFamily.Monospace,
                     ),
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = AppSpacing.md),
+                    modifier = Modifier
+                        .padding(top = AppSpacing.md)
+                        .fillMaxWidth(),
                 )
 
                 WaitingGuideCard(
@@ -261,7 +263,7 @@ private fun ExamWaitingBullet(
             Image(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(45.dp),
                 contentScale = ContentScale.Fit,
             )
         }
@@ -300,6 +302,26 @@ private fun ExamWaitingScreenPreview() {
     backgroundColor = 0xFFFFFFFF,
     widthDp = 915,
     heightDp = 412,
+    name = "Exam Waiting Start Soon (Landscape)",
+)
+@Composable
+private fun ExamWaitingStartSoonPreview() {
+    ANVITheme(dynamicColor = false) {
+        ExamWaitingContent(
+            remainingMillis = 0L,
+            showLeaveDialog = false,
+            onRequestHome = {},
+            onDismissLeaveDialog = {},
+            onConfirmLeave = {},
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    widthDp = 915,
+    heightDp = 412,
     name = "Exam Waiting Leave Dialog (Landscape)",
 )
 @Composable
@@ -316,7 +338,7 @@ private fun ExamWaitingLeaveDialogPreview() {
 }
 
 /**
- * 화면 진입 동안 시스템 바를 숨기고, 이탈 시 다시 복원한다.
+ * 화면 진입 동안 시스템 바를 숨기고 이탈 시 다시 복원한다.
  */
 @Composable
 private fun HideSystemBars() {
