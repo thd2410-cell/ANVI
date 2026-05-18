@@ -42,7 +42,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.ssafy.anvi.BuildConfig
 import com.ssafy.anvi.R
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppRadius
@@ -146,29 +145,12 @@ fun CameraSettingScreen(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = AppSpacing.xxxl),
             )
-
-            // Detecting 단계에서도 강제 통과 — 노트북 탐지가 환경에 따라 안 되는 경우
-            // (운영자/테스트가 시험 입장 자체를 검증해야 할 때) 막힘 방지용.
-            Button(
-                onClick = onCompletedHomeClick,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(AppSpacing.lg),
-                colors = ButtonDefaults.buttonColors(containerColor = AppColors.errorText),
-            ) {
-                Text(
-                    text = "테스트로 다음 단계",
-                    color = AppColors.textInverse,
-                    style = AppTypographyTokens.bodyStrong,
-                )
-            }
         } else {
             ReadyOverlay(
                 onStart = {
                     phase = CameraSettingPhase.Detecting
                     viewModel.start()
                 },
-                onTestPass = onCompletedHomeClick,
             )
         }
     }
@@ -177,7 +159,6 @@ fun CameraSettingScreen(
 @Composable
 private fun ReadyOverlay(
     onStart: () -> Unit,
-    onTestPass: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -225,33 +206,12 @@ private fun ReadyOverlay(
                 }
             }
 
-            // 아래쪽: [시작하기] [테스트로 다음 단계] 가로 나란히 배치
-            Row(
+            Button(
+                onClick = onStart,
                 modifier = Modifier.padding(top = AppSpacing.xl),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
-                verticalAlignment = Alignment.CenterVertically,
+                colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary),
             ) {
-                Button(
-                    onClick = onStart,
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.primary),
-                ) {
-                    Text(text = "시작하기", style = AppTypographyTokens.bodyStrong)
-                }
-
-                // 자세 교정 우회용 디버그 버튼 — debug 빌드에서만 노출.
-                // release APK 에는 보이지 않아 응시자가 검증을 우회할 수 없다.
-                if (BuildConfig.DEBUG) {
-                    Button(
-                        onClick = onTestPass,
-                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.errorText),
-                    ) {
-                        Text(
-                            text = "테스트로 다음 단계",
-                            color = AppColors.textInverse,
-                            style = AppTypographyTokens.bodyStrong,
-                        )
-                    }
-                }
+                Text(text = "시작하기", style = AppTypographyTokens.bodyStrong)
             }
         }
     }
