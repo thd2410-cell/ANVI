@@ -478,7 +478,7 @@ export function DetectionHistoryPage({
 
         {selectedExam ? (
           <section className="mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
-            <section className="shrink-0 rounded-[1.5rem] border border-slate-200 bg-white p-5 shadow-[0_16px_44px_rgba(15,23,42,0.05)]">
+            <section className="shrink-0 rounded-[1.5rem] border border-slate-200 bg-white p-5">
               <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
                 <div>
                   <p className="text-sm font-extrabold text-blue-600">종료된 시험</p>
@@ -652,7 +652,7 @@ export function DetectionHistoryPage({
                   <col className="w-[11%]" />
                 </colgroup>
                 <thead className="sticky top-0 z-10">
-                  <tr className="text-sm font-extrabold text-slate-500">
+                  <tr className="text-base font-extrabold text-slate-500">
                     <th className="rounded-l-2xl bg-slate-50 px-5 py-4">시험명</th>
                     <th className="bg-slate-50 px-5 py-4">날짜</th>
                     <th className="bg-slate-50 px-5 py-4">시험 시각</th>
@@ -667,9 +667,9 @@ export function DetectionHistoryPage({
                       const metrics = examMetricsById[exam.id];
 
                       return (
-                        <tr key={exam.id} className="h-[4.5rem] text-sm font-semibold text-slate-700">
+                        <tr key={exam.id} className="h-[4.5rem] text-base font-semibold text-slate-700">
                           <td className="rounded-l-2xl bg-white px-5 py-0">
-                            <p className="truncate font-extrabold text-slate-900">{exam.title}</p>
+                            <p className="truncate text-lg font-extrabold text-slate-900">{exam.title}</p>
                           </td>
                           <td className="bg-white px-5 py-0">{formatExamDate(exam)}</td>
                           <td className="bg-white px-5 py-0">{formatExamTimeRange(exam)}</td>
@@ -683,7 +683,7 @@ export function DetectionHistoryPage({
                             <button
                               type="button"
                               onClick={() => setSelectedExamId(exam.id)}
-                              className="text-left font-bold text-sky-600 transition hover:text-sky-500"
+                              className="text-left text-base font-bold text-sky-600 transition hover:text-sky-500"
                             >
                               보기
                             </button>
