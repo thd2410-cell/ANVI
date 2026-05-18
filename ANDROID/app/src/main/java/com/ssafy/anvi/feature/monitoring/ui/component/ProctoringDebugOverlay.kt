@@ -48,7 +48,7 @@ fun ProctoringDebugOverlay(
             Text("PIPE", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(state.stage.name, color = stageColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(
-                "sent=${state.sentCount}  busy=${state.skippedDueToBusy}  notCheat=${state.skippedNotCheating}",
+                "sent=${state.sentCount}  busy=${state.skippedDueToBusy}  dup=${state.skippedAlreadyReported}",
                 color = Color(0xFFB0B0B0),
                 fontSize = 11.sp,
             )

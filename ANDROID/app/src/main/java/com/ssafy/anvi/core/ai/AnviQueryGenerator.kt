@@ -86,14 +86,15 @@ class AnviQueryGenerator {
      * @param objectName YOLO 클래스명 (영문 원문). synthetic 값 examinee_absent / extra_person 도 허용.
      * @param x 객체 중심 x (0~1) — synthetic 케이스는 의미 없음
      * @param y 객체 중심 y (0~1) — synthetic 케이스는 의미 없음
+     *
+     * 반환값은 raw user message — LiteRT-LM 의 conversation.sendMessage() 가 내부적으로
+     * <start_of_turn>user ... <end_of_turn><start_of_turn>model chat template 을 자동 적용한다.
+     * 호출 측에서 수동으로 마커를 박으면 이중 wrapping 되어 모델 입력이 망가지므로 절대 금지.
      */
-    fun generate(objectName: String, x: Float, y: Float): String {
-        val body = when (normalize(objectName)) {
-            "examinee_absent" -> absentBody()
-            "extra_person" -> extraPersonBody()
-            else -> objectBody(objectName, x, y)
-        }
-        return "<start_of_turn>user\n$body\n<end_of_turn>\n<start_of_turn>model\n"
+    fun generate(objectName: String, x: Float, y: Float): String = when (normalize(objectName)) {
+        "examinee_absent" -> absentBody()
+        "extra_person" -> extraPersonBody()
+        else -> objectBody(objectName, x, y)
     }
 
     private fun objectBody(objectName: String, x: Float, y: Float): String {
@@ -102,92 +103,74 @@ class AnviQueryGenerator {
         val hint = verificationHint(objectName)
 
         return """
-            너는 무감독 온라인 코딩 시험의 부정행위 판독 보조 AI 다.
-            정책: 부정 물체는 **단순 소지·존재만으로도 위반**이다. 사용 중인지는 판단하지 마라.
-            너의 역할은 **YOLO 가 [$translated] 로 탐지한 객체가 진짜 그 물체인지 검증**하는 것이다.
+            역할: 무감독 온라인 코딩 시험의 부정행위 판독 AI.
+            정책: 휴대폰·책·이어폰·스마트워치·마스크는 단순 소지·존재만으로도 부정 행위. 사용 중인지는 판단하지 마라.
 
-            카메라 프레임에서 YOLO 가 [$translated] 을(를) [$position] 영역에서 검출했다.
-            첨부 이미지를 직접 보고 진짜 [$translated] 가 맞는지, 아니면 비슷한 다른 물체로 오탐했는지 판정해라.
+            작업: 첨부된 카메라 프레임을 직접 보고, YOLO 가 [$position] 영역에서 [$translated](으)로 탐지한 객체가
+            진짜 [$translated] 인지 — 아니면 비슷한 다른 물체로 오탐한 것인지 판정해라.
 
+            검증 단서
             $hint
 
-            아래 JSON 1개만 출력해라. 다른 설명·마크다운·코드펜스 절대 금지.
+            판정 규칙
+            - 진짜 [$translated] 명확 → category="부정 행위", confidence ≥ 80, confidenceLabel="VLM 확신"
+            - [$translated] 같지만 다른 물체와 혼동 여지 있음 → category="의심 행위", confidence 50~79, confidenceLabel="VLM 의심"
+            - 다른 물체이거나 식별 불가 → category="부정 아님", confidence < 50, confidenceLabel="부정 아님"
 
-            {
-              "category": "<부정 행위 | 의심 행위 | 부정 아님>",
-              "title": "<짧은 제목 15자 이내>",
-              "description": "<무엇이 보이고 왜 그렇게 판정했는지 1~2문장 한국어>",
-              "confidence": <0~100 정수>,
-              "confidenceLabel": "<VLM 확신 | VLM 의심 | 부정 아님>"
-            }
+            출력: 아래 JSON 객체 1개만. 코드펜스·설명·마크다운 절대 금지.
+            {"category":"<부정 행위|의심 행위|부정 아님>","title":"<15자 이내>","description":"<1~2문장 한국어 근거>","confidence":<0~100 정수>,"confidenceLabel":"<VLM 확신|VLM 의심|부정 아님>"}
 
-            판정 규칙:
-            - 진짜 [$translated] 가 명확히 보임 → category="부정 행위", confidence>=80, confidenceLabel="VLM 확신".
-            - [$translated] 일 가능성은 있으나 다른 물체와 혼동될 여지가 있음 → category="의심 행위", 50<=confidence<80, confidenceLabel="VLM 의심".
-            - YOLO 오탐으로 보임 (다른 물체이거나 식별 불가) → category="부정 아님", confidence<50, confidenceLabel="부정 아님".
-
-            예시:
-            {"category":"부정 행위","title":"휴대폰 소지","description":"응시자 우측 책상 위에 화면이 켜진 직사각형 휴대폰이 명확히 보임.","confidence":92,"confidenceLabel":"VLM 확신"}
+            예시
+            {"category":"부정 행위","title":"휴대폰 소지","description":"우측 책상 위에 화면 켜진 직사각형 휴대폰이 명확히 보임.","confidence":92,"confidenceLabel":"VLM 확신"}
         """.trimIndent()
     }
 
     /** 응시자가 카메라에서 사라졌는지 검증. 객체 검증과 별도 프롬프트. */
     private fun absentBody(): String = """
-        너는 무감독 온라인 코딩 시험의 부정행위 판독 보조 AI 다.
-        정책: 응시자가 자리를 비우면 부정 행위로 간주한다.
-        YOLO 가 일정 시간 응시자를 한 명도 검출하지 못해 호출되었다.
-        첨부 이미지를 직접 보고 응시자가 화면 안에 있는지 판정해라.
+        역할: 무감독 온라인 코딩 시험의 부정행위 판독 AI.
+        정책: 응시자가 자리를 비우면 부정 행위.
 
+        작업: YOLO 가 일정 시간 응시자를 한 명도 검출하지 못했다.
+        첨부 이미지를 직접 보고 응시자가 정말 화면 안에 없는지 판정해라.
+
+        검증 단서
         진짜 단서: 의자 비어 있음, 사람 형체 없음, 빈 공간/배경만 보임.
         혼동 가능: 상체만 잘려 일부(팔·옷자락) 만 보이는 경우, 어두운 조명에 사람이 묻히는 경우.
 
-        아래 JSON 1개만 출력해라. 다른 설명·마크다운·코드펜스 절대 금지.
+        판정 규칙
+        - 응시자 보이지 않음 (자리 비움) → category="부정 행위", confidence ≥ 80, confidenceLabel="VLM 확신"
+        - 일부 신체만 보임/판단 어려움 → category="의심 행위", confidence 50~79, confidenceLabel="VLM 의심"
+        - 응시자 얼굴·상체 명확 (YOLO 오탐) → category="부정 아님", confidence < 50, confidenceLabel="부정 아님"
 
-        {
-          "category": "<부정 행위 | 의심 행위 | 부정 아님>",
-          "title": "<짧은 제목 15자 이내>",
-          "description": "<무엇이 보이고 왜 그렇게 판정했는지 1~2문장 한국어>",
-          "confidence": <0~100 정수>,
-          "confidenceLabel": "<VLM 확신 | VLM 의심 | 부정 아님>"
-        }
+        출력: 아래 JSON 객체 1개만. 코드펜스·설명·마크다운 절대 금지.
+        {"category":"<부정 행위|의심 행위|부정 아님>","title":"<15자 이내>","description":"<1~2문장 한국어 근거>","confidence":<0~100 정수>,"confidenceLabel":"<VLM 확신|VLM 의심|부정 아님>"}
 
-        판정 규칙:
-        - 응시자가 명확히 보이지 않음 (자리 비움) → category="부정 행위", confidence>=80, confidenceLabel="VLM 확신".
-        - 일부 신체만 보임/판단 어려움 → category="의심 행위", 50<=confidence<80, confidenceLabel="VLM 의심".
-        - 응시자 얼굴·상체가 명확히 보임 (YOLO 오탐) → category="부정 아님", confidence<50, confidenceLabel="부정 아님".
-
-        예시:
+        예시
         {"category":"부정 행위","title":"응시자 부재","description":"의자가 비어 있고 화면 안에 사람의 형체가 보이지 않음.","confidence":92,"confidenceLabel":"VLM 확신"}
     """.trimIndent()
 
     /** 화면에 사람이 2명 이상 보이는지 검증. examinee 클래스 카운트 기반 트리거. */
     private fun extraPersonBody(): String = """
-        너는 무감독 온라인 코딩 시험의 부정행위 판독 보조 AI 다.
-        정책: 응시자 외 다른 사람이 화면에 보이면 부정 행위다.
-        YOLO 가 사람 형체를 2명 이상 검출해 호출되었다.
-        첨부 이미지를 직접 보고 사람이 정말 2명 이상 있는지 판정해라.
+        역할: 무감독 온라인 코딩 시험의 부정행위 판독 AI.
+        정책: 응시자 외 다른 사람이 화면에 보이면 부정 행위.
 
+        작업: YOLO 가 사람 형체를 2명 이상 검출했다.
+        첨부 이미지를 직접 보고 사람이 정말 2명 이상 있는지 판정해라.
+        (얼굴은 비식별화 블러 처리되어 있을 수 있다 — 형체·옷·자세로 판단)
+
+        검증 단서
         진짜 단서: 응시자와 명확히 구분되는 두 번째 얼굴/몸 (다른 옷·머리·자세).
         혼동 가능: 거울 반사, 액자·포스터 속 인물, 모니터 화면 속 영상, 응시자 본인의 그림자.
 
-        ※ 얼굴은 비식별화(블러) 처리되어 있을 수 있다 — 형체·옷·자세로 사람 수를 판정해라.
+        판정 규칙
+        - 다른 사람 명확히 보임 → category="부정 행위", confidence ≥ 80, confidenceLabel="VLM 확신"
+        - 사람 같지만 거울/사진/그림자 가능성 → category="의심 행위", confidence 50~79, confidenceLabel="VLM 의심"
+        - 응시자 1명만 보임 (YOLO 오탐) → category="부정 아님", confidence < 50, confidenceLabel="부정 아님"
 
-        아래 JSON 1개만 출력해라. 다른 설명·마크다운·코드펜스 절대 금지.
+        출력: 아래 JSON 객체 1개만. 코드펜스·설명·마크다운 절대 금지.
+        {"category":"<부정 행위|의심 행위|부정 아님>","title":"<15자 이내>","description":"<1~2문장 한국어 근거>","confidence":<0~100 정수>,"confidenceLabel":"<VLM 확신|VLM 의심|부정 아님>"}
 
-        {
-          "category": "<부정 행위 | 의심 행위 | 부정 아님>",
-          "title": "<짧은 제목 15자 이내>",
-          "description": "<무엇이 보이고 왜 그렇게 판정했는지 1~2문장 한국어>",
-          "confidence": <0~100 정수>,
-          "confidenceLabel": "<VLM 확신 | VLM 의심 | 부정 아님>"
-        }
-
-        판정 규칙:
-        - 응시자 외 다른 사람이 명확히 보임 → category="부정 행위", confidence>=80, confidenceLabel="VLM 확신".
-        - 사람 같지만 거울/사진/그림자 가능성이 있음 → category="의심 행위", 50<=confidence<80, confidenceLabel="VLM 의심".
-        - 응시자 1명만 보임 (YOLO 오탐) → category="부정 아님", confidence<50, confidenceLabel="부정 아님".
-
-        예시:
+        예시
         {"category":"부정 행위","title":"다른 사람 출현","description":"응시자 뒤쪽에 두 번째 사람의 상체가 명확히 보임.","confidence":90,"confidenceLabel":"VLM 확신"}
     """.trimIndent()
 }
