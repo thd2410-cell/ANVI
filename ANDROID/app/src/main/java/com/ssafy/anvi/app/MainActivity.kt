@@ -107,8 +107,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // VLM 紐⑤뜽(??2.5GB)???⑤쭚???놁쑝硫?諛깃렇?쇱슫?쒖뿉???ㅼ슫濡쒕뱶 ?쒖옉.
-        // ?대? ?뺤긽 ?ш린濡?議댁옱?섎㈃ 利됱떆 READY 濡??꾩씠 (no-op).
+        // VLM 모델(약 2.5GB)이 없으면 앱 시작 시 백그라운드 다운로드를 시작한다.
+        // 이미 준비되어 있으면 READY 상태로 바로 진입한다.
         ModelPreloader.ensureDownloadStarted(this)
         deepLinkUrl = intent?.dataString
         enableEdgeToEdge()
@@ -149,8 +149,7 @@ private enum class TestDestination {
     ObjectDetectionTest,
 }
 
-// ?쒗뿕 ?낆옣 怨??⑤룆 ?먭????뚮줈??援щ퀎???꾪빐 蹂꾨룄 ???
-// ExamEntry ???쒗뿕 ?낆옣/ Standalone ???⑤룆 ?먭?,
+// 사전 점검이 시험 입장 흐름인지, 단독 점검인지 구분한다.
 private enum class PrecheckFlowMode {
     ExamEntry,
     Standalone,
@@ -163,8 +162,7 @@ private enum class ExamEndReason {
 
 @Composable
 private fun MainEntryPoint(deepLinkUrl: String?) {
-    // VLM 紐⑤뜽??以鍮꾨맆 ?뚭퉴吏 ?쒕뵫 ?붾㈃?쇰줈 ?ㅻⅨ 紐⑤뱺 ?붾㈃??寃뚯씠?낇븳??
-    // 紐⑤컮??寃뚯엫??珥덇린 ?ㅼ슫濡쒕뱶 ?⑦꽩 ??READY 媛 ?섏뼱??蹂몃Ц(Scaffold + ?붾㈃ ?꾪솚)??而댄룷利덈맂??
+    // VLM 모델이 준비될 때까지는 랜딩 화면만 보여 주고 나머지 화면 진입은 막는다.
     val modelDownloadState by ModelPreloader.state.collectAsState()
     val modelDownloadProgress by ModelPreloader.progress.collectAsState()
     // 다운로드 실패/지연 시 운영자/테스트가 강제 진입할 수 있는 우회 스위치.
@@ -191,14 +189,12 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
     val deviceCheckApiViewModel: DeviceCheckApiViewModel = viewModel()
     val deviceCheckApiUiState by deviceCheckApiViewModel.uiState.collectAsState()
     val aiDelegateViewModel: AiDelegateViewModel = viewModel()
-    // release 鍮뚮뱶??LauncherScreen(?뚯뒪??吏꾩엯濡? ?먯껜瑜??몄텧?섏? ?딄퀬 HomeScreen ?쇰줈 吏곹뻾.
-    // debug 留?LauncherScreen ?쇰줈 ?쒖옉 ???댄썑 BackHandler ??root 湲곗??쇰줈 遺꾧린.
+    // release 빌드는 Home에서 시작하고, debug 빌드만 Launcher에서 시작한다.
     val rootDestination = remember(isDebugBuild) {
         if (isDebugBuild) TestDestination.Launcher else TestDestination.Home
     }
     var destination by rememberSaveable { mutableStateOf(rootDestination) }
-    // Launcher ??"?꾩껜 ?쒗뿕 吏꾪뻾 (Mock E2E)" ?⑥텞 吏꾩엯 ?뚮옒洹?
-    // true ????ExamMain ? ?붾쾭洹??ㅻ쾭?덉씠 + 移대찓???꾪솚 踰꾪듉 ?몄텧, ExamEnd 醫낅즺??Launcher 濡?蹂듦?.
+    // Launcher의 Mock E2E 진입 여부를 추적한다.
     var isMockFullFlow by rememberSaveable { mutableStateOf(false) }
     val environmentPrecheckViewModel: EnvironmentPrecheckViewModel = viewModel()
     val environmentPrecheckUiState by environmentPrecheckViewModel.uiState.collectAsState()
@@ -210,7 +206,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
     val deviceStatusUiState by deviceStatusViewModel.uiState.collectAsState()
     val heartbeatViewModel: HeartbeatViewModel = viewModel()
     val examSseManager = remember { ExamSseManager() }
-    // ?ъ슜?먭? ?쒗뿕 ?낆옣?몄? ?⑤룆 ?먭????ㅽ뻾?섎뒗吏 ???
+    // 현재 사전 점검이 시험 입장 흐름인지 단독 점검인지 저장한다.
     var precheckFlowMode by rememberSaveable { mutableStateOf(PrecheckFlowMode.Standalone) }
     var enteredAccessUrl by rememberSaveable { mutableStateOf("") }
     var enteredPinCode by rememberSaveable { mutableStateOf("") }
@@ -271,7 +267,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
         heartbeatViewModel.clearError()
     }
 
-    // ExamWaiting?먯꽌 ?댄깉?섎㈃ ?ъ쟾?먭? ?꾨즺 ?곹깭瑜??좎??섏? ?딄퀬 URL/QR遺???ㅼ떆 ?쒖옉?섍쾶 留뚮뱺??
+    // ExamWaiting에서 이탈하면 입장 상태를 초기화하고 홈으로 보낸다.
     fun leaveExamWaitingToHome() {
         resetIdentityFlow()
         resetExamEntryFlow()
@@ -454,7 +450,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
         )
     }
 
-    // ?덈뱶濡쒖씠????理쒓렐 ?깆쑝濡?鍮좎???寃쎌슦?먮뒗 ?앹뾽???꾩슱 ???놁쑝誘濡?利됱떆 ?湲??몄뀡??珥덇린?뷀븳??
+    // 대기 화면에서 앱이 백그라운드로 가면 즉시 홈으로 되돌린다.
     DisposableEffect(destination, context) {
         val lifecycleOwner = context as? LifecycleOwner
         if (lifecycleOwner == null || destination != TestDestination.ExamWaiting) {
@@ -489,8 +485,6 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                 onDispose { }
             } else {
                 // 시험 대기/진행 구간에서만 SSE를 유지한다.
-                // manager 가 끊김 감지와 3초 내 재연결을 담당하고,
-                // 화면은 실제 시험 이벤트에만 반응한다.
                 examSseManager.start(
                     accessToken = session.accessToken,
                     examId = session.examId,
@@ -499,7 +493,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
 
                         override fun onEvent(event: ExamSseEvent) {
                             when (event) {
-                                // 재연결 직후 BE 가 보내는 현재 examStatus 로 누락된 이벤트를 복구한다.
+                                // 재연결 직후 서버가 보내는 현재 examStatus로 상태를 복구한다.
                                 is ExamSseEvent.Connected -> when (event.examStatus) {
                                     "EXM_PRG" -> {
                                         startHeartbeatForCurrentExam()
@@ -568,7 +562,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
     }
 
     LaunchedEffect(destination, examEntrySession?.deviceId, examEntrySession?.accessToken) {
-        // EXAM_STARTED 吏곹썑肉??꾨땲?? ?대? ?쒖옉???쒗뿕?쇰줈 諛붾줈 ExamMain ???ㅼ뼱??寃쎌슦??heartbeat 瑜?蹂댁옣?쒕떎.
+        // 이미 진행 중인 시험으로 바로 들어오는 경우에도 heartbeat를 보장한다.
         if (destination == TestDestination.ExamMain) {
             startHeartbeatForCurrentExam()
         } else if (
@@ -609,11 +603,8 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
 
     BackHandler(enabled = destination != rootDestination) {
         when (destination) {
-            // release 鍮뚮뱶??root=Home ????遺꾧린 誘몃룄??(BackHandler disabled).
-            // debug 鍮뚮뱶??root=Launcher ??Home ?먯꽌 ?ㅻ줈媛硫?Launcher.
             TestDestination.Home -> destination = TestDestination.Launcher
-            // DeviceCheck ???쒗뿕 ?쒖옉?먯꽌 pin ?낅젰?쇰줈 ?ㅼ뼱媛怨?
-            // ?⑤룆 ?먭??먯꽌???덉쑝濡?醫낅즺?섎룄濡?
+            // 시험 입장 중이면 PIN 입력으로, 단독 점검이면 홈으로 돌아간다.
             TestDestination.DeviceCheck -> {
                 destination = if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
                     TestDestination.ExamPinInput
@@ -637,7 +628,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                 examEntryLoginViewModel.clearError()
                 destination = TestDestination.ExamQr
             }
-            // Mock E2E 吏꾩엯? entry chain ??嫄대꼫?곕?濡?ExamPinInput ?쇰줈 ?뚯븘媛硫???????Launcher 濡?
+            // Mock E2E는 Launcher로, 일반 시험은 PIN 입력으로 되돌린다.
             TestDestination.ExamMain -> {
                 destination = if (isMockFullFlow) TestDestination.Launcher else TestDestination.ExamPinInput
             }
@@ -666,13 +657,13 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                     val identityViewModel: IdentityVerificationViewModel = viewModel()
                     LauncherScreen(
                         onHomeClick = { destination = TestDestination.Home },
-                        // pin ?낅젰? ?쒗뿕 ?쒖옉 ?뚮줈???쒖옉?쇰줈 ?↔퀬 ?쒗뿕 ?낆옣 紐⑤뱶濡?吏꾩엯(ExamEntry)
+                        // 시험 입장 흐름은 QR 등록부터 시작한다.
                         onPinInputClick = {
                             precheckFlowMode = PrecheckFlowMode.ExamEntry
                             resetExamEntryFlow()
                             destination = TestDestination.ExamQr
                         },
-                        // ?⑤룆 ?먭?? ?⑤룆 ?먭? 紐⑤뱶濡?吏꾩엯(Standalone)
+                        // 단독 기기 점검 모드로 진입한다.
                         onDeviceCheckClick = {
                             precheckFlowMode = PrecheckFlowMode.Standalone
                             destination = TestDestination.DeviceCheck
@@ -682,14 +673,13 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                         onFaceBlurTestClick = { destination = TestDestination.FaceBlurTest },
                         onProctoringPipelineTestClick = { destination = TestDestination.ProctoringPipelineTest },
                         onObjectDetectionTestClick = { destination = TestDestination.ObjectDetectionTest },
-                        // ?좊텇利??뚯뒪???붾㈃? ?⑤룆 ?먭?怨?媛숈븘??standalone 紐⑤뱶濡?吏꾩엯.
+                        // 신분증 테스트는 단독 점검 모드로 진입한다.
                         onIdentityTestClick = {
                             precheckFlowMode = PrecheckFlowMode.Standalone
                             resetIdentityFlow()
                             destination = TestDestination.IdentityCapture
                         },
-                        // entry ?④퀎 嫄대꼫?곌퀬 ExamMain ??ExamEnd 留?鍮좊Ⅴ寃?寃利?
-                        // proctoringDebugMode=true ???붾쾭洹??ㅻ쾭?덉씠/移대찓???꾪솚 ?몄텧.
+                        // 시험 본 화면과 종료 화면만 빠르게 검증하는 Mock E2E 진입점이다.
                         onMockFullFlowClick = {
                             isMockFullFlow = true
                             destination = TestDestination.ExamMain
@@ -731,8 +721,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                     HomeScreen(
                         modifier = Modifier.fillMaxSize(),
                         onExamStartClick = {
-                            // ?쒗뿕 ?쒖옉?섍린???쒕쾭 ?곕룞??遺숇뒗 怨듭떇 ?낆옣 ?뚮줈?곗쓽 ?쒖옉?먯씠??
-                            // ?댄썑 ?ъ쟾?먭? ?붾㈃?ㅼ? ??mode瑜?蹂닿퀬 ?곗뇙 ?대룞 ?뺤콉??遺꾧린?쒕떎.
+                            // 공식 시험 입장 흐름은 QR 등록 화면부터 시작한다.
                             precheckFlowMode = PrecheckFlowMode.ExamEntry
                             resetExamEntryFlow()
                             destination = TestDestination.ExamQr
@@ -743,18 +732,18 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                             precheckFlowMode = PrecheckFlowMode.Standalone
                             destination = TestDestination.DeviceCheck
                         },
-                        // ?좊텇利??쇨뎬 ?먭????⑤룆 ?ㅽ뻾?쒖뿉???쒗뿕 ?낆옣 ?뚮줈?곕옉 遺꾨━?쒕떎.
+                        // 신분증 촬영은 시험 입장 흐름과 분리된 단독 실행 경로다.
                         onIdentityCardClick = {
                             precheckFlowMode = PrecheckFlowMode.Standalone
                             resetIdentityFlow()
                             destination = TestDestination.IdentityCapture
                         },
-                        // ?덉쓽 二쇰? ?섍꼍 珥ъ쁺 移대뱶 ?대┃ ???섍꼍 ?먭? ?붾㈃?쇰줈 ?대룞?쒕떎.
+                        // 홈의 주변 환경 촬영 카드에서 환경 점검 화면으로 이동한다.
                         onEnvironmentClick = {
                             precheckFlowMode = PrecheckFlowMode.Standalone
                             destination = TestDestination.EnvironmentCapture
                         },
-                        // 移대찓???명똿 ?⑤룆 ?먭? ?ㅽ뻾
+                        // 카메라 세팅 단독 점검 화면으로 이동한다.
                         onCameraSettingClick = {
                             precheckFlowMode = PrecheckFlowMode.Standalone
                             destination = TestDestination.CameraSetting
@@ -814,7 +803,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                             null
                         },
 
-                        // ?ㅻ줈媛湲?踰꾪듉??ExamEntry ??PIN ?낅젰. Stanclone? Home?쇰줈 ?대룞
+                        // 뒤로 가기는 ExamEntry면 PIN 입력, Standalone이면 홈으로 이동한다.
                         onBack = {
                             destination = if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
                                 TestDestination.ExamPinInput
@@ -823,8 +812,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                             }
                         },
 
-                        // ?쒗뿕 ?쒖옉?먯꽌??湲곌린 ?먭? ???꾨즺???좊텇利??몄쬆 ?섏씠吏濡?
-                        // ?⑤룆 ?먭????덉쑝濡??대룞
+                        // 시험 입장에서는 배터리 점검 저장 후 신분증 촬영으로 이동한다.
                         onCompleteClick = { deviceCheckResult ->
                             if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
                                 if (isMockExamEntry) {
@@ -856,7 +844,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                         },
                         onRetryRegistration = {
                             val session = currentSession ?: return@DeviceCheckScreen
-                            // 媛쒕퀎 ?먭?? ?쒕쾭 ?먯젙 ?놁씠 ocr 寃곌낵 ?뺤씤 ??湲곗〈 ?먮쫫?濡?吏꾪뻾.
+                            // 세션이 유효한 경우에만 기기 등록 재시도를 수행한다.
                             if (
                                 precheckFlowMode != PrecheckFlowMode.ExamEntry ||
                                 isMockExamEntry ||
@@ -883,8 +871,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                     val identityViewModel: IdentityVerificationViewModel = viewModel()
                     IdentityVerificationRoute(
 
-                        // ?좊텇利?珥ъ쁺?먯꽌 ?댄깉?섎㈃ ?몄쬆 ?곹깭 踰꾨━湲?
-                        // ?쒗뿕 ?낆옣?쒖뿉???낆옣 ?곹깭源뚯? 珥덇린??
+                        // 신분증 촬영에서 이탈하면 인증 상태를 초기화한다.
                         onBackClick = {
                             resetIdentityFlow()
                             if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
@@ -893,8 +880,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                             destination = TestDestination.Home
                         },
 
-                        // ?덉쑝濡??섍?硫??몄쬆 ?곹깭 踰꾨━湲?
-                        // ?쒗뿕 ?낆옣 以묒뿉??qr, url ?낅젰?곹깭??珥덇린??
+                        // 홈으로 나가면 인증 상태를 초기화하고 시험 입장 상태도 함께 정리한다.
                         onHomeClick = {
                             resetIdentityFlow()
                             if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
@@ -927,7 +913,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                         errorMessage = identityPrecheckUiState.errorMessage,
                         onBackClick = { destination = TestDestination.IdentityCapture },
 
-                        // ?쒗뿕 ?낆옣?쇰븣 ?덉쑝濡??섍?硫??낆옣 ?뚮줈?곕????쒖옉?섍린 ?꾪빐 珥덇린??
+                        // 시험 입장 중 OCR 결과 화면에서 홈으로 나가면 입장 상태를 초기화한다.
                         onHomeClick = {
                             resetIdentityFlow()
                             if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
@@ -950,7 +936,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
 
                             if (ocrName.isBlank()) {
                                 identityPrecheckViewModel.showError(
-                                    "?대쫫???몄떇?섏? 紐삵뻽?듬땲?? ?ㅼ떆 珥ъ쁺?댁＜?몄슂."
+                                    "이름을 인식하지 못했습니다. 다시 촬영해 주세요."
                                 )
                                 return@OcrResultRoute
                             }
@@ -959,13 +945,12 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                             val deviceId = session?.deviceId
                             if (session?.accessToken.isNullOrBlank() || deviceId == null) {
                                 identityPrecheckViewModel.showError(
-                                    "蹂몄씤 ?뺤씤???꾩슂???쒗뿕 ?뺣낫媛 ?놁뒿?덈떎. ?ㅼ떆 ?낆옣?댁＜?몄슂."
+                                    "본인 확인에 필요한 시험 정보가 없습니다. 다시 입장해 주세요."
                                 )
                                 return@OcrResultRoute
                             }
 
-                            // ?ㅼ젣 ?쒗뿕 ?낆옣?먯꽌??ocr  ?대쫫???쒕쾭濡?蹂대궡怨?
-                            // ?쒕쾭媛 ?묒떆???대쫫怨?鍮꾧탳??寃곌낵濡쒕쭔 ?ㅼ쓬 ?④퀎 ?대룞 寃곗젙
+                            // 시험 입장에서는 OCR 이름을 서버에 보내고 결과에 따라 다음 단계로 이동한다.
                             identityPrecheckViewModel.saveIdentityPrecheck(
                                 accessToken = session.accessToken,
                                 deviceId = deviceId,
@@ -981,7 +966,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                     FaceVerificationRoute(
                         onBackClick = { destination = TestDestination.OcrResult },
 
-                        // ?쇨뎬 ?몄떇 以??덉쑝濡??섍?硫??낆옣 ?뚮줈?곕????쒖옉?섍린 ?꾪빐 珥덇린??
+                        // 얼굴 인증 화면에서 홈으로 나가면 입장 상태를 초기화한다.
                         onHomeClick = {
                             resetIdentityFlow()
                             if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
@@ -1002,8 +987,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                         birthDate = verifiedBirthDate,
                         isMatched = verifiedFaceMatched,
 
-                        // ?쒗뿕 ?낆옣 怨쇱젙?먯꽌 ?쇨뎬 ?몄쬆 ?깃났???ㅼ쓬 ?④쾶, ?ㅽ뙣???ъ씤利?踰꾪듉
-                        // ?⑤룆 ?먭??먯꽌???덉쑝濡??대룞
+                        // 시험 입장에서는 인증 성공 시 다음 단계, 실패 시 다시 인증하기 버튼을 노출한다.
                         actionButtonText = if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
                             if (verifiedFaceMatched) "다음 단계로" else "다시 인증하기"
                         } else {
@@ -1011,9 +995,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                         },
                         onBackClick = { destination = TestDestination.FaceVerification },
 
-                        // ?좊텇利?- ?쇨뎬 ?몄쬆 ?깃났 ??mode ???곕씪 ?숈옉 ?ㅻ쫫
-                        // ?쒗뿕 ?낆옣?쒖뿉???섍꼍 ?먭??쇰줈
-                        // ?⑤룆 ?먭??먯꽌???덉쑝濡??대룞
+                        // 시험 입장에서는 환경 점검으로, 단독 점검에서는 홈으로 이동한다.
                         onHomeClick = {
                             if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
                                 if (verifiedFaceMatched) {
@@ -1034,8 +1016,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                 TestDestination.EnvironmentCapture -> {
                     EnvironmentCaptureRoute(
 
-                        // ?쒗뿕 ?낆옣 以??섍꼍 ?먭? 以묐떒???쒗뿕 ?낆옣 ?곹깭 珥덇린??
-                        // ?⑤룆 ?먭? 醫낅즺?쒕뒗 洹몃깷 ?덉쑝濡??대룞.
+                        // 시험 입장 중 환경 점검에서 이탈하면 입장 상태를 초기화한다.
                         onHomeClick = {
                             resetIdentityFlow()
                             if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
@@ -1044,9 +1025,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                             destination = TestDestination.Home
                         },
 
-                        // ?섍꼍 ?먭? ?꾨즺
-                        // ?쒗뿕 ?낆옣 : PATCH environment ???깃났 ??移대찓???명똿?쇰줈 ?대룞
-                        // ?⑤룆 寃??: ?덉쑝濡?利됱떆 ?대룞 (API ?몄텧 ?놁쓬)
+                        // 시험 입장에서는 환경 점검 저장 후 카메라 세팅으로 이동한다.
                         onCompletedHomeClick = {
                             val nextDest = if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
                                 TestDestination.CameraSetting
@@ -1056,7 +1035,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
 
                             val session = examEntrySession
 
-                            // Standalone ?먮뒗 ?몄뀡 誘몃낫????API ?ㅽ궢?섍퀬 利됱떆 ?쇱슦??
+                            // 단독 점검은 API 호출 없이 다음 화면으로 이동한다.
                             if (
                                 precheckFlowMode != PrecheckFlowMode.ExamEntry ||
                                 session == null ||
@@ -1067,7 +1046,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                                 return@EnvironmentCaptureRoute
                             }
 
-                            // ExamEntry ???섍꼍 ?먭? 寃곌낵 ??????ㅼ쓬 ?④퀎 ?대룞.
+                            // 시험 입장에서는 환경 점검 결과를 저장한 뒤 다음 단계로 이동한다.
                             environmentPrecheckViewModel.saveEnvironmentPrecheck(
                                 accessToken = session.accessToken,
                                 deviceId = session.deviceId!!
@@ -1083,8 +1062,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                 TestDestination.CameraSetting -> {
                     CameraSettingRoute(
 
-                        // ?쒗뿕 ?낆옣 以?移대찓???명똿?먯꽌 ?섍?硫??낆옣 愿???곹깭 珥덇린??
-                        // ?⑤룆 ?먭? 醫낅즺?쒕뒗 洹몃깷 ?덉쑝濡??대룞
+                        // 시험 입장 중 카메라 세팅에서 이탈하면 입장 상태를 초기화한다.
                         onHomeClick = {
                             resetIdentityFlow()
                             if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
@@ -1093,8 +1071,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                             destination = TestDestination.Home
                         },
 
-                        //  ?쒗뿕 ?낆옣 : PATCH camera ???깃났 ???쒗뿕 ?낆옣 ?湲??붾㈃?쇰줈 ?대룞
-                        //  ?⑤룆 ?먭? : ?덉쑝濡?利됱떆 ?대룞 (API ?몄텧 ?놁쓬)
+                        // 시험 입장에서는 카메라 점검 저장 후 시험 대기 화면으로 이동한다.
                         onCompletedHomeClick = {
                             val goToNext: () -> Unit = {
                                 if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
@@ -1106,7 +1083,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
 
                             val session = examEntrySession
 
-                            // Standalone ?먮뒗 ?몄뀡 誘몃낫????API ?ㅽ궢?섍퀬 利됱떆 ?쇱슦??
+                            // 단독 점검은 API 호출 없이 바로 다음 화면으로 이동한다.
                             if (
                                 precheckFlowMode != PrecheckFlowMode.ExamEntry ||
                                 session == null ||
@@ -1117,9 +1094,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                                 return@CameraSettingRoute
                             }
 
-                            // ExamEntry ??移대찓???꾩튂 ?먭? PATCH ?깃났 ?? AI delegate PATCH 瑜?fire-and-forget ?쇰줈 ?꾩넚.
-                            // ObjectDetector.setup() ??NPU?묰PU?묬PU fallback ???ㅼ젣 寃곌낵媛믪쓣 洹몃?濡??꾨떖.
-                            // AI delegate ???ㅽ뙣?대룄 ?ъ슜???먮쫫??留됱? ?딅뒗??(ViewModel ?대??먯꽌 濡쒓렇留??④?).
+                            // 카메라 점검 저장 후 AI delegate 정보는 비동기로 서버에 전송한다.
                             cameraPrecheckViewModel.saveCameraPrecheck(
                                 accessToken = session.accessToken,
                                 deviceId = session.deviceId!!
@@ -1191,7 +1166,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                             examEndReason = ExamEndReason.Completed.name
                             destination = TestDestination.ExamEnd
                         },
-                        // Mock E2E 吏꾩엯 ?쒖뿉留??붾쾭洹??ㅻ쾭?덉씠 + 移대찓???꾪솚 ?몄텧
+                        // Mock E2E 진입에서만 디버그 오버레이와 카메라 전환 버튼을 노출한다.
                         proctoringDebugMode = isMockFullFlow,
                     )
                 }
@@ -1204,6 +1179,7 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
                         } else {
                             "응시가 종료되었습니다."
                         },
+                        isAppExit = examEndReason == ExamEndReason.AppExited.name,
                         onHomeClick = {
                             resetIdentityFlow()
                             resetExamEntryFlow()
@@ -1357,7 +1333,7 @@ private fun LauncherScreen(
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(AppSpacing.lg)) {
-                // ?꾩껜 ?쒗뿕 吏꾪뻾(ExamMain ??ExamEnd) E2E mock ???붾쾭洹??ㅻ쾭?덉씠/移대찓???꾪솚 ?몄텧.
+                // 전체 시험 진행 흐름을 빠르게 검증하는 Mock E2E 진입점이다.
                 Button(
                     onClick = onMockFullFlowClick,
                     modifier = Modifier.fillMaxWidth(),
@@ -1422,7 +1398,7 @@ private fun LauncherScreen(
                 }
                 Spacer(modifier = Modifier.height(AppSpacing.md))
 
-                // --- ?좊텇利??몄떇 ?뚯뒪??(OCR Only) ---
+                // --- 신분증 인식 테스트(OCR Only) ---
                 Button(
                     onClick = { onIdentityTestClick() },
                     modifier = Modifier.fillMaxWidth(),
@@ -1461,9 +1437,8 @@ private fun ScreenContainer(
     }
 }
 
-// VLM 紐⑤뜽??以鍮꾨릺湲??꾩뿉 ?몄텧?섎뒗 ??ㅽ겕由?寃뚯씠???붾㈃.
-// 紐⑤컮??寃뚯엫??珥덇린 ?ㅼ슫濡쒕뱶 ?섏씠吏泥섎읆, 蹂??붾㈃(Home/Launcher)?쇰줈??吏꾩엯??留됰뒗??
-// READY ?곹깭?먯꽌???몄텧泥섏뿉???뚮뜑留곷릺吏 ?딆쑝誘濡??ш린?먯꽌??泥섎━?섏? ?딅뒗??
+// VLM 모델이 준비되기 전까지 보여 주는 랜딩 화면이다.
+// 모델 준비가 끝나기 전에는 Home/Launcher 등 다른 화면으로 진입하지 못하게 한다.
 @Composable
 private fun LandingScreen(
     state: ModelPreloader.State,

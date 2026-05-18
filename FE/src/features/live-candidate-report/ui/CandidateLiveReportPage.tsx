@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import type { AppExam } from '@shared/types/admin-mock';
 import { LuActivity, LuCircleCheck, LuClipboardList, LuClock3, LuShieldAlert } from 'react-icons/lu';
 import { ImagePreviewModal } from '@shared/ui/ImagePreviewModal';
@@ -283,20 +284,26 @@ export function CandidateLiveReportPage({
               container.scrollBy({ left: event.deltaY, behavior: 'smooth' });
             }}
           >
-            {candidateReport.timeline.map((item) => {
-              const tone = timelineToneMap[item.tone];
-              const verdict = timelineVerdicts[item.id] ?? toTimelineVerdict(item.verdict);
-              const verdictBadge = verdict ? getVerdictBadge(verdict) : null;
-              const isUpdating = updatingTimelineItemId === item.id;
+            <AnimatePresence initial={false}>
+              {candidateReport.timeline.map((item) => {
+                const tone = timelineToneMap[item.tone];
+                const verdict = timelineVerdicts[item.id] ?? toTimelineVerdict(item.verdict);
+                const verdictBadge = verdict ? getVerdictBadge(verdict) : null;
+                const isUpdating = updatingTimelineItemId === item.id;
 
-              return (
-                <div
-                  key={item.id}
-                  ref={(node) => {
-                    timelineItemRefs.current[item.id] = node;
-                  }}
-                  className="relative flex h-full w-[22rem] shrink-0 flex-col"
-                >
+                return (
+                  <motion.div
+                    key={item.id}
+                    layout
+                    initial={{ opacity: 0, x: 32, scale: 0.97 }}
+                    animate={{ opacity: 1, x: 0, scale: 1 }}
+                    exit={{ opacity: 0, x: -24, scale: 0.97 }}
+                    transition={{ duration: 0.26, ease: 'easeOut', layout: { duration: 0.3, ease: 'easeOut' } }}
+                    ref={(node) => {
+                      timelineItemRefs.current[item.id] = node;
+                    }}
+                    className="relative flex h-full w-[22rem] shrink-0 flex-col"
+                  >
                   <span className={`absolute -top-[35px] left-0 z-10 h-3.5 w-3.5 rounded-full border-2 border-white ${tone.dot} shadow-sm`} />
                   <span className="absolute -top-[2.75rem] left-5 z-10 whitespace-nowrap text-xs font-bold text-slate-500">{item.time}</span>
                   <div className={`relative flex h-full min-h-0 flex-col overflow-hidden rounded-[1.5rem] border p-4 ${tone.card}`}>
@@ -370,9 +377,10 @@ export function CandidateLiveReportPage({
                       )}
                     </div>
                   </div>
-                </div>
-              );
-            })}
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
             <div
               className="pointer-events-none absolute left-6 top-5 h-px bg-slate-200"
               style={{ width: `calc(${candidateReport.timeline.length} * 22rem + ${Math.max(candidateReport.timeline.length - 1, 0)} * 1rem)` }}

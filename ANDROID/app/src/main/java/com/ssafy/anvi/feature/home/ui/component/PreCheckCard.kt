@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -72,11 +73,13 @@ fun PreCheckCard(
         border = BorderStroke(1.dp, AppColors.cardBorder.copy(alpha = 0.9f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
+        // 박스 height 는 cardHeight 로 고정되므로 콘텐츠를 박스 가운데 정렬해
+        // 글씨 분량 차이로 박스 안 빈 공간 위치가 달라 보이는 인상을 없앤다.
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(contentPadding),
-            verticalArrangement = Arrangement.spacedBy(contentSpacing),
+            verticalArrangement = Arrangement.Center,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(textSpacing)) {
                 Text(

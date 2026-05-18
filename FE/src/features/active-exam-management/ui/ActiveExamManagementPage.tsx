@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { BsArrowLeftShort, BsArrowRightShort } from 'react-icons/bs';
 import { LuClock3, LuPlay, LuPlus, LuSearch, LuShieldAlert, LuSquare, LuTriangleAlert, LuUsers, LuWifi, LuWifiOff } from 'react-icons/lu';
 
@@ -384,33 +385,40 @@ export function ActiveExamManagementPage({
             container.scrollBy({ left: event.deltaY, behavior: 'smooth' });
           }}
         >
-          {visibleAlerts.map((alert) => {
-            const titleParts = splitAlertTitle(alert.title, alert.candidateName);
+          <AnimatePresence initial={false}>
+            {visibleAlerts.map((alert) => {
+              const titleParts = splitAlertTitle(alert.title, alert.candidateName);
 
-            return (
-              <button
-                key={alert.id}
-                type="button"
-                onClick={() => setSelectedAlert(alert)}
-                className={`group relative flex h-28 w-[20rem] shrink-0 gap-3 rounded-[1.25rem] border p-3 text-left transition hover:-translate-y-px hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-200 ${alertToneMap[alert.tone]}`}
-              >
-                <div className="flex h-full w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white/70 text-xs font-bold text-slate-400">
-                  {alert.imageUrl ? <img src={alert.imageUrl} alt={`${alert.candidateName} 감지 이미지`} className="h-full w-full object-cover" loading="lazy" /> : '이미지 없음'}
-                </div>
-                <div className="flex min-w-0 flex-1 flex-col pr-12">
-                  <div className="min-w-0">
+              return (
+                <motion.button
+                  key={alert.id}
+                  layout
+                  initial={{ opacity: 0, x: 28, scale: 0.96 }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  exit={{ opacity: 0, x: -20, scale: 0.96 }}
+                  transition={{ duration: 0.24, ease: 'easeOut', layout: { duration: 0.28, ease: 'easeOut' } }}
+                  type="button"
+                  onClick={() => setSelectedAlert(alert)}
+                  className={`group relative flex h-28 w-[20rem] shrink-0 gap-3 rounded-[1.25rem] border p-3 text-left transition hover:-translate-y-px hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-200 ${alertToneMap[alert.tone]}`}
+                >
+                  <div className="flex h-full w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white/70 text-xs font-bold text-slate-400">
+                    {alert.imageUrl ? <img src={alert.imageUrl} alt={`${alert.candidateName} 감지 이미지`} className="h-full w-full object-cover" loading="lazy" /> : '이미지 없음'}
+                  </div>
+                  <div className="flex min-w-0 flex-1 flex-col pr-12">
+                    <div className="min-w-0">
                       <p className="text-xs font-bold text-slate-500">{alert.time}</p>
                       <p className="mt-1 truncate text-sm font-black text-slate-900">{titleParts.candidateName}</p>
                       <p className="mt-0.5 line-clamp-2 text-xs font-bold leading-4 text-slate-700">{titleParts.detectionName}</p>
+                    </div>
                   </div>
-                </div>
-                <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${getConfidenceToneClass(alert.confidenceText)}`}>{alert.confidenceText}</span>
-                <span className={`absolute bottom-3 right-3 transition ${alertPlusToneMap[alert.tone]}`} aria-hidden="true">
-                  <LuPlus className="h-4 w-4" />
-                </span>
-              </button>
-            );
-          })}
+                  <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${getConfidenceToneClass(alert.confidenceText)}`}>{alert.confidenceText}</span>
+                  <span className={`absolute bottom-3 right-3 transition ${alertPlusToneMap[alert.tone]}`} aria-hidden="true">
+                    <LuPlus className="h-4 w-4" />
+                  </span>
+                </motion.button>
+              );
+            })}
+          </AnimatePresence>
           {visibleAlerts.length === 0 ? (
             <div className="flex h-32 min-w-full items-center justify-center rounded-[1.25rem] border border-dashed border-slate-200 bg-slate-50 text-sm font-semibold text-slate-500">확인이 필요한 실시간 알림이 없습니다.</div>
           ) : null}

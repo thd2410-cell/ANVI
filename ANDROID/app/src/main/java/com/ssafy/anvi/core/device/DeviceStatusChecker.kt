@@ -29,10 +29,22 @@ class DeviceStatusChecker(
                 checkBattery(),
                 checkNetwork(),
                 checkStorage(),
-                checkMicrophone(),
-                checkBluetooth()
+                checkSoundMode(),
+                checkBluetooth(),
             )
         )
+    }
+
+    fun missingPermissionsForUnsuitableItems(result: DeviceCheckResult?): Array<String> {
+        if (result == null) return emptyArray()
+
+        return result.items
+            .asSequence()
+            .filter { it.status == DeviceCheckStatus.Unsuitable }
+            .flatMap { item -> missingPermissionsFor(item.type).asSequence() }
+            .distinct()
+            .toList()
+            .toTypedArray()
     }
 
     private fun checkBattery(): DeviceCheckItem {
@@ -53,20 +65,17 @@ class DeviceStatusChecker(
             status == BatteryManager.BATTERY_STATUS_CHARGING ||
             status == BatteryManager.BATTERY_STATUS_FULL
         val percentText = percent?.let { "$it%" } ?: "확인 불가"
+        val isSuitable = isCharging || (percent ?: 0) >= RECOMMENDED_BATTERY_PERCENT
 
         return DeviceCheckItem(
             type = DeviceCheckType.Battery,
             title = "배터리",
-            status = DeviceCheckStatus.Suitable,
+            status = if (isSuitable) DeviceCheckStatus.Suitable else DeviceCheckStatus.Unsuitable,
             summary = "충전량 $percentText / 100%",
-            detail = if (isCharging) {
-                if ((percent ?: 100) < RECOMMENDED_BATTERY_PERCENT) {
-                    "충전기를 연결한 상태에서 배터리 50% 이상을 권장합니다."
-                } else {
-                    "충전기 연결로 권장 충전량을 만족합니다."
-                }
-            } else {
-                "남은 시간이 짧더라도 현재는 배터리를 적합으로 처리합니다."
+            detail = when {
+                isCharging -> "충전기가 연결되어 있어 적합합니다."
+                (percent ?: 0) < RECOMMENDED_BATTERY_PERCENT -> "배터리 상태를 80% 이상 유지하길 권장합니다."
+                else -> "배터리 상태가 권장 기준 이상입니다."
             }
         )
     }
@@ -75,8 +84,10 @@ class DeviceStatusChecker(
         val connectivityManager = context.getSystemService(ConnectivityManager::class.java)
         val network = connectivityManager.activeNetwork
         val capabilities = network?.let(connectivityManager::getNetworkCapabilities)
-        val hasInternet = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-        val isValidated = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        val hasInternet =
+            capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        val isValidated =
+            capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
         val transport = when {
             capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "Wi-Fi"
             capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "모바일 데이터"
@@ -94,7 +105,7 @@ class DeviceStatusChecker(
             detail = if (suitable) {
                 "인터넷 연결이 안정적으로 확인되었습니다."
             } else {
-                "불안정한 네트워크는 접속 오류가 발생할 수 있습니다."
+                "불안정한 네트워크는 접속 오류를 유발할 수 있습니다."
             }
         )
     }
@@ -109,43 +120,50 @@ class DeviceStatusChecker(
             type = DeviceCheckType.Storage,
             title = "저장 공간",
             status = if (suitable) DeviceCheckStatus.Suitable else DeviceCheckStatus.Unsuitable,
-            summary = "사용 가능: ${String.format("%.1f", availableGb)}GB",
+            summary = "사용 가능 ${String.format("%.1f", availableGb)}GB",
             detail = if (suitable) {
                 "충분한 저장 공간이 확보되었습니다."
             } else {
-                "최소 4GB 이상의 여유 공간을 확보해 주세요."
+                "최소 4GB 이상의 여유 저장 공간을 확보해 주세요."
             }
         )
     }
 
-    private fun checkMicrophone(): DeviceCheckItem {
-        val packageManager = context.packageManager
-        val hasMicrophoneFeature = packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)
-        val hasPermission = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
+    private fun checkSoundMode(): DeviceCheckItem {
         val audioManager = context.getSystemService(AudioManager::class.java)
-        val inputDevices = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)
-        val hasInputDevice = inputDevices.any { it.isMicrophoneInput() }
-        val suitable = hasMicrophoneFeature && hasPermission && hasInputDevice
+        val isSilent = audioManager.ringerMode == AudioManager.RINGER_MODE_SILENT
 
         return DeviceCheckItem(
             type = DeviceCheckType.Microphone,
             title = "사운드",
-            status = if (suitable) DeviceCheckStatus.Suitable else DeviceCheckStatus.Unsuitable,
-            summary = when {
-                suitable -> "마이크 정상 작동 중"
-                !hasPermission -> "마이크 권한 필요"
-                !hasMicrophoneFeature -> "마이크 기능 없음"
-                else -> "마이크 입력 장치 없음"
-            },
-            detail = if (suitable) {
-                "음성 입력 장치와 권한이 확인되었습니다."
+            status = if (isSilent) DeviceCheckStatus.Suitable else DeviceCheckStatus.Unsuitable,
+            summary = if (isSilent) "무음 모드 설정됨" else "무음 모드 설정 필요",
+            detail = if (isSilent) {
+                "무음 모드가 설정되어 있어 적합합니다."
             } else {
-                "오디오 입력에 문제가 있으면 감독이 어렵습니다."
+                "시험 중에는 무음 모드 유지가 필요합니다."
             }
         )
+    }
+
+    private fun missingPermissionsFor(type: DeviceCheckType): List<String> {
+        return when (type) {
+            DeviceCheckType.Bluetooth -> {
+                if (
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.BLUETOOTH_CONNECT
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    listOf(Manifest.permission.BLUETOOTH_CONNECT)
+                } else {
+                    emptyList()
+                }
+            }
+
+            else -> emptyList()
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -184,13 +202,6 @@ class DeviceStatusChecker(
         )
     }
 
-    private fun AudioDeviceInfo.isMicrophoneInput(): Boolean {
-        return type == AudioDeviceInfo.TYPE_BUILTIN_MIC ||
-            type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-            type == AudioDeviceInfo.TYPE_USB_HEADSET ||
-            type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
-    }
-
     private fun AudioDeviceInfo.isBluetoothDevice(): Boolean {
         return type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
             type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
@@ -199,7 +210,7 @@ class DeviceStatusChecker(
     }
 
     private companion object {
-        const val RECOMMENDED_BATTERY_PERCENT = 50
+        const val RECOMMENDED_BATTERY_PERCENT = 80
         const val BYTES_PER_GB = 1024.0 * 1024.0 * 1024.0
         const val MIN_STORAGE_BYTES = 4L * 1024L * 1024L * 1024L
     }

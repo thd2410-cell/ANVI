@@ -126,11 +126,11 @@ function DeviceScreen({ progress }: { progress: number }) {
   const guideOpacity = clamp(1 - range(progress, 0.34, 0.44));
 
   return (
-    <div className="absolute inset-[10px] overflow-hidden rounded-[26px] border border-cyan-200/24 bg-slate-950/[0.24]">
-      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(15,23,42,0.1),rgba(15,23,42,0.02)),radial-gradient(circle_at_50%_0%,rgba(125,211,252,0.16),transparent_34%)]" />
-      <div className="absolute inset-x-6 top-14 h-px bg-gradient-to-r from-transparent via-cyan-100/38 to-transparent" style={{ opacity: guideOpacity }} />
-      <div className="absolute inset-x-0 top-[42%] h-px bg-cyan-100/10" style={{ opacity: guideOpacity }} />
-      <div className="absolute inset-y-12 left-1/2 w-px bg-cyan-100/[0.05]" style={{ opacity: guideOpacity }} />
+    <div className="absolute inset-[10px] overflow-hidden rounded-[26px] border border-slate-200 bg-white">
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(248,250,252,0.6),rgba(255,255,255,0)),radial-gradient(circle_at_50%_0%,rgba(31,95,151,0.07),transparent_36%)]" />
+      <div className="absolute inset-x-6 top-14 h-px bg-gradient-to-r from-transparent via-[#1F5F97]/35 to-transparent" style={{ opacity: guideOpacity }} />
+      <div className="absolute inset-x-0 top-[42%] h-px bg-slate-200" style={{ opacity: guideOpacity }} />
+      <div className="absolute inset-y-12 left-1/2 w-px bg-slate-200" style={{ opacity: guideOpacity }} />
       <FeatureCarousel activeIndex={featureIndex} compact showCopy={false} className="relative z-10" />
     </div>
   );
@@ -173,31 +173,31 @@ export function HologramPhone({ progress, reducedMotion }: HologramPhoneProps) {
       aria-hidden={opacity < 0.02}
     >
       <div
-        className="relative rounded-[32px] border bg-gradient-to-b from-slate-900/[0.16] to-slate-900/[0.04]"
+        className="relative rounded-[32px] border bg-gradient-to-b from-white to-slate-50"
         style={{
           aspectRatio: '9 / 19.5',
-          borderColor: `rgba(226, 232, 240, ${0.16 + frameDraw * 0.56})`,
-          boxShadow: `0 0 ${20 + consoleGlow * 24}px rgba(125, 211, 252, ${0.12 + consoleGlow * 0.16}), inset 0 0 24px rgba(125, 211, 252, ${0.04 + consoleGlow * 0.06})`
+          borderColor: `rgba(15, 23, 42, ${0.08 + frameDraw * 0.10})`,
+          boxShadow: `0 ${12 + consoleGlow * 8}px ${30 + consoleGlow * 20}px rgba(15, 23, 42, ${0.06 + consoleGlow * 0.04}), 0 0 ${16 + consoleGlow * 12}px rgba(31, 95, 151, ${0.05 + consoleGlow * 0.06})`
         }}
       >
-        <div className="absolute -right-2 top-[21%] h-16 w-px rounded-full bg-gradient-to-b from-transparent via-cyan-100/55 to-transparent" />
-        <div className="absolute -right-2 top-[36%] h-11 w-px rounded-full bg-gradient-to-b from-transparent via-white/42 to-transparent" />
-        <div className="absolute -right-5 bottom-[18%] top-[18%] w-px bg-gradient-to-b from-transparent via-cyan-200/22 to-transparent" />
-        <div className="absolute left-1/2 top-4 z-30 h-2 w-2 -translate-x-1/2 rounded-full border border-cyan-50/28 bg-slate-100/80 shadow-[0_0_16px_rgba(226,232,240,0.42)]" />
+        <div className="absolute -right-2 top-[21%] h-16 w-px rounded-full bg-gradient-to-b from-transparent via-slate-300 to-transparent" />
+        <div className="absolute -right-2 top-[36%] h-11 w-px rounded-full bg-gradient-to-b from-transparent via-slate-300 to-transparent" />
+        <div className="absolute -right-5 bottom-[18%] top-[18%] w-px bg-gradient-to-b from-transparent via-[#1F5F97]/20 to-transparent" />
+        <div className="absolute left-1/2 top-4 z-30 h-2 w-2 -translate-x-1/2 rounded-full border border-slate-300 bg-slate-100" />
 
         <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 360 780" role="presentation">
           <path
             d="M42 3 H318 Q357 3 357 42 V738 Q357 777 318 777 H42 Q3 777 3 738 V42 Q3 3 42 3"
             fill="none"
-            stroke="rgba(125, 211, 252, 0.72)"
+            stroke="rgba(31, 95, 151, 0.55)"
             strokeWidth="1.2"
             strokeDasharray={FRAME_PATH_LENGTH}
             strokeDashoffset={FRAME_PATH_LENGTH - frameDraw * FRAME_PATH_LENGTH}
           />
-          <path d="M28 104 V48 Q28 28 50 28 H104" fill="none" stroke="rgba(248,250,252,0.64)" strokeWidth="1" opacity={frameDraw} />
-          <path d="M332 108 V48 Q332 28 310 28 H256" fill="none" stroke="rgba(103,232,249,0.42)" strokeWidth="1" opacity={frameDraw} />
-          <path d="M332 674 V732 Q332 752 310 752 H252" fill="none" stroke="rgba(248,250,252,0.42)" strokeWidth="1" opacity={frameDraw} />
-          <path d="M28 674 V732 Q28 752 50 752 H108" fill="none" stroke="rgba(103,232,249,0.36)" strokeWidth="1" opacity={frameDraw} />
+          <path d="M28 104 V48 Q28 28 50 28 H104" fill="none" stroke="rgba(100,116,139,0.5)" strokeWidth="1" opacity={frameDraw} />
+          <path d="M332 108 V48 Q332 28 310 28 H256" fill="none" stroke="rgba(31,95,151,0.4)" strokeWidth="1" opacity={frameDraw} />
+          <path d="M332 674 V732 Q332 752 310 752 H252" fill="none" stroke="rgba(100,116,139,0.4)" strokeWidth="1" opacity={frameDraw} />
+          <path d="M28 674 V732 Q28 752 50 752 H108" fill="none" stroke="rgba(31,95,151,0.35)" strokeWidth="1" opacity={frameDraw} />
         </svg>
 
         <DeviceScreen progress={progress} />
