@@ -167,6 +167,7 @@ function buildCandidateLiveReport(
     examLabel: dashboard.exam.title || fallbackExam.title,
     examWindow: `${formatDateTime(dashboard.exam.scheduledStart, fallbackExam.time)} - ${formatClock(dashboard.exam.scheduledEnd, fallbackExam.endTime ?? '')}`,
     liveStatus: statusLabel,
+    liveStatusTone: statusLabel === '접속중' ? 'connected' : 'offline',
     incidentBadges: buildIncidentBadges(cheatingCount, suspiciousCount, statusLabel, disconnectedCount),
     stats: [
       { label: '접속 시간', value: formatClock(dashboard.examinee.connectedAt, '-'), tone: 'primary' },
@@ -212,7 +213,7 @@ function buildIncidentBadges(cheatingCount: number, suspiciousCount: number, sta
 
   if (cheatingCount > 0) badges.push(`부정행위 ${cheatingCount}건`);
   if (suspiciousCount > 0) badges.push(`의심행동 ${suspiciousCount}건`);
-  if (statusLabel.includes('끊김') || disconnectedCount > 0) badges.push(`연결 끊김 ${disconnectedCount || 1}회`);
+  if (statusLabel === '미접속' || disconnectedCount > 0) badges.push(`연결 끊김 ${disconnectedCount || 1}회`);
 
   return badges.length > 0 ? badges : ['정상'];
 }
@@ -229,17 +230,36 @@ function normalizeStatusCode(status: string | null | undefined) {
   return String(status ?? '').trim().toUpperCase();
 }
 
+function isDeviceDisconnectedStatus(status: string | null | undefined) {
+  const normalized = normalizeStatusCode(status);
+  return normalized.includes('DISCONNECTED') || normalized.includes('DEV_DIS') || normalized.includes('DEV_CMP') || normalized.includes('COMPLETED');
+}
+
+function isDeviceConnectedStatus(status: string | null | undefined) {
+  const normalized = normalizeStatusCode(status);
+  return !isDeviceDisconnectedStatus(status) && (normalized.includes('CONNECTED') || normalized.includes('DEV_CON'));
+}
+
 function formatExamineeStatus(status: string, deviceConnectionStatus?: string | null) {
   const normalized = normalizeStatusCode(status);
-  const deviceStatus = normalizeStatusCode(deviceConnectionStatus);
 
-  if (normalized.includes('DISCONNECTED') || normalized.includes('TKR_DIS') || deviceStatus.includes('DISCONNECTED')) return '연결 끊김';
-  if (normalized.includes('CONNECTED') || normalized.includes('TKR_CON') || deviceStatus.includes('CONNECTED')) return '접속 중';
-  if (normalized.includes('COMPLETED') || normalized.includes('TKR_CMP')) return '완료';
-  if (normalized.includes('ABSENT') || normalized.includes('TKR_ABS')) return '결시';
-  if (normalized.includes('PAUSED') || normalized.includes('TKR_PAU')) return '일시 중지';
+  if (
+    normalized.includes('DISCONNECTED') ||
+    normalized.includes('TKR_DIS') ||
+    normalized.includes('COMPLETED') ||
+    normalized.includes('TKR_CMP') ||
+    normalized.includes('ABSENT') ||
+    normalized.includes('TKR_ABS') ||
+    normalized.includes('PAUSED') ||
+    normalized.includes('TKR_PAU') ||
+    isDeviceDisconnectedStatus(deviceConnectionStatus)
+  ) {
+    return '미접속';
+  }
 
-  return '대기 중';
+  if (normalized.includes('CONNECTED') || normalized.includes('TKR_CON') || isDeviceConnectedStatus(deviceConnectionStatus)) return '접속중';
+
+  return '미접속';
 }
 
 function getCandidateBadge(name: string) {

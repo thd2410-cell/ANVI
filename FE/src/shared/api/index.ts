@@ -455,6 +455,12 @@ export type ChangeExamStatusResponse = {
   changedAt: string;
 };
 
+export type DispatchExamReportResponse = {
+  examId: number;
+  dispatchedCount: number;
+  startedAt: string;
+};
+
 export type ExamStatusHistoryItemResponse = {
   examStatusId: number;
   code: ExamStatusCodeValue;
@@ -490,6 +496,7 @@ export type ExamExamineeInfoResponse = {
   name: string;
   email: string;
   currentStatus: string;
+  deviceConnectionStatus?: string | null;
   precheckDone: boolean;
   detectionStats: {
     cheating: number;
@@ -740,6 +747,10 @@ export function deleteExam(examId: number | string) {
 
 export function changeExamStatus(examId: number | string, code: ExamStatusCodeValue) {
   return postJson<ChangeExamStatusResponse, ChangeExamStatusRequest>(`/api/v1/web/exam/${encodeURIComponent(String(examId))}/status`, { code });
+}
+
+export function dispatchExamReport(examId: number | string) {
+  return postJson<DispatchExamReportResponse, Record<string, never>>(`/api/v1/web/exam/${encodeURIComponent(String(examId))}/report`, {});
 }
 
 export function getExamStatusHistory(examId: number | string) {

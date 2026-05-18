@@ -7,6 +7,7 @@ import {
   getExamDetail,
   getExamExaminees,
   getExamStatusHistory,
+  getExamineeDashboard,
   subscribeExamEvents,
   type DetectionLogDetailResponse,
   type DetectionLogInfoResponse,
@@ -22,6 +23,7 @@ import type { ActiveExamAlert, ActiveExamCandidateRow, ActiveExamManagementData 
 
 const EXAMINEE_PAGE_SIZE = 100;
 const MAX_EXAMINEE_PAGES = 20;
+const DEVICE_STATUS_BATCH_SIZE = 8;
 const LIVE_REFRESH_DELAY_MS = 350;
 
 export function useActiveExamManagementData(exam?: AppExam | null) {
@@ -54,9 +56,12 @@ export function useActiveExamManagementData(exam?: AppExam | null) {
           getExamDetail(examId).catch(() => null)
         ]);
 
-        const detectionDetailByLogId = await loadDetectionLogDetailMap(detectionLogs.logs);
+        const [detectionDetailByLogId, examineesWithDeviceStatus] = await Promise.all([
+          loadDetectionLogDetailMap(detectionLogs.logs),
+          loadExamineeDeviceStatuses(examinees)
+        ]);
 
-        setData(buildLiveData(dashboard, examinees, detectionLogs.logs, detectionDetailByLogId, statusHistory, examDetail?.durationMinutes, exam, sourceLabel));
+        setData(buildLiveData(dashboard, examineesWithDeviceStatus, detectionLogs.logs, detectionDetailByLogId, statusHistory, examDetail?.durationMinutes, exam, sourceLabel));
         setLoadError(false);
       } catch {
         setLoadError(true);
@@ -123,6 +128,29 @@ async function loadExamExaminees(examId: string) {
   return examinees;
 }
 
+async function loadExamineeDeviceStatuses(examinees: ExamExamineeInfoResponse[]) {
+  const enriched: ExamExamineeInfoResponse[] = [];
+
+  for (let index = 0; index < examinees.length; index += DEVICE_STATUS_BATCH_SIZE) {
+    const batch = examinees.slice(index, index + DEVICE_STATUS_BATCH_SIZE);
+    const results = await Promise.allSettled(
+      batch.map(async (examinee) => {
+        const dashboard = await getExamineeDashboard(examinee.examineeId);
+        return {
+          ...examinee,
+          deviceConnectionStatus: dashboard.examinee.deviceConnectionStatus
+        };
+      })
+    );
+
+    results.forEach((result, resultIndex) => {
+      enriched.push(result.status === 'fulfilled' ? result.value : batch[resultIndex]);
+    });
+  }
+
+  return enriched;
+}
+
 async function loadDetectionLogDetailMap(detectionLogs: DetectionLogInfoResponse[]) {
   const logsNeedingDetail = detectionLogs.filter((log) => !log.vlmResult);
   const results = await Promise.allSettled(logsNeedingDetail.map(async (log) => [log.logId, await getDetectionLogDetail(log.logId)] as const));
@@ -157,6 +185,10 @@ function buildLiveData(
   const durationMinutes = normalizeDurationMinutes(durationMinutesFromDetail) ?? getDurationMinutes(start, end);
   const actualStartedAt = getStatusChangedAt(statusHistory, 'EXM_PRG');
   const actualEndAt = actualStartedAt ? addMinutes(actualStartedAt, durationMinutes) : null;
+  const disconnectedLikeCandidateCount = countDisconnectedCandidates(examinees);
+  const extraDisconnectedCount = Math.max(0, disconnectedLikeCandidateCount - dashboard.examineeCounts.disconnected);
+  const connectedCount = Math.max(0, dashboard.examineeCounts.connected - extraDisconnectedCount);
+  const disconnectedCount = Math.max(dashboard.examineeCounts.disconnected, disconnectedLikeCandidateCount);
 
   return {
     examLabel: dashboard.exam.title,
@@ -168,10 +200,10 @@ function buildLiveData(
     sourceLabel,
     stats: [
       { label: '전체 응시자', value: dashboard.examineeCounts.total, tone: 'primary' },
-      { label: '접속 중', value: dashboard.examineeCounts.connected, tone: 'success' },
+      { label: '접속 중', value: connectedCount, tone: 'success' },
       { label: '부정행위', value: dashboard.detectionCounts.cheating, tone: 'danger' },
       { label: '의심행동', value: dashboard.detectionCounts.suspicious, tone: 'warning' },
-      { label: '연결 끊김', value: dashboard.examineeCounts.disconnected, tone: 'muted' }
+      { label: '연결 끊김', value: disconnectedCount, tone: 'muted' }
     ],
     candidates: examinees.map(mapCandidateRow),
     alerts: detectionLogs.map((log) => mapAlert(log, examineeById.get(log.examineeId), detectionDetailByLogId.get(log.logId)))
@@ -182,7 +214,7 @@ function mapCandidateRow(examinee: ExamExamineeInfoResponse, index: number): Act
   const cheatingCount = examinee.detectionStats.cheating;
   const suspiciousCount = examinee.detectionStats.suspicious;
   const detectionCount = cheatingCount + suspiciousCount;
-  const status = getCandidateStatus(examinee.currentStatus, cheatingCount, suspiciousCount);
+  const status = getCandidateStatus(examinee.currentStatus, examinee.deviceConnectionStatus, cheatingCount, suspiciousCount);
 
   return {
     id: String(index + 1).padStart(2, '0'),
@@ -216,7 +248,40 @@ function mapAlert(log: DetectionLogInfoResponse, examinee?: ExamExamineeInfoResp
   };
 }
 
-function getCandidateStatus(currentStatus: string, cheatingCount: number, suspiciousCount: number) {
+function normalizeStatusCode(status: string | null | undefined) {
+  return String(status ?? '').trim().toUpperCase();
+}
+
+function isDeviceDisconnectedStatus(status: string | null | undefined) {
+  const normalized = normalizeStatusCode(status);
+  return normalized.includes('DISCONNECTED') || normalized.includes('DEV_DIS') || normalized.includes('DEV_CMP') || normalized.includes('COMPLETED');
+}
+
+function isDeviceConnectedStatus(status: string | null | undefined) {
+  const normalized = normalizeStatusCode(status);
+  return !isDeviceDisconnectedStatus(status) && (normalized.includes('CONNECTED') || normalized.includes('DEV_CON'));
+}
+
+function isDisconnectedCandidate(examinee: ExamExamineeInfoResponse) {
+  const normalized = normalizeStatusCode(examinee.currentStatus);
+  return isDeviceDisconnectedStatus(examinee.deviceConnectionStatus) || normalized.includes('DISCONNECTED') || normalized.includes('TKR_DIS') || normalized.includes('DEV_DIS') || normalized.includes('DEV_CMP');
+}
+
+function countDisconnectedCandidates(examinees: ExamExamineeInfoResponse[]) {
+  return examinees.filter(isDisconnectedCandidate).length;
+}
+
+function getCandidateStatus(currentStatus: string, deviceConnectionStatus: string | null | undefined, cheatingCount: number, suspiciousCount: number) {
+  const normalized = normalizeStatusCode(currentStatus);
+
+  if (isDeviceDisconnectedStatus(deviceConnectionStatus)) {
+    return { label: '연결 끊김', tone: 'muted' as const };
+  }
+
+  if (isDeviceConnectedStatus(deviceConnectionStatus)) {
+    return { label: '접속 중', tone: 'success' as const };
+  }
+
   if (cheatingCount > 0) {
     return { label: '부정', tone: 'danger' as const, count: `${cheatingCount}건` };
   }
@@ -225,7 +290,9 @@ function getCandidateStatus(currentStatus: string, cheatingCount: number, suspic
     return { label: '의심', tone: 'warning' as const, count: `${suspiciousCount}건` };
   }
 
-  const normalized = currentStatus.toUpperCase();
+  if (normalized.includes('DISCONNECTED') || normalized.includes('TKR_DIS') || normalized.includes('DEV_DIS') || normalized.includes('DEV_CMP')) {
+    return { label: '연결 끊김', tone: 'muted' as const };
+  }
   if (normalized.includes('CONNECTED') || normalized.includes('TKR_CON')) {
     return { label: '접속 중', tone: 'success' as const };
   }
@@ -234,9 +301,6 @@ function getCandidateStatus(currentStatus: string, cheatingCount: number, suspic
   }
   if (normalized.includes('ABSENT') || normalized.includes('TKR_ABS')) {
     return { label: '결시', tone: 'muted' as const };
-  }
-  if (normalized.includes('DISCONNECTED') || normalized.includes('TKR_DIS')) {
-    return { label: '연결 끊김', tone: 'muted' as const };
   }
 
   return { label: '대기', tone: 'muted' as const };

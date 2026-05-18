@@ -37,6 +37,7 @@ export type CandidateLiveReport = {
   examLabel: string;
   examWindow: string;
   liveStatus: string;
+  liveStatusTone: 'connected' | 'offline';
   incidentBadges: string[];
   stats: CandidateReportStat[];
   timeline: CandidateTimelineItem[];
