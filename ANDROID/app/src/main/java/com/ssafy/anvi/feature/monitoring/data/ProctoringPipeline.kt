@@ -140,43 +140,39 @@ class ProctoringPipeline(
             }
 
             _state.update { it.copy(stage = Stage.SENDING, lastEvidence = evidence) }
-            // "부정 아님" 판정은 감독관에게 보낼 evidence 가 아님 → sink 스킵
-            val shouldSend = evidence.judgement?.isCheating ?: true
-            if (shouldSend) {
-                val crashlytics = FirebaseCrashlytics.getInstance()
-                crashlytics.log(
-                    "ProctoringPipeline sink.send → class=${detection.className} " +
-                        "judgement=${evidence.judgement?.category} confidence=${evidence.judgement?.confidence}"
-                )
-                val sinkResult = runCatching { sink.send(evidence) }
-                sinkResult.onFailure { e ->
-                    Log.e(TAG, "Sink failed", e)
-                    crashlytics.log("ProctoringPipeline sink.send FAILED: ${e.message}")
-                    crashlytics.recordException(e)
+            // VLM 판정과 무관하게 항상 서버 전송 — VLM 오판으로 진짜 부정행위 증거가 누락되는
+            // 것을 막기 위해 감독관 측에서 직접 확인할 수 있도록. 종류(CHEATING/SUSPICIOUS) 분류는
+            // HttpEvidenceSink.toDto 에서 판단.
+            val crashlytics = FirebaseCrashlytics.getInstance()
+            crashlytics.log(
+                "ProctoringPipeline sink.send → class=${detection.className} " +
+                    "judgement=${evidence.judgement?.category} confidence=${evidence.judgement?.confidence}"
+            )
+            val sinkResult = runCatching { sink.send(evidence) }
+            sinkResult.onFailure { e ->
+                Log.e(TAG, "Sink failed", e)
+                crashlytics.log("ProctoringPipeline sink.send FAILED: ${e.message}")
+                crashlytics.recordException(e)
+            }
+            _state.update { current ->
+                if (sinkResult.isSuccess) {
+                    // 성공한 className 만 dedup 집합에 등록 — 실패는 다음 detection 에서 재시도.
+                    reportedClasses.add(detection.className)
+                    crashlytics.setCustomKey(KEY_SINK_SUCCESS, current.sentCount + 1)
+                    current.copy(
+                        stage = Stage.IDLE,
+                        sentCount = current.sentCount + 1,
+                        lastSinkError = null,
+                    )
+                } else {
+                    val msg = sinkResult.exceptionOrNull()?.message.orEmpty()
+                    crashlytics.setCustomKey(KEY_SINK_FAIL, current.failCount + 1)
+                    current.copy(
+                        stage = Stage.IDLE,
+                        failCount = current.failCount + 1,
+                        lastSinkError = msg,
+                    )
                 }
-                _state.update { current ->
-                    if (sinkResult.isSuccess) {
-                        // 성공한 className 만 dedup 집합에 등록 — 실패는 다음 detection 에서 재시도.
-                        reportedClasses.add(detection.className)
-                        crashlytics.setCustomKey(KEY_SINK_SUCCESS, current.sentCount + 1)
-                        current.copy(
-                            stage = Stage.IDLE,
-                            sentCount = current.sentCount + 1,
-                            lastSinkError = null,
-                        )
-                    } else {
-                        val msg = sinkResult.exceptionOrNull()?.message.orEmpty()
-                        crashlytics.setCustomKey(KEY_SINK_FAIL, current.failCount + 1)
-                        current.copy(
-                            stage = Stage.IDLE,
-                            failCount = current.failCount + 1,
-                            lastSinkError = msg,
-                        )
-                    }
-                }
-            } else {
-                Log.d(TAG, "skip sink — judgement=부정 아님 (confidence=${evidence.judgement.confidence})")
-                _state.update { it.copy(stage = Stage.IDLE, skippedNotCheating = it.skippedNotCheating + 1) }
             }
             evidence
         } finally {
@@ -229,7 +225,6 @@ data class ProctoringPipelineState(
     val failCount: Int = 0,
     val lastSinkError: String? = null,
     val skippedDueToBusy: Int = 0,
-    val skippedNotCheating: Int = 0,
     val skippedAlreadyReported: Int = 0,
 )
 

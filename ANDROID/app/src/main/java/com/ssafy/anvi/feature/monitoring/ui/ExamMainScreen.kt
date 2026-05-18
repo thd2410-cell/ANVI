@@ -366,7 +366,6 @@ private fun ProctoringDiagnosticDialog(
                             text = "전송 실패: ${state.failCount}건",
                             color = if (state.failCount > 0) AppColors.errorText else AppColors.textPrimary,
                     )
-                    Text("스킵(부정아님): ${state.skippedNotCheating}건")
                     Text("스킵(이미 보고됨): ${state.skippedAlreadyReported}회")
                     Text("스킵(busy): ${state.skippedDueToBusy}회")
                     state.lastSinkError?.let {

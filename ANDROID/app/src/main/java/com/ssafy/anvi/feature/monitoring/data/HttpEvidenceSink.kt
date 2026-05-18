@@ -68,10 +68,13 @@ class HttpEvidenceSink(
     }
 
     private fun ProctoringEvidence.toDto(examineeId: Int): DetectionLogRequestDto {
+        // VLM 판정과 무관하게 sink 까지 도달함 — 여기서 종류만 분류.
+        // VLM 이 "부정 아님" 으로 본 케이스도 SUSPICIOUS 로 올려 감독관이 직접 확인할 수 있게.
         val type = when {
-            judgement == null -> TYPE_SUSPICIOUS
-            judgement.confidence >= CHEATING_CONFIDENCE_THRESHOLD -> TYPE_CHEATING
-            else -> TYPE_SUSPICIOUS
+            judgement == null -> TYPE_SUSPICIOUS                                  // 파싱 실패
+            !judgement.isCheating -> TYPE_SUSPICIOUS                              // VLM "부정 아님" — 감독관 검토 필요
+            judgement.confidence >= CHEATING_CONFIDENCE_THRESHOLD -> TYPE_CHEATING // 강한 부정 판정
+            else -> TYPE_SUSPICIOUS                                                // 약한 부정 판정
         }
         val rawInference = mapOf(
             "className" to detection.className,
