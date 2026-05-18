@@ -51,6 +51,7 @@ import com.ssafy.anvi.feature.camerasetting.ui.component.PostureAssessmentPanel
 import com.ssafy.anvi.feature.camerasetting.ui.component.PostureDetectionMarker
 import com.ssafy.anvi.feature.identity.ui.component.IdentityCameraPreview
 import com.ssafy.anvi.feature.identity.ui.component.IdentityFlowTopBar
+import kotlinx.coroutines.delay
 
 /**
  * 화면이 진행되는 단계.
@@ -81,6 +82,7 @@ fun CameraSettingScreen(
     HideSystemBars()
 
     var phase by remember { mutableStateOf(CameraSettingPhase.Ready) }
+    var hasCompleted by remember { mutableStateOf(false) }
     val uiState by viewModel.uiState.collectAsState()
     // 응시자가 자기 모습을 거울처럼 보면서 자세를 잡도록 전면 카메라 사용.
     val lensFacing = CameraSelector.LENS_FACING_FRONT
@@ -94,6 +96,13 @@ fun CameraSettingScreen(
     // 자세 교정 완료 (isReady = false → true) 순간 한 번만 효과음 재생.
     // isReady 는 sticky 이므로 LaunchedEffect 가 두 번 호출될 일은 없다.
     val context = LocalContext.current
+    val completeOnce = remember(onCompletedHomeClick) {
+        {
+            if (hasCompleted) return@remember
+            hasCompleted = true
+            onCompletedHomeClick()
+        }
+    }
     LaunchedEffect(uiState.isReady) {
         if (uiState.isReady) {
             val player = MediaPlayer.create(context, R.raw.posture_complete)
@@ -101,6 +110,8 @@ fun CameraSettingScreen(
                 setOnCompletionListener { it.release() }
                 start()
             }
+            delay(1_000)
+            completeOnce()
         }
     }
 
@@ -140,7 +151,7 @@ fun CameraSettingScreen(
 
             PostureAssessmentPanel(
                 state = uiState,
-                onNextClick = onCompletedHomeClick,
+                onNextClick = completeOnce,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = AppSpacing.xxxl),
@@ -149,6 +160,7 @@ fun CameraSettingScreen(
             ReadyOverlay(
                 onStart = {
                     phase = CameraSettingPhase.Detecting
+                    hasCompleted = false
                     viewModel.start()
                 },
             )
