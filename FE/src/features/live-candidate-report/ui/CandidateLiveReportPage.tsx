@@ -118,6 +118,23 @@ export function CandidateLiveReportPage({
     low: 'bg-slate-200'
   };
 
+  const getConfidenceToneClass = (confidenceText: string) => {
+    const confidence = Number(confidenceText.match(/(\d+(?:\.\d+)?)%/)?.[1] ?? Number.NaN);
+    if (!Number.isFinite(confidence)) {
+      return 'bg-slate-100 text-slate-600 ring-slate-200';
+    }
+
+    if (confidence >= 90) {
+      return 'bg-rose-50 text-rose-700 ring-rose-100';
+    }
+
+    if (confidence >= 75) {
+      return 'bg-amber-50 text-amber-700 ring-amber-100';
+    }
+
+    return 'bg-emerald-50 text-emerald-700 ring-emerald-100';
+  };
+
   const getOrderedActions = (actions: string[]) => [...actions].sort((action) => (action.includes('오탐') ? -1 : 1));
   const getActionButtonClass = (action: string) => {
     if (action.includes('오탐')) {
@@ -199,6 +216,11 @@ export function CandidateLiveReportPage({
     timelineItemRefs.current[eventId]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' });
   };
 
+  const liveStatusBadgeClass =
+    candidateReport?.liveStatusTone === 'connected'
+      ? 'bg-emerald-50 text-emerald-700'
+      : 'bg-slate-100 text-slate-600';
+
   if (!candidateReport) {
     return (
       <section className="rounded-[2rem] border border-slate-200 bg-white p-8">
@@ -221,7 +243,7 @@ export function CandidateLiveReportPage({
             <div>
               <div className="flex flex-wrap items-center gap-3">
                 <h2 className="text-3xl font-black tracking-tight text-slate-900">{candidateReport.candidateName}</h2>
-                {showStatusBadges ? <span className="rounded-full bg-emerald-50 px-3 py-1 text-base font-bold text-emerald-700">{candidateReport.liveStatus}</span> : null}
+                {showStatusBadges ? <span className={`rounded-full px-3 py-1 text-base font-bold ${liveStatusBadgeClass}`}>{candidateReport.liveStatus}</span> : null}
               </div>
               <p className="mt-2 text-base font-semibold text-slate-500">
                 {candidateReport.examLabel} · {candidateReport.examWindow}
@@ -322,7 +344,7 @@ export function CandidateLiveReportPage({
                         </div>
                         <h4 className="mt-1.5 text-xl font-black text-slate-900">{item.title}</h4>
                         <p className="mt-2 min-h-[4.5rem] text-base font-semibold leading-6 text-slate-600">{item.description}</p>
-                        <p className="mt-1 text-base font-bold text-slate-500">{item.confidenceText}</p>
+                        <p className={`mt-1 inline-flex rounded-full px-3 py-1 text-base font-bold ring-1 ${getConfidenceToneClass(item.confidenceText)}`}>{item.confidenceText}</p>
                       </div>
                       <div className="hidden">
                         {getOrderedActions(item.actions).map((action) => (
@@ -437,7 +459,7 @@ export function CandidateLiveReportPage({
                         </div>
                         <p className="mt-0.5 truncate text-[10px] font-semibold text-slate-500">{event.time} · {event.category}</p>
                       </div>
-                      <span className="shrink-0 rounded-full bg-white px-1.5 py-0.5 text-[10px] font-black text-blue-600">{event.confidence}%</span>
+                      <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-black ring-1 ${getConfidenceToneClass(`${event.confidence}%`)}`}>{event.confidence}%</span>
                     </div>
                     <div className="hidden">
                       <button

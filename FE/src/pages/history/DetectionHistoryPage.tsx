@@ -11,6 +11,7 @@ import {
   LuShieldAlert
 } from 'react-icons/lu';
 import {
+  dispatchExamReport,
   getDetectionLogs,
   getExamDashboard,
   getExamDetail,
@@ -254,6 +255,8 @@ export function DetectionHistoryPage({
   const [detectionLogs, setDetectionLogs] = useState<DetectionLogInfoResponse[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
+  const [isReportResending, setIsReportResending] = useState(false);
+  const [reportResendMessage, setReportResendMessage] = useState<{ text: string; tone: 'success' | 'danger' } | null>(null);
   const metricsRequestedRef = useRef(new Set<string>());
   const examListRef = useRef<HTMLDivElement>(null);
 
@@ -286,6 +289,30 @@ export function DetectionHistoryPage({
 
   const detailMetrics = selectedExam ? buildExamMetrics(selectedExam, detailBundle?.dashboard ?? null, detectionLogs) : null;
   const actualExamWindow = selectedExam ? getActualExamWindow(selectedExam, detailBundle) : null;
+
+  const handleResendReport = useCallback(async () => {
+    if (!selectedExam || isReportResending) {
+      return;
+    }
+
+    setIsReportResending(true);
+    setReportResendMessage(null);
+
+    try {
+      const response = await dispatchExamReport(selectedExam.id);
+      setReportResendMessage({
+        text: response.dispatchedCount > 0 ? `재발송 요청 완료 (${response.dispatchedCount}명)` : '재발송 대상 리포트가 없습니다.',
+        tone: 'success'
+      });
+    } catch (error) {
+      setReportResendMessage({
+        text: error instanceof Error ? error.message : '리포트 재발송에 실패했습니다.',
+        tone: 'danger'
+      });
+    } finally {
+      setIsReportResending(false);
+    }
+  }, [isReportResending, selectedExam]);
 
   const loadSelectedExam = useCallback(async (exam: AppExam) => {
     setDetailLoading(true);
@@ -338,6 +365,11 @@ export function DetectionHistoryPage({
   useEffect(() => {
     setExamListPage((current) => Math.min(current, examListPageCount));
   }, [examListPageCount]);
+
+  useEffect(() => {
+    setReportResendMessage(null);
+    setIsReportResending(false);
+  }, [selectedExam?.id]);
 
   useEffect(() => {
     if (selectedExam) {
@@ -494,12 +526,29 @@ export function DetectionHistoryPage({
                     </span>
                   </div>
                 </div>
-                <div className="rounded-2xl bg-slate-50 px-5 py-4 text-right">
-                  <p className="text-base font-extrabold text-slate-500">참가 인원</p>
-                  <p className="mt-1 text-3xl font-black text-slate-950">
-                    {detailMetrics?.participantCount ?? 0}
-                    <span className="text-xl text-slate-400"> / {detailMetrics?.totalCount ?? selectedExam.applicants}</span>
-                  </p>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-end">
+                  <div className="flex flex-col items-end gap-1">
+                    <button
+                      type="button"
+                      onClick={() => void handleResendReport()}
+                      disabled={isReportResending}
+                      className="inline-flex h-10 items-center justify-center rounded-xl bg-blue-600 px-3 text-sm font-black text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {isReportResending ? '재발송 중' : '리포트 재발송'}
+                    </button>
+                    {reportResendMessage ? (
+                      <p className={`max-w-[14rem] truncate text-right text-sm font-bold ${reportResendMessage.tone === 'success' ? 'text-blue-600' : 'text-rose-600'}`}>
+                        {reportResendMessage.text}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="rounded-2xl bg-slate-50 px-5 py-4 text-right">
+                    <p className="text-base font-extrabold text-slate-500">참가 인원</p>
+                    <p className="mt-1 text-3xl font-black text-slate-950">
+                      {detailMetrics?.participantCount ?? 0}
+                      <span className="text-xl text-slate-400"> / {detailMetrics?.totalCount ?? selectedExam.applicants}</span>
+                    </p>
+                  </div>
                 </div>
               </div>
             </section>
@@ -525,7 +574,6 @@ export function DetectionHistoryPage({
                   />
                 </label>
               </div>
-
               <div className="min-h-0 flex-1 overflow-y-auto pr-1">
                 <table className="min-w-full table-fixed border-separate border-spacing-y-2 text-left">
                   <colgroup>
