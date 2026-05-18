@@ -10,7 +10,6 @@ import {
   LuSearch,
   LuShieldAlert
 } from 'react-icons/lu';
-// asd
 import {
   getDetectionLogs,
   getExamDashboard,
@@ -458,7 +457,7 @@ export function DetectionHistoryPage({
       />
 
       <div className="mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 flex-col overflow-hidden px-6 py-4">
-        <nav className="flex h-5 shrink-0 items-center gap-2 text-sm font-semibold leading-none">
+        <nav className="flex h-6 shrink-0 items-center gap-2 text-base font-bold leading-none">
           <button type="button" onClick={onBackHome} className="text-slate-500 transition hover:text-blue-600">
             감독관 홈
           </button>
@@ -481,9 +480,9 @@ export function DetectionHistoryPage({
             <section className="shrink-0 rounded-[1.5rem] border border-slate-200 bg-white p-5">
               <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
                 <div>
-                  <p className="text-sm font-extrabold text-blue-600">종료된 시험</p>
+                  <p className="text-base font-extrabold text-blue-600">종료된 시험</p>
                   <h1 className="mt-1 text-3xl font-black tracking-tight text-slate-950">{selectedExam.title}</h1>
-                  <div className="mt-3 flex flex-wrap items-center gap-3 text-sm font-bold text-slate-600">
+                  <div className="mt-3 flex flex-wrap items-center gap-3 text-base font-bold text-slate-600">
                     <span className="inline-flex items-center gap-1.5">
                       <LuCalendarDays className="h-4 w-4 text-blue-500" />
                       {actualExamWindow?.date ?? formatExamDate(selectedExam)}
@@ -496,7 +495,7 @@ export function DetectionHistoryPage({
                   </div>
                 </div>
                 <div className="rounded-2xl bg-slate-50 px-5 py-4 text-right">
-                  <p className="text-sm font-extrabold text-slate-500">참가 인원</p>
+                  <p className="text-base font-extrabold text-slate-500">참가 인원</p>
                   <p className="mt-1 text-3xl font-black text-slate-950">
                     {detailMetrics?.participantCount ?? 0}
                     <span className="text-xl text-slate-400"> / {detailMetrics?.totalCount ?? selectedExam.applicants}</span>
@@ -512,10 +511,9 @@ export function DetectionHistoryPage({
             </section>
 
             <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white p-4 shadow-[0_16px_44px_rgba(15,23,42,0.05)]">
-              <div className="flex shrink-0 flex-col gap-3 border-b border-slate-100 pb-4 lg:flex-row lg:items-end lg:justify-between">
+              <div className="flex shrink-0 flex-col gap-3 border-b border-slate-100 pb-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                  <h2 className="text-xl font-black text-slate-950">응시자 목록</h2>
-                  <p className="mt-1 text-sm font-semibold text-slate-500">응시자별 부정 확정, 오탐 처리, 미처리 건수를 확인합니다.</p>
+                  <h2 className="text-2xl font-black text-slate-950">응시자 목록</h2>
                 </div>
                 <label className="relative w-full lg:w-72">
                   <LuSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -523,7 +521,7 @@ export function DetectionHistoryPage({
                     value={candidateKeyword}
                     onChange={(event) => setCandidateKeyword(event.target.value)}
                     placeholder="응시자 이름 검색"
-                    className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm font-semibold text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-base font-semibold text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   />
                 </label>
               </div>
@@ -538,7 +536,7 @@ export function DetectionHistoryPage({
                     <col className="w-[15%]" />
                   </colgroup>
                   <thead className="sticky top-0 z-10">
-                    <tr className="text-sm font-extrabold text-slate-500">
+                    <tr className="text-base font-extrabold text-slate-500">
                       <th className="rounded-l-2xl bg-slate-50 px-5 py-4">응시자명</th>
                       <th className="bg-slate-50 px-5 py-4">부정 확정</th>
                       <th className="bg-slate-50 px-5 py-4">오탐 처리</th>
@@ -549,7 +547,7 @@ export function DetectionHistoryPage({
                   <tbody>
                     {detailLoading ? (
                       <tr>
-                        <td colSpan={5} className="h-80 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 text-center text-sm font-semibold text-slate-500">
+                        <td colSpan={5} className="h-80 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 text-center text-base font-semibold text-slate-500">
                           <span className="inline-flex items-center gap-2">
                             <LuLoader className="h-4 w-4 animate-spin" />
                             시험 상세 정보를 불러오는 중입니다.
@@ -558,31 +556,31 @@ export function DetectionHistoryPage({
                       </tr>
                     ) : detailError ? (
                       <tr>
-                        <td colSpan={5} className="h-80 rounded-2xl border border-dashed border-rose-200 bg-rose-50/60 text-center text-sm font-semibold text-rose-600">
+                        <td colSpan={5} className="h-80 rounded-2xl border border-dashed border-rose-200 bg-rose-50/60 text-center text-base font-semibold text-rose-600">
                           {detailError}
                         </td>
                       </tr>
                     ) : filteredCandidateRows.length > 0 ? (
                       filteredCandidateRows.map((candidate) => (
-                        <tr key={candidate.examineeId} className="h-[4.5rem] text-sm font-semibold text-slate-700">
+                        <tr key={candidate.examineeId} className="h-[4.5rem] text-base font-semibold text-slate-700">
                           <td className="rounded-l-2xl bg-white px-5 py-0">
-                            <div>
-                              <p className="font-extrabold text-slate-900">{candidate.name}</p>
-                              <p className="mt-0.5 text-xs font-semibold text-slate-400">{candidate.email}</p>
+                            <div className="flex min-w-0 items-baseline gap-3">
+                              <p className="max-w-[42%] truncate text-xl font-extrabold text-slate-900">{candidate.name}</p>
+                              <p className="min-w-0 flex-1 truncate text-base font-semibold text-slate-400">{candidate.email}</p>
                             </div>
                           </td>
                           <td className="bg-white px-5 py-0">
-                            <span className={`inline-flex rounded-full px-3 py-1 text-xs font-extrabold ${getVerdictClass('confirmed')}`}>
+                            <span className={`inline-flex rounded-full px-3 py-1 text-base font-extrabold ${getVerdictClass('confirmed')}`}>
                               {candidate.confirmedCount}건
                             </span>
                           </td>
                           <td className="bg-white px-5 py-0">
-                            <span className={`inline-flex rounded-full px-3 py-1 text-xs font-extrabold ${getVerdictClass('falsePositive')}`}>
+                            <span className={`inline-flex rounded-full px-3 py-1 text-base font-extrabold ${getVerdictClass('falsePositive')}`}>
                               {candidate.falsePositiveCount}건
                             </span>
                           </td>
                           <td className="bg-white px-5 py-0">
-                            <span className={`inline-flex rounded-full px-3 py-1 text-xs font-extrabold ${getVerdictClass('pending')}`}>
+                            <span className={`inline-flex rounded-full px-3 py-1 text-base font-extrabold ${getVerdictClass('pending')}`}>
                               {candidate.pendingCount}건
                             </span>
                           </td>
@@ -599,7 +597,7 @@ export function DetectionHistoryPage({
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={5} className="h-80 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 text-center text-sm font-semibold text-slate-500">
+                        <td colSpan={5} className="h-80 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 text-center text-base font-semibold text-slate-500">
                           표시할 응시자가 없습니다.
                         </td>
                       </tr>
@@ -613,29 +611,29 @@ export function DetectionHistoryPage({
           <section className="mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white p-4 shadow-[0_16px_44px_rgba(15,23,42,0.05)]">
             <div className="flex shrink-0 flex-col gap-4 border-b border-slate-100 pb-4 xl:flex-row xl:items-end xl:justify-between">
               <div>
-                <p className="text-sm font-extrabold text-blue-600">종료시험관리</p>
+                <p className="text-base font-extrabold text-blue-600">종료시험관리</p>
                 <h1 className="mt-1 text-3xl font-black tracking-tight text-slate-950">종료된 시험 목록</h1>
               </div>
               <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:w-[34rem]">
                 <label>
-                  <span className="mb-1.5 block text-xs font-extrabold text-slate-600">시험명</span>
+                  <span className="mb-1.5 block text-sm font-extrabold text-slate-600">시험명</span>
                   <div className="relative">
                     <LuSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <input
                       value={examTitleKeyword}
                       onChange={(event) => setExamTitleKeyword(event.target.value)}
                       placeholder="시험명 검색"
-                      className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm font-semibold text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                      className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-base font-semibold text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                     />
                   </div>
                 </label>
                 <label>
-                  <span className="mb-1.5 block text-xs font-extrabold text-slate-600">날짜</span>
+                  <span className="mb-1.5 block text-sm font-extrabold text-slate-600">날짜</span>
                   <input
                     type="date"
                     value={examDateKeyword}
                     onChange={(event) => setExamDateKeyword(event.target.value)}
-                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-base font-semibold text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   />
                 </label>
               </div>
@@ -669,7 +667,7 @@ export function DetectionHistoryPage({
                       return (
                         <tr key={exam.id} className="h-[4.5rem] text-base font-semibold text-slate-700">
                           <td className="rounded-l-2xl bg-white px-5 py-0">
-                            <p className="truncate text-lg font-extrabold text-slate-900">{exam.title}</p>
+                            <p className="truncate text-xl font-extrabold text-slate-900">{exam.title}</p>
                           </td>
                           <td className="bg-white px-5 py-0">{formatExamDate(exam)}</td>
                           <td className="bg-white px-5 py-0">{formatExamTimeRange(exam)}</td>
@@ -683,7 +681,7 @@ export function DetectionHistoryPage({
                             <button
                               type="button"
                               onClick={() => setSelectedExamId(exam.id)}
-                              className="text-left text-base font-bold text-sky-600 transition hover:text-sky-500"
+                              className="text-left text-lg font-bold text-sky-600 transition hover:text-sky-500"
                             >
                               보기
                             </button>
@@ -693,7 +691,7 @@ export function DetectionHistoryPage({
                     })
                   ) : (
                     <tr>
-                      <td colSpan={6} className="h-96 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 text-center text-sm font-semibold text-slate-500">
+                      <td colSpan={6} className="h-96 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 text-center text-base font-semibold text-slate-500">
                         조건에 맞는 종료 시험이 없습니다.
                       </td>
                     </tr>
@@ -702,7 +700,7 @@ export function DetectionHistoryPage({
               </table>
             </div>
 
-            <div className="mt-3 flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 pt-3 text-sm font-semibold text-slate-500">
+            <div className="mt-3 flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 pt-3 text-base font-semibold text-slate-500">
               <span>
                 총 {filteredExams.length}개 시험
               </span>
@@ -711,19 +709,19 @@ export function DetectionHistoryPage({
                   type="button"
                   onClick={() => setExamListPage((page) => Math.max(1, page - 1))}
                   disabled={safeExamListPage === 1}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-base font-bold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <LuChevronLeft className="h-4 w-4" />
                   이전
                 </button>
-                <span className="min-w-16 text-center text-sm font-extrabold text-slate-700">
+                <span className="min-w-16 text-center text-base font-extrabold text-slate-700">
                   {safeExamListPage} / {examListPageCount}
                 </span>
                 <button
                   type="button"
                   onClick={() => setExamListPage((page) => Math.min(examListPageCount, page + 1))}
                   disabled={safeExamListPage === examListPageCount}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-base font-bold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   다음
                   <LuChevronRight className="h-4 w-4" />
@@ -786,7 +784,7 @@ function SummaryCard({
           <Icon className={`h-6 w-6 ${currentTone.iconColor}`} />
         </div>
         <div>
-          <p className="text-sm font-semibold text-slate-600">{label}</p>
+          <p className="text-base font-semibold text-slate-600">{label}</p>
           <p className={`mt-0.5 text-3xl font-bold tracking-tight ${currentTone.valueColor}`}>{value}</p>
         </div>
       </div>
