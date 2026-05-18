@@ -429,10 +429,8 @@ export function DashboardPage({
           <aside className="flex h-full min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.04)]">
             <div className="flex min-w-0 flex-col gap-3">
               <div className="flex min-w-0 items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-3xl font-extrabold text-slate-950">시험 목록</h2>
-                  <p className="mt-1 text-base font-bold text-slate-500">총 {listExams.length}개 시험</p>
-                </div>
+                <h2 className="text-3xl font-extrabold text-slate-950">시험 목록</h2>
+                <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-base font-bold text-slate-600">총 {listExams.length}개</span>
               </div>
               <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_8rem] sm:items-center">
                 <input

@@ -266,7 +266,6 @@ export function CandidateLiveReportPage({
           <div className="flex shrink-0 flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
               <h3 className="text-2xl font-black text-slate-900">감지 타임라인</h3>
-              <p className="mt-1 text-base font-semibold text-slate-500">감독 중 감지된 이벤트를 시간순으로 검토합니다.</p>
             </div>
             <div className="hidden">
               <span className="rounded-full bg-sky-50 px-3 py-1 text-sky-700">전체</span>
@@ -277,7 +276,7 @@ export function CandidateLiveReportPage({
 
           <div
             ref={timelineListRef}
-            className="relative mt-5 flex min-h-0 flex-1 items-stretch scroll-smooth gap-4 overflow-x-auto pb-2 pl-6 pr-4 pt-12 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="relative mt-4 flex min-h-0 flex-1 items-stretch scroll-smooth gap-4 overflow-x-auto pb-2 pl-6 pr-4 pt-12 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             onWheel={(event) => {
               const container = timelineListRef.current;
               if (!container || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {

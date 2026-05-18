@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type UIEvent } from 'react';
-import { LuCalendarDays, LuChevronRight, LuClock3, LuClipboardList, LuFileText, LuUpload, LuUserPlus, LuUsers, LuX } from 'react-icons/lu';
+import { LuCalendarDays, LuChevronDown, LuChevronRight, LuClock3, LuClipboardList, LuFileText, LuUpload, LuUserPlus, LuUsers, LuX } from 'react-icons/lu';
 import * as XLSX from 'xlsx';
 
 import type { CreateExamExamineeFailure, CreateExamResponse, ProctorMeResponse, ReissueExamExamineePinResponse } from '@shared/api';
@@ -11,6 +11,11 @@ type Candidate = {
   examineeId?: number;
   name: string;
   email: string;
+};
+
+type DropdownOption = {
+  value: string;
+  label: string;
 };
 
 export type CreateExamInitialCandidate = {
@@ -131,6 +136,65 @@ function setTimePart(value: string, part: 'hour' | 'minute', nextPart: string) {
   const hour = getTimePart(value, 'hour');
   const minute = getTimePart(value, 'minute');
   return part === 'hour' ? `${nextPart}:${minute}` : `${hour}:${nextPart}`;
+}
+
+function DropdownSelect({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+  className = ''
+}: {
+  value: string;
+  options: DropdownOption[];
+  onChange: (value: string) => void;
+  ariaLabel: string;
+  className?: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const selectedLabel = options.find((option) => option.value === value)?.label ?? value;
+
+  return (
+    <div className={`relative min-w-0 ${className}`}>
+      <button
+        type="button"
+        onClick={() => setIsOpen((current) => !current)}
+        onBlur={() => window.setTimeout(() => setIsOpen(false), 120)}
+        aria-label={ariaLabel}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        className="flex h-12 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-4 text-left text-base font-semibold text-slate-700 outline-none transition hover:bg-slate-50 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+      >
+        <span className="min-w-0 truncate">{selectedLabel}</span>
+        <LuChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition ${isOpen ? 'rotate-180' : ''}`} />
+      </button>
+
+      {isOpen ? (
+        <div className="absolute left-0 top-[calc(100%+8px)] z-40 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_18px_40px_rgba(15,23,42,0.12)]">
+          {options.map((option) => {
+            const isActive = option.value === value;
+
+            return (
+              <button
+                key={option.value}
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  onChange(option.value);
+                  setIsOpen(false);
+                }}
+                className={`flex w-full items-center rounded-lg px-3 py-2.5 text-left text-base font-bold transition ${
+                  isActive ? 'bg-blue-50 text-blue-600' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function getInitialAdmissionLeadMinutes(initialExam?: AppExam | null, initialDetail?: CreateExamInitialDetail): 30 | 15 | 0 {
@@ -706,13 +770,13 @@ export function CreateExamPage({
                   <LuClock3 className="h-4 w-4 text-slate-400" />
                   입장 허용 시간
                 </span>
-                <select value={String(admissionLeadMinutes)} onChange={(event) => setAdmissionLeadMinutes(Number(event.target.value) as 30 | 15 | 0)} className="mt-2 h-12 w-full rounded-lg border border-slate-200 bg-white px-4 text-base font-semibold outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
-                  {admissionOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+                <DropdownSelect
+                  value={String(admissionLeadMinutes)}
+                  options={admissionOptions.map((option) => ({ value: String(option.value), label: option.label }))}
+                  onChange={(nextValue) => setAdmissionLeadMinutes(Number(nextValue) as 30 | 15 | 0)}
+                  ariaLabel="입장 허용 시간 선택"
+                  className="mt-2"
+                />
               </label>
             </div>
 
@@ -723,35 +787,25 @@ export function CreateExamPage({
                   시작 시간
                 </span>
                 <div className="mt-2 grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2">
-                  <select
+                  <DropdownSelect
                     value={getTimePart(startTime, 'hour')}
-                    onChange={(event) => {
-                      setStartTime((current) => setTimePart(current, 'hour', event.target.value));
+                    options={hourOptions.map((hour) => ({ value: hour, label: hour }))}
+                    onChange={(nextValue) => {
+                      setStartTime((current) => setTimePart(current, 'hour', nextValue));
                       setValidationError('');
                     }}
-                    className="h-12 rounded-lg border border-slate-200 px-3 text-base font-semibold outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                  >
-                    {hourOptions.map((hour) => (
-                      <option key={hour} value={hour}>
-                        {hour}
-                      </option>
-                    ))}
-                  </select>
+                    ariaLabel="시작 시간 선택"
+                  />
                   <span className="text-base font-black text-slate-600">시</span>
-                  <select
+                  <DropdownSelect
                     value={getTimePart(startTime, 'minute')}
-                    onChange={(event) => {
-                      setStartTime((current) => setTimePart(current, 'minute', event.target.value));
+                    options={minuteOptions.map((minute) => ({ value: minute, label: minute }))}
+                    onChange={(nextValue) => {
+                      setStartTime((current) => setTimePart(current, 'minute', nextValue));
                       setValidationError('');
                     }}
-                    className="h-12 rounded-lg border border-slate-200 px-3 text-base font-semibold outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                  >
-                    {minuteOptions.map((minute) => (
-                      <option key={minute} value={minute}>
-                        {minute}
-                      </option>
-                    ))}
-                  </select>
+                    ariaLabel="시작 분 선택"
+                  />
                   <span className="text-base font-black text-slate-600">분</span>
                 </div>
               </label>
@@ -762,29 +816,19 @@ export function CreateExamPage({
                   종료 시간
                 </span>
                 <div className="mt-2 grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2">
-                  <select
+                  <DropdownSelect
                     value={getTimePart(endTime, 'hour')}
-                    onChange={(event) => setEndTime((current) => setTimePart(current, 'hour', event.target.value))}
-                    className="h-12 rounded-lg border border-slate-200 px-3 text-base font-semibold outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                  >
-                    {hourOptions.map((hour) => (
-                      <option key={hour} value={hour}>
-                        {hour}
-                      </option>
-                    ))}
-                  </select>
+                    options={hourOptions.map((hour) => ({ value: hour, label: hour }))}
+                    onChange={(nextValue) => setEndTime((current) => setTimePart(current, 'hour', nextValue))}
+                    ariaLabel="종료 시간 선택"
+                  />
                   <span className="text-base font-black text-slate-600">시</span>
-                  <select
+                  <DropdownSelect
                     value={getTimePart(endTime, 'minute')}
-                    onChange={(event) => setEndTime((current) => setTimePart(current, 'minute', event.target.value))}
-                    className="h-12 rounded-lg border border-slate-200 px-3 text-base font-semibold outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                  >
-                    {minuteOptions.map((minute) => (
-                      <option key={minute} value={minute}>
-                        {minute}
-                      </option>
-                    ))}
-                  </select>
+                    options={minuteOptions.map((minute) => ({ value: minute, label: minute }))}
+                    onChange={(nextValue) => setEndTime((current) => setTimePart(current, 'minute', nextValue))}
+                    ariaLabel="종료 분 선택"
+                  />
                   <span className="text-base font-black text-slate-600">분</span>
                 </div>
               </label>

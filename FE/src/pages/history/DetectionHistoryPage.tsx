@@ -511,10 +511,9 @@ export function DetectionHistoryPage({
             </section>
 
             <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white p-4 shadow-[0_16px_44px_rgba(15,23,42,0.05)]">
-              <div className="flex shrink-0 flex-col gap-3 border-b border-slate-100 pb-4 lg:flex-row lg:items-end lg:justify-between">
+              <div className="flex shrink-0 flex-col gap-3 border-b border-slate-100 pb-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <h2 className="text-2xl font-black text-slate-950">응시자 목록</h2>
-                  <p className="mt-1 text-base font-semibold text-slate-500">응시자별 부정 확정, 오탐 처리, 미처리 건수를 확인합니다.</p>
                 </div>
                 <label className="relative w-full lg:w-72">
                   <LuSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />

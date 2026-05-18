@@ -436,10 +436,9 @@ export function ActiveExamManagementPage({
       </section>
 
       <section className="flex min-h-0 flex-1 flex-col rounded-[1.5rem] border border-slate-200 bg-white p-4">
-        <div className="flex shrink-0 flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
+        <div className="flex shrink-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div>
             <h3 className="text-2xl font-black text-slate-900">응시자 현황</h3>
-            <p className="mt-1 text-base font-semibold text-slate-500">진행 중인 시험의 응시자 상태를 확인합니다.</p>
           </div>
           <form
             className="flex w-full gap-2 sm:w-auto"

@@ -18,7 +18,7 @@ export function AdminShell({
   onProfileRefresh
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   showHeader?: boolean;
   contentClassName?: string;
   userName?: string;

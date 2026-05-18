@@ -3,7 +3,6 @@ import type { AppExam } from '@shared/types/admin-mock';
 import { AdminShell, PrimaryButton, SecondaryButton } from '@shared/ui/admin-mock';
 
 export function MonitoringPage({
-  exam,
   userName,
   userEmail,
   userOrganization,
@@ -24,7 +23,6 @@ export function MonitoringPage({
   return (
     <AdminShell
       title="시험 모니터링"
-      subtitle={`${exam.title} 시험의 실시간 상태를 확인합니다.`}
       userName={userName}
       userEmail={userEmail}
       userOrganization={userOrganization}
