@@ -517,7 +517,7 @@ export function CreateExamPage({
   };
 
   return (
-    <main className="min-h-screen bg-[#F5F7FB] text-slate-950 lg:h-screen lg:overflow-hidden">
+    <main className="flex h-screen flex-col overflow-hidden bg-[#F5F7FB] text-slate-950">
       <AdminTopNav
         userName={userName}
         userEmail={userEmail}
@@ -528,18 +528,18 @@ export function CreateExamPage({
         onProfileRefresh={onProfileRefresh}
         headerActions={
           <div className="hidden items-center gap-3 md:flex">
-            <button type="button" onClick={onBack} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+            <button type="button" onClick={onBack} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-base font-bold text-slate-700 transition hover:bg-slate-50">
               취소
             </button>
-            <button type="button" onClick={() => void submitExam()} disabled={isSubmitting} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="button" onClick={() => void submitExam()} disabled={isSubmitting} className="rounded-lg bg-blue-600 px-4 py-2 text-base font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
               {isSubmitting ? '생성 중...' : isEditMode ? '수정 완료' : '시험 생성'}
             </button>
           </div>
         }
       />
 
-      <div className="mx-auto flex min-h-[calc(100vh-56px)] max-w-[1360px] flex-col px-6 py-4 lg:h-[calc(100vh-56px)] lg:min-h-0 lg:overflow-hidden">
-        <div className="mb-3 flex h-5 shrink-0 items-center gap-2 text-sm font-semibold leading-none">
+      <div className="mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 flex-col overflow-hidden px-6 py-4">
+        <div className="mb-3 flex h-6 shrink-0 items-center gap-2 text-base font-bold leading-none">
           <button type="button" onClick={onOpenDashboard ?? onBack} className="text-slate-500 transition hover:text-blue-600">
             감독관 홈
           </button>
@@ -551,33 +551,33 @@ export function CreateExamPage({
 
         <div className="hidden justify-end max-md:flex">
           <div className="flex gap-3">
-            <button type="button" onClick={onBack} className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700">
+            <button type="button" onClick={onBack} className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-base font-bold text-slate-700">
               취소
             </button>
-            <button type="button" onClick={() => void submitExam()} disabled={isSubmitting} className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="button" onClick={() => void submitExam()} disabled={isSubmitting} className="rounded-lg bg-blue-600 px-4 py-2.5 text-base font-bold text-white disabled:cursor-not-allowed disabled:opacity-60">
               {isSubmitting ? '생성 중...' : isEditMode ? '수정 완료' : '시험 생성'}
             </button>
           </div>
         </div>
 
         {validationError ? (
-          <p className="mt-3 rounded-xl border border-rose-100 bg-rose-50 px-5 py-3 text-sm font-bold text-rose-600">{validationError}</p>
+          <p className="mt-3 rounded-xl border border-rose-100 bg-rose-50 px-5 py-3 text-base font-bold text-rose-600">{validationError}</p>
         ) : null}
 
         {shouldShowSubmitResult ? (
           <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="space-y-4">
               {candidates.length === 0 ? (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-black text-amber-800">
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-base font-black text-amber-800">
                   응시자가 없는 상태로 시험이 생성되었습니다. 감독관 홈에서 응시자 등록 여부를 다시 확인해주세요.
                 </div>
               ) : null}
-              <div className="grid gap-2 text-sm font-semibold text-slate-700">
+              <div className="grid gap-2 text-base font-semibold text-slate-700">
                 <p><span className="font-black text-slate-900">시험명</span> {submitResult.title}</p>
                 <p><span className="font-black text-slate-900">생성 시각</span> {formatResultDateTime(submitResult.createdAt)}</p>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <p className="min-w-0 flex-1 truncate"><span className="font-black text-slate-900">접속 URL</span> {submitResult.accessUrl}</p>
-                  <button type="button" onClick={copyAccessUrl} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-black text-blue-600">
+                  <button type="button" onClick={copyAccessUrl} className="rounded-lg border border-slate-200 px-3 py-2 text-base font-black text-blue-600">
                     URL 복사
                   </button>
                 </div>
@@ -586,7 +586,7 @@ export function CreateExamPage({
                 <button
                   type="button"
                   onClick={onOpenDashboard ?? onBack}
-                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-black text-white"
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-base font-black text-white"
                 >
                   감독관 홈으로
                 </button>
@@ -595,15 +595,15 @@ export function CreateExamPage({
           </section>
         ) : null}
 
-        <div className={`${validationError || shouldShowSubmitResult ? 'mt-4' : ''} grid min-h-0 flex-1 gap-6 lg:grid-cols-2 lg:overflow-hidden`}>
-          <section className="flex min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-6 shadow-[0_10px_28px_rgba(15,23,42,0.04)] lg:overflow-hidden">
-            <h2 className="flex items-center gap-2 text-2xl font-bold text-slate-950">
+        <div className={`${validationError || shouldShowSubmitResult ? 'mt-4' : ''} grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-6 lg:grid-cols-2 lg:overflow-hidden`}>
+          <section className="flex h-full min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.04)] lg:overflow-hidden">
+            <h2 className="flex items-center gap-2 text-3xl font-extrabold text-slate-950">
               <LuClipboardList className="h-6 w-6 text-blue-600" />
               기본 정보
             </h2>
 
-            <label className="mt-6 block">
-              <span className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
+            <label className="mt-4 block">
+              <span className="flex items-center gap-1.5 text-base font-bold text-slate-700">
                 <LuFileText className="h-4 w-4 text-slate-400" />
                 시험명
               </span>
@@ -613,15 +613,15 @@ export function CreateExamPage({
                   setTitle(event.target.value);
                   setTitleError('');
                 }}
-                className="mt-2 h-12 w-full rounded-lg border border-slate-200 px-4 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                className="mt-2 h-12 w-full rounded-lg border border-slate-200 px-4 text-base font-semibold outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 placeholder="예: SSAFY 알고리즘 역량 테스트"
               />
-              {titleError ? <p className="mt-2 text-sm font-bold text-rose-600">{titleError}</p> : null}
+              {titleError ? <p className="mt-2 text-base font-bold text-rose-600">{titleError}</p> : null}
             </label>
 
-            <div className="mt-6 grid gap-5 md:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]">
+            <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]">
               <label className="block">
-                <span className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
+                <span className="flex items-center gap-1.5 text-base font-bold text-slate-700">
                   <LuCalendarDays className="h-4 w-4 text-slate-400" />
                   시험 날짜
                 </span>
@@ -629,7 +629,7 @@ export function CreateExamPage({
                   <button
                     type="button"
                     onClick={() => setIsDatePickerOpen((current) => !current)}
-                    className="flex h-12 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-4 text-left text-sm font-medium text-slate-700 outline-none transition hover:bg-slate-50 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="flex h-12 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-4 text-left text-base font-semibold text-slate-700 outline-none transition hover:bg-slate-50 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   >
                     <span>{formatDateLabel(date)}</span>
                     <span className="text-blue-600">입력</span>
@@ -658,18 +658,18 @@ export function CreateExamPage({
                       </div>
 
                       <label className="mt-4 block">
-                        <span className="text-xs font-black text-slate-400">날짜 직접 입력</span>
+                        <span className="text-sm font-black text-slate-400">날짜 직접 입력</span>
                         <input
                           type="date"
                           value={date}
                           onChange={(event) => handleDateInputChange(event.target.value)}
-                          className="mt-2 h-10 w-full rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                          className="mt-2 h-10 w-full rounded-lg border border-slate-200 px-4 text-base font-semibold text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                         />
                       </label>
 
                       <div className="mt-5 grid grid-cols-7 gap-1 text-center">
                         {weekdayLabels.map((label) => (
-                          <div key={label} className="py-2 text-xs font-black text-slate-400">
+                          <div key={label} className="py-2 text-sm font-black text-slate-400">
                             {label}
                           </div>
                         ))}
@@ -683,7 +683,7 @@ export function CreateExamPage({
                               key={dateKey}
                               type="button"
                               onClick={() => selectDate(calendarDate)}
-                              className={`flex h-9 items-center justify-center rounded-lg text-sm font-bold transition ${
+                              className={`flex h-9 items-center justify-center rounded-lg text-base font-bold transition ${
                                 isSelected
                                   ? 'bg-blue-600 text-white shadow-[0_10px_22px_rgba(37,99,235,0.24)]'
                                   : isCurrentMonth
@@ -702,11 +702,11 @@ export function CreateExamPage({
               </label>
 
               <label className="block">
-                <span className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
+                <span className="flex items-center gap-1.5 text-base font-bold text-slate-700">
                   <LuClock3 className="h-4 w-4 text-slate-400" />
                   입장 허용 시간
                 </span>
-                <select value={String(admissionLeadMinutes)} onChange={(event) => setAdmissionLeadMinutes(Number(event.target.value) as 30 | 15 | 0)} className="mt-2 h-12 w-full rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+                <select value={String(admissionLeadMinutes)} onChange={(event) => setAdmissionLeadMinutes(Number(event.target.value) as 30 | 15 | 0)} className="mt-2 h-12 w-full rounded-lg border border-slate-200 bg-white px-4 text-base font-semibold outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
                   {admissionOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
@@ -716,9 +716,9 @@ export function CreateExamPage({
               </label>
             </div>
 
-            <div className="mt-6 grid gap-5 md:grid-cols-2">
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
               <label className="block">
-                <span className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
+                <span className="flex items-center gap-1.5 text-base font-bold text-slate-700">
                   <LuClock3 className="h-4 w-4 text-slate-400" />
                   시작 시간
                 </span>
@@ -729,7 +729,7 @@ export function CreateExamPage({
                       setStartTime((current) => setTimePart(current, 'hour', event.target.value));
                       setValidationError('');
                     }}
-                    className="h-12 rounded-lg border border-slate-200 px-3 text-sm font-medium outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="h-12 rounded-lg border border-slate-200 px-3 text-base font-semibold outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   >
                     {hourOptions.map((hour) => (
                       <option key={hour} value={hour}>
@@ -737,14 +737,14 @@ export function CreateExamPage({
                       </option>
                     ))}
                   </select>
-                  <span className="text-sm font-black text-slate-600">시</span>
+                  <span className="text-base font-black text-slate-600">시</span>
                   <select
                     value={getTimePart(startTime, 'minute')}
                     onChange={(event) => {
                       setStartTime((current) => setTimePart(current, 'minute', event.target.value));
                       setValidationError('');
                     }}
-                    className="h-12 rounded-lg border border-slate-200 px-3 text-sm font-medium outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="h-12 rounded-lg border border-slate-200 px-3 text-base font-semibold outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   >
                     {minuteOptions.map((minute) => (
                       <option key={minute} value={minute}>
@@ -752,12 +752,12 @@ export function CreateExamPage({
                       </option>
                     ))}
                   </select>
-                  <span className="text-sm font-black text-slate-600">분</span>
+                  <span className="text-base font-black text-slate-600">분</span>
                 </div>
               </label>
 
               <label className="block">
-                <span className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
+                <span className="flex items-center gap-1.5 text-base font-bold text-slate-700">
                   <LuClock3 className="h-4 w-4 text-slate-400" />
                   종료 시간
                 </span>
@@ -765,7 +765,7 @@ export function CreateExamPage({
                   <select
                     value={getTimePart(endTime, 'hour')}
                     onChange={(event) => setEndTime((current) => setTimePart(current, 'hour', event.target.value))}
-                    className="h-12 rounded-lg border border-slate-200 px-3 text-sm font-medium outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="h-12 rounded-lg border border-slate-200 px-3 text-base font-semibold outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   >
                     {hourOptions.map((hour) => (
                       <option key={hour} value={hour}>
@@ -773,11 +773,11 @@ export function CreateExamPage({
                       </option>
                     ))}
                   </select>
-                  <span className="text-sm font-black text-slate-600">시</span>
+                  <span className="text-base font-black text-slate-600">시</span>
                   <select
                     value={getTimePart(endTime, 'minute')}
                     onChange={(event) => setEndTime((current) => setTimePart(current, 'minute', event.target.value))}
-                    className="h-12 rounded-lg border border-slate-200 px-3 text-sm font-medium outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="h-12 rounded-lg border border-slate-200 px-3 text-base font-semibold outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   >
                     {minuteOptions.map((minute) => (
                       <option key={minute} value={minute}>
@@ -785,13 +785,13 @@ export function CreateExamPage({
                       </option>
                     ))}
                   </select>
-                  <span className="text-sm font-black text-slate-600">분</span>
+                  <span className="text-base font-black text-slate-600">분</span>
                 </div>
               </label>
             </div>
 
-            <label className="mt-6 flex min-h-0 flex-1 flex-col">
-              <span className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
+            <label className="mt-4 flex min-h-0 flex-1 flex-col">
+              <span className="flex items-center gap-1.5 text-base font-bold text-slate-700">
                 <LuFileText className="h-4 w-4 text-slate-400" />
                 시험 설명 (선택)
               </span>
@@ -799,21 +799,21 @@ export function CreateExamPage({
                 <textarea
                   value={description}
                   onChange={(event) => setDescription(event.target.value.slice(0, 500))}
-                  className="min-h-52 flex-1 resize-none rounded-lg border border-slate-200 px-4 py-3 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 lg:min-h-0"
+                  className="min-h-44 flex-1 resize-none rounded-lg border border-slate-200 px-4 py-3 text-base font-semibold outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 lg:min-h-0"
                   placeholder={`예)\n- 시험 대상: SSAFY 14기 교육생\n- 준비물: 신분증, 개인 노트북\n- 입장 안내: 시험 시작 30분 전부터 입장 가능\n- 유의사항: 시험 중 자리 이탈 및 외부 프로그램 사용 금지`}
                   maxLength={500}
                 />
-                <span className="absolute bottom-4 right-5 text-xs font-bold text-slate-400">{description.length} / 500</span>
+                <span className="absolute bottom-4 right-5 text-sm font-bold text-slate-400">{description.length} / 500</span>
               </div>
             </label>
           </section>
 
-          <section className="flex min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-6 shadow-[0_10px_28px_rgba(15,23,42,0.04)] lg:overflow-hidden">
-            <h2 className="flex items-center gap-2 text-2xl font-bold text-slate-950">
+          <section className="flex h-full min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.04)] lg:overflow-hidden">
+            <h2 className="flex items-center gap-2 text-3xl font-extrabold text-slate-950">
               <LuUsers className="h-6 w-6 text-blue-600" />
               응시자 등록
             </h2>
-            <p className="mt-5 flex items-center gap-1.5 text-sm font-bold text-slate-700">
+            <p className="mt-4 flex items-center gap-1.5 text-base font-bold text-slate-700">
               <LuUserPlus className="h-4 w-4 text-slate-400" />
               등록 방식
             </p>
@@ -822,7 +822,7 @@ export function CreateExamPage({
               <button
                 type="button"
                 onClick={() => setRegisterMode('manual')}
-                className={`h-12 rounded-lg border text-sm font-semibold transition ${
+                className={`h-12 rounded-lg border text-base font-bold transition ${
                   registerMode === 'manual' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-500'
                 }`}
               >
@@ -831,7 +831,7 @@ export function CreateExamPage({
               <button
                 type="button"
                 onClick={() => setRegisterMode('excel')}
-                className={`h-12 rounded-lg border text-sm font-semibold transition ${
+                className={`h-12 rounded-lg border text-base font-bold transition ${
                   registerMode === 'excel' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-500'
                 }`}
               >
@@ -839,10 +839,10 @@ export function CreateExamPage({
               </button>
             </div>
 
-            <div className="mt-6 shrink-0">
+            <div className="mt-4 shrink-0">
             {registerMode === 'manual' ? (
               <div>
-                <p className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
+                <p className="flex items-center gap-1.5 text-base font-bold text-slate-700">
                   <LuUserPlus className="h-4 w-4 text-slate-400" />
                   응시자 추가
                 </p>
@@ -850,16 +850,16 @@ export function CreateExamPage({
                   <input
                     value={candidateName}
                     onChange={(event) => setCandidateName(event.target.value)}
-                    className="h-12 rounded-lg border border-slate-200 px-4 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="h-12 rounded-lg border border-slate-200 px-4 text-base font-semibold outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                     placeholder="이름 입력"
                   />
                   <input
                     value={candidateEmail}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => setCandidateEmail(event.target.value)}
-                    className="h-12 rounded-lg border border-slate-200 px-4 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="h-12 rounded-lg border border-slate-200 px-4 text-base font-semibold outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                     placeholder="이메일 입력"
                   />
-                  <button type="button" onClick={addCandidate} className="h-12 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white transition hover:bg-blue-700">
+                  <button type="button" onClick={addCandidate} className="h-12 rounded-lg bg-blue-600 px-5 text-base font-bold text-white transition hover:bg-blue-700">
                     추가
                   </button>
                 </div>
@@ -871,7 +871,7 @@ export function CreateExamPage({
                 onClick={() => fileInputRef.current?.click()}
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={handleDrop}
-                className="flex min-h-[12rem] w-full cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-blue-300 bg-blue-50/60 px-5 text-center transition hover:bg-blue-50"
+                className="flex min-h-[10rem] w-full cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-blue-300 bg-blue-50/60 px-5 text-center transition hover:bg-blue-50"
               >
                 <input
                   ref={fileInputRef}
@@ -886,18 +886,18 @@ export function CreateExamPage({
                   }}
                 />
                 <LuUpload className="mb-3 h-7 w-7 text-blue-600" />
-                <p className="text-sm font-black text-blue-600">엑셀 파일을 드래그하거나 클릭해서 업로드하세요.</p>
-                <p className="mt-2 text-xs font-semibold text-slate-500">{uploadedFileName || 'xlsx, xls, csv 파일 지원'}</p>
+                <p className="text-base font-black text-blue-600">엑셀 파일을 드래그하거나 클릭해서 업로드하세요.</p>
+                <p className="mt-2 text-sm font-semibold text-slate-500">{uploadedFileName || 'xlsx, xls, csv 파일 지원'}</p>
               </div>
             )}
             </div>
 
-            <div className="mt-6 flex shrink-0 items-center justify-between">
-              <p className="flex items-center gap-1.5 text-sm font-bold text-slate-700">
+            <div className="mt-4 flex shrink-0 items-center justify-between">
+              <p className="flex items-center gap-1.5 text-base font-bold text-slate-700">
                 <LuUsers className="h-4 w-4 text-slate-400" />
                 등록된 응시자 ({candidates.length}명)
               </p>
-              <button type="button" onClick={clearCandidates} className="text-sm font-bold text-blue-600">
+              <button type="button" onClick={clearCandidates} className="text-base font-bold text-blue-600">
                 전체 삭제
               </button>
             </div>
@@ -906,22 +906,22 @@ export function CreateExamPage({
               <input
                 value={candidateSearchQuery}
                 onChange={(event) => setCandidateSearchQuery(event.target.value)}
-                className="h-12 w-full rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 sm:max-w-xs"
+                className="h-12 w-full rounded-lg border border-slate-200 bg-white px-4 text-base font-semibold outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 sm:max-w-xs"
                 placeholder="응시자 검색"
               />
-              <p className="text-xs font-semibold text-slate-400">{filteredCandidates.length}명 검색됨</p>
+              <p className="text-sm font-semibold text-slate-400">{filteredCandidates.length}명 검색됨</p>
             </div>
 
-            <div ref={candidateListRef} onScroll={handleCandidateListScroll} className="mt-5 max-h-[18rem] min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1 lg:max-h-none">
+            <div ref={candidateListRef} onScroll={handleCandidateListScroll} className="mt-4 max-h-[18rem] min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1 lg:max-h-none">
               {visibleCandidates.length > 0 ? (
                 visibleCandidates.map((candidate, index) => (
                   <div key={candidate.id} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-sm font-black text-blue-600">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-50 text-base font-black text-blue-600">
                       {index + 1}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-black">{candidate.name}</p>
-                      <p className="truncate text-xs font-semibold text-slate-500">{candidate.email}</p>
+                      <p className="truncate text-base font-black">{candidate.name}</p>
+                      <p className="truncate text-base font-semibold text-slate-500">{candidate.email}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       {candidate.examineeId && onReissueCandidatePin ? (
@@ -929,19 +929,19 @@ export function CreateExamPage({
                           type="button"
                           onClick={() => void handleReissuePin(candidate)}
                           disabled={pinReissueLoadingId === candidate.examineeId}
-                          className="text-sm font-bold text-amber-600 transition hover:text-amber-500 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="text-base font-bold text-amber-600 transition hover:text-amber-500 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {pinReissueLoadingId === candidate.examineeId ? '재발급 중' : 'PIN 재발급'}
                         </button>
                       ) : null}
-                      <button type="button" onClick={() => removeCandidate(candidate.id)} className="text-sm font-bold text-blue-600">
+                      <button type="button" onClick={() => removeCandidate(candidate.id)} className="text-base font-bold text-blue-600">
                         삭제
                       </button>
                     </div>
                   </div>
                 ))
               ) : (
-                <div className="flex min-h-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white px-4 py-8 text-center text-sm font-semibold text-slate-500">
+                <div className="flex min-h-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white px-4 py-8 text-center text-base font-semibold text-slate-500">
                   검색 결과가 없습니다.
                 </div>
               )}
@@ -969,7 +969,7 @@ export function CreateExamPage({
                 <h2 id="examinee-failure-modal-title" className="text-lg font-black text-slate-950">
                   실패한 응시자
                 </h2>
-                <p className="mt-1 text-sm font-semibold text-slate-500">{submitExamineeFailures.length}명 등록 실패</p>
+                <p className="mt-1 text-base font-semibold text-slate-500">{submitExamineeFailures.length}명 등록 실패</p>
               </div>
               <button
                 type="button"
@@ -988,12 +988,12 @@ export function CreateExamPage({
                   <div key={`${failure.index}-${failure.email}`} className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-black text-slate-950">{failure.name}</p>
-                        <p className="mt-1 truncate text-sm font-semibold text-slate-500">{failure.email}</p>
+                        <p className="truncate text-base font-black text-slate-950">{failure.name}</p>
+                        <p className="mt-1 truncate text-base font-semibold text-slate-500">{failure.email}</p>
                       </div>
-                      <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-black text-amber-700">실패</span>
+                      <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-sm font-black text-amber-700">실패</span>
                     </div>
-                    <p className="mt-3 text-sm font-semibold leading-6 text-slate-700">{failure.message}</p>
+                    <p className="mt-3 text-base font-semibold leading-6 text-slate-700">{failure.message}</p>
                   </div>
                 ))}
               </div>
@@ -1003,7 +1003,7 @@ export function CreateExamPage({
               <button
                 type="button"
                 onClick={() => setIsFailureModalOpen(false)}
-                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-black text-white transition hover:bg-slate-800"
+                className="rounded-lg bg-slate-900 px-4 py-2 text-base font-black text-white transition hover:bg-slate-800"
               >
                 확인
               </button>

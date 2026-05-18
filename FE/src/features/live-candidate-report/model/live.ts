@@ -22,7 +22,8 @@ import type { CandidateLiveReport, CandidateScenarioRow, CandidateTimelineItem }
 const LIVE_REFRESH_DELAY_MS = 350;
 const DETECTION_LOG_PAGE_SIZE = 100;
 
-export function useCandidateLiveReport(exam: AppExam | null | undefined, candidateId?: string) {
+export function useCandidateLiveReport(exam: AppExam | null | undefined, candidateId?: string, options?: { realtime?: boolean }) {
+  const realtime = options?.realtime ?? true;
   const [candidateReport, setCandidateReport] = useState<CandidateLiveReport | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -76,6 +77,10 @@ export function useCandidateLiveReport(exam: AppExam | null | undefined, candida
   }, [refreshReport]);
 
   useEffect(() => {
+    if (!realtime) {
+      return;
+    }
+
     if (!exam?.id || !candidateId || !/^\d+$/.test(exam.id)) {
       return;
     }
@@ -94,7 +99,7 @@ export function useCandidateLiveReport(exam: AppExam | null | undefined, candida
       clearRefreshTimer();
       unsubscribe();
     };
-  }, [candidateId, clearRefreshTimer, exam?.id, scheduleRefresh]);
+  }, [candidateId, clearRefreshTimer, exam?.id, realtime, scheduleRefresh]);
 
   const setVerdict = useCallback(
     async (logId: number, verdict: boolean) => {
@@ -165,9 +170,9 @@ function buildCandidateLiveReport(
     incidentBadges: buildIncidentBadges(cheatingCount, suspiciousCount, statusLabel, disconnectedCount),
     stats: [
       { label: '접속 시간', value: formatClock(dashboard.examinee.connectedAt, '-'), tone: 'primary' },
-      { label: '감독 시간', value: formatDurationFrom(dashboard.examinee.connectedAt ?? dashboard.exam.scheduledStart), tone: 'primary' },
-      { label: '총 감지', value: `${totalCount}건`, tone: totalCount > 0 ? 'danger' : 'success' },
-      { label: '연결 상태', value: statusLabel, tone: statusLabel.includes('끊김') ? 'danger' : 'success' }
+      { label: '부정 확정', value: `${dashboard.detectionStats.byVerdict.confirmed}건`, tone: 'danger' },
+      { label: '오탐 처리', value: `${dashboard.detectionStats.byVerdict.falsePositive}건`, tone: 'success' },
+      { label: '미처리', value: `${dashboard.detectionStats.byVerdict.pending}건`, tone: 'warning' }
     ],
     timeline,
     processingSummary: [
@@ -265,17 +270,6 @@ function formatClock(iso: string | null | undefined, fallback: string) {
     second: '2-digit',
     hour12: false
   }).format(date);
-}
-
-function formatDurationFrom(iso: string | null | undefined) {
-  const startTime = new Date(String(iso ?? '')).getTime();
-  if (!Number.isFinite(startTime)) return '-';
-
-  const elapsedMs = Math.max(0, Date.now() - startTime);
-  const hours = Math.floor(elapsedMs / 3_600_000);
-  const minutes = Math.floor((elapsedMs % 3_600_000) / 60_000);
-
-  return hours <= 0 ? `${minutes}분` : `${hours}시간 ${minutes}분`;
 }
 
 function formatConfidence(confidence: number | string | null) {

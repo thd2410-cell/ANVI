@@ -53,7 +53,7 @@ export function ActiveExamManagementRoute({
       />
 
       <div className="mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 flex-col overflow-hidden px-6 py-4">
-        <div className="mb-3 flex h-5 shrink-0 items-center gap-2 text-sm font-semibold leading-none">
+        <div className="mb-3 flex h-6 shrink-0 items-center gap-2 text-base font-bold leading-none">
           <button type="button" onClick={onOpenDashboard} className="text-slate-500 transition hover:text-blue-600">
             감독관 홈
           </button>

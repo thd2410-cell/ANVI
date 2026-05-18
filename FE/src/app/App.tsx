@@ -1426,7 +1426,12 @@ function FinalCandidateReportRoute({
       onBack={() => navigate(`/history?examId=${examId}`)}
       onOpenDashboard={() => navigate('/dashboard')}
       onOpenExamList={() => navigate('/history')}
-      backLabel="종료시험관리"
+      realtime={false}
+      showStatusBadges={false}
+      parentCrumbs={[
+        { label: '종료시험관리', onClick: () => navigate('/history') },
+        { label: '시험 상세', onClick: () => navigate(`/history?examId=${examId}`) }
+      ]}
       currentLabel="개별 감독 리포트"
     />
   );

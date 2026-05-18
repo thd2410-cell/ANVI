@@ -147,7 +147,17 @@ export function ActiveExamManagementPage({
     return toExamDateTime(exam.date, exam.time);
   }, [exam]);
 
+  const readinessTime = useMemo(() => {
+    if (!exam) {
+      return Number.NaN;
+    }
+
+    const admissionStartTime = exam.admissionStartAt ? new Date(exam.admissionStartAt).getTime() : Number.NaN;
+    return Number.isFinite(admissionStartTime) ? admissionStartTime : scheduledStartTime;
+  }, [exam, scheduledStartTime]);
+
   const isInProgress = data?.currentStatus === 'IN_PROGRESS';
+  const isReadyDisplay = data?.currentStatus === 'SCHEDULED' && Number.isFinite(readinessTime) && now >= readinessTime;
   const isReadyToStart = data?.currentStatus === 'SCHEDULED' && Number.isFinite(scheduledStartTime) && now >= scheduledStartTime;
   const canStartExam = isReadyToStart && !isStatusChanging;
   const canEndExam = isInProgress && !isStatusChanging;
@@ -220,8 +230,8 @@ export function ActiveExamManagementPage({
         return;
       }
 
-      const headerHeight = 42;
-      const rowHeight = 48;
+      const headerHeight = 48;
+      const rowHeight = 56;
       const nextPageSize = Math.max(1, Math.floor((availableHeight - headerHeight) / rowHeight));
       setCandidatePageSize((current) => (current === nextPageSize ? current : nextPageSize));
     };
@@ -261,8 +271,8 @@ export function ActiveExamManagementPage({
   const candidatePageCount = Math.max(1, Math.ceil(filteredCandidates.length / candidatePageSize));
   const safeCandidatePage = Math.min(candidatePage, candidatePageCount);
   const pagedCandidates = filteredCandidates.slice((safeCandidatePage - 1) * candidatePageSize, safeCandidatePage * candidatePageSize);
-  const statusPillClass = isInProgress ? 'bg-emerald-50 text-emerald-700' : isReadyToStart ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-700';
-  const statusPillLabel = isInProgress ? '진행 중' : isReadyToStart ? '준비 중' : '예정';
+  const statusPillClass = isInProgress ? 'bg-emerald-50 text-emerald-700' : isReadyDisplay ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-700';
+  const statusPillLabel = isInProgress ? '진행 중' : isReadyDisplay ? '준비 중' : '예정';
 
   const resolveSelectedAlert = async (verdict: boolean) => {
     if (!selectedAlert) {
@@ -286,8 +296,8 @@ export function ActiveExamManagementPage({
     return (
       <section className="flex min-h-0 flex-1 items-center justify-center rounded-[2rem] border border-dashed border-slate-200 bg-white p-8 text-center">
         <div>
-          <p className="text-sm font-bold text-slate-500">진행 중 시험 없음</p>
-          <p className="mt-2 text-2xl font-black text-slate-900">현재 진행 중인 시험이 없습니다.</p>
+          <p className="text-base font-bold text-slate-500">진행 중 시험 없음</p>
+          <p className="mt-2 text-3xl font-black text-slate-900">현재 진행 중인 시험이 없습니다.</p>
         </div>
       </section>
     );
@@ -299,16 +309,16 @@ export function ActiveExamManagementPage({
         <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-2xl font-black tracking-tight text-slate-900">{data.examLabel}</h2>
-              <span className={`rounded-full px-3 py-1 text-sm font-bold ${statusPillClass}`}>{statusPillLabel}</span>
+              <h2 className="text-3xl font-black tracking-tight text-slate-900">{data.examLabel}</h2>
+              <span className={`rounded-full px-3 py-1 text-base font-bold ${statusPillClass}`}>{statusPillLabel}</span>
             </div>
-            <p className="mt-2 text-sm font-semibold text-slate-500">
+            <p className="mt-2 text-base font-semibold text-slate-500">
               {exam.date} · 응시자 {exam.applicants}명 · 감지 {exam.alerts}건
             </p>
           </div>
           {isInProgress ? (
             <div className="flex flex-col items-end gap-2">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-full bg-slate-50 px-4 py-2 text-sm font-bold text-slate-500">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-full bg-slate-50 px-4 py-2 text-base font-bold text-slate-500">
                 <span className="text-slate-700">시험 시간 {data.examWindow}</span>
                 <span className="h-4 w-px bg-slate-200" />
                 <span className="inline-flex items-center gap-1.5 text-blue-600">
@@ -320,7 +330,7 @@ export function ActiveExamManagementPage({
                 type="button"
                 onClick={() => setConfirmAction('end')}
                 disabled={!canEndExam}
-                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-3 text-xs font-black text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-4 text-base font-black text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <LuSquare className="h-3.5 w-3.5" />
                 {isStatusChanging ? '처리 중' : '시험 종료'}
@@ -332,7 +342,7 @@ export function ActiveExamManagementPage({
                 type="button"
                 onClick={() => setConfirmAction('start')}
                 disabled={!canStartExam}
-                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-black text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 text-base font-black text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <LuPlay className="h-3.5 w-3.5" />
                 {isStatusChanging ? '처리 중' : '시험 시작'}
@@ -340,7 +350,7 @@ export function ActiveExamManagementPage({
             </div>
           )}
         </div>
-        {statusError ? <p className="mt-3 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-600">{statusError}</p> : null}
+        {statusError ? <p className="mt-3 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-base font-bold text-rose-600">{statusError}</p> : null}
 
         <div className={`${isInProgress ? 'mt-2' : 'mt-4'} grid gap-3 md:grid-cols-2 xl:grid-cols-5`}>
           {data.stats.map((stat) => {
@@ -350,12 +360,12 @@ export function ActiveExamManagementPage({
             return (
               <article key={stat.label} className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
                 <div className="flex items-center gap-3">
-                  <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${tone.iconBg}`}>
-                    <Icon className={`h-5 w-5 ${tone.iconColor}`} />
+                  <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${tone.iconBg}`}>
+                    <Icon className={`h-6 w-6 ${tone.iconColor}`} />
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-500">{stat.label}</p>
-                    <p className={`mt-0.5 text-2xl font-bold tracking-tight ${tone.valueColor}`}>{stat.value}</p>
+                    <p className="truncate text-base font-semibold text-slate-500">{stat.label}</p>
+                    <p className={`mt-0.5 text-3xl font-bold tracking-tight ${tone.valueColor}`}>{stat.value}</p>
                   </div>
                 </div>
               </article>
@@ -367,9 +377,9 @@ export function ActiveExamManagementPage({
       <section className="shrink-0 rounded-[1.5rem] border border-slate-200 bg-white p-4">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div>
-            <h3 className="text-xl font-black text-slate-900">실시간 알림</h3>
+            <h3 className="text-2xl font-black text-slate-900">실시간 알림</h3>
           </div>
-          <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-600">{visibleAlerts.length}건</span>
+          <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-base font-bold text-slate-600">{visibleAlerts.length}건</span>
         </div>
 
         <div
@@ -399,19 +409,19 @@ export function ActiveExamManagementPage({
                   transition={{ duration: 0.24, ease: 'easeOut', layout: { duration: 0.28, ease: 'easeOut' } }}
                   type="button"
                   onClick={() => setSelectedAlert(alert)}
-                  className={`group relative flex h-28 w-[20rem] shrink-0 gap-3 rounded-[1.25rem] border p-3 text-left transition hover:-translate-y-px hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-200 ${alertToneMap[alert.tone]}`}
+                  className={`group relative flex h-32 w-[22rem] shrink-0 gap-3 rounded-[1.25rem] border p-3 text-left transition hover:-translate-y-px hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-200 ${alertToneMap[alert.tone]}`}
                 >
-                  <div className="flex h-full w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white/70 text-xs font-bold text-slate-400">
+                  <div className="flex h-full w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white/70 text-base font-bold text-slate-400">
                     {alert.imageUrl ? <img src={alert.imageUrl} alt={`${alert.candidateName} 감지 이미지`} className="h-full w-full object-cover" loading="lazy" /> : '이미지 없음'}
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col pr-12">
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-500">{alert.time}</p>
-                      <p className="mt-1 truncate text-sm font-black text-slate-900">{titleParts.candidateName}</p>
-                      <p className="mt-0.5 line-clamp-2 text-xs font-bold leading-4 text-slate-700">{titleParts.detectionName}</p>
+                      <p className="text-base font-bold text-slate-500">{alert.time}</p>
+                      <p className="mt-1 truncate text-base font-black text-slate-900">{titleParts.candidateName}</p>
+                      <p className="mt-0.5 line-clamp-2 text-base font-bold leading-5 text-slate-700">{titleParts.detectionName}</p>
                     </div>
                   </div>
-                  <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ${getConfidenceToneClass(alert.confidenceText)}`}>{alert.confidenceText}</span>
+                  <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-base font-bold ring-1 ${getConfidenceToneClass(alert.confidenceText)}`}>{alert.confidenceText}</span>
                   <span className={`absolute bottom-3 right-3 transition ${alertPlusToneMap[alert.tone]}`} aria-hidden="true">
                     <LuPlus className="h-4 w-4" />
                   </span>
@@ -420,7 +430,7 @@ export function ActiveExamManagementPage({
             })}
           </AnimatePresence>
           {visibleAlerts.length === 0 ? (
-            <div className="flex h-32 min-w-full items-center justify-center rounded-[1.25rem] border border-dashed border-slate-200 bg-slate-50 text-sm font-semibold text-slate-500">확인이 필요한 실시간 알림이 없습니다.</div>
+            <div className="flex h-32 min-w-full items-center justify-center rounded-[1.25rem] border border-dashed border-slate-200 bg-slate-50 text-base font-semibold text-slate-500">확인이 필요한 실시간 알림이 없습니다.</div>
           ) : null}
         </div>
       </section>
@@ -428,8 +438,8 @@ export function ActiveExamManagementPage({
       <section className="flex min-h-0 flex-1 flex-col rounded-[1.5rem] border border-slate-200 bg-white p-4">
         <div className="flex shrink-0 flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
           <div>
-            <h3 className="text-xl font-black text-slate-900">응시자 현황</h3>
-            <p className="mt-1 text-sm font-semibold text-slate-500">진행 중인 시험의 응시자 상태를 확인합니다.</p>
+            <h3 className="text-2xl font-black text-slate-900">응시자 현황</h3>
+            <p className="mt-1 text-base font-semibold text-slate-500">진행 중인 시험의 응시자 상태를 확인합니다.</p>
           </div>
           <form
             className="flex w-full gap-2 sm:w-auto"
@@ -441,20 +451,20 @@ export function ActiveExamManagementPage({
             <div className="relative min-w-0 flex-1 sm:w-56">
               <LuSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
-                className="h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm font-semibold text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-sky-500 focus:ring-4 focus:ring-sky-50"
+                className="h-11 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-base font-semibold text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-sky-500 focus:ring-4 focus:ring-sky-50"
                 placeholder="응시자 이름 검색"
                 value={candidateSearchInput}
                 onChange={(event) => setCandidateSearchInput(event.target.value)}
               />
             </div>
-            <button type="submit" className="h-10 rounded-xl bg-sky-600 px-4 text-sm font-bold text-white transition hover:bg-sky-500">
+            <button type="submit" className="h-11 rounded-xl bg-sky-600 px-4 text-base font-bold text-white transition hover:bg-sky-500">
               검색
             </button>
           </form>
         </div>
 
         <div ref={candidateListRef} className="mt-3 min-h-0 flex-1 overflow-hidden rounded-[1.5rem] border border-slate-200">
-          <div className="grid grid-cols-[0.6fr_1.5fr_1.4fr_0.8fr] bg-slate-50 px-5 py-3 text-sm font-bold text-slate-500">
+          <div className="grid grid-cols-[0.6fr_1.5fr_1.4fr_0.8fr] bg-slate-50 px-5 py-3 text-base font-bold text-slate-500">
             <span>#</span>
             <span>응시자</span>
             <span>상태</span>
@@ -462,10 +472,10 @@ export function ActiveExamManagementPage({
           </div>
           <div className="divide-y divide-slate-200">
             {pagedCandidates.map((candidate) => (
-              <div key={`${candidate.id}-${candidate.name}`} className="grid grid-cols-[0.6fr_1.5fr_1.4fr_0.8fr] items-center px-5 py-2.5 text-sm">
+              <div key={`${candidate.id}-${candidate.name}`} className="grid h-14 grid-cols-[0.6fr_1.5fr_1.4fr_0.8fr] items-center px-5 text-base">
                 <span className="font-semibold text-slate-500">{candidate.id}</span>
                 <div className="flex items-center gap-3">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-50 text-xs font-bold text-sky-700">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-50 text-base font-bold text-sky-700">
                     {candidate.name.slice(0, 1)}
                   </span>
                   <span className="font-bold text-slate-900">{candidate.name}</span>
@@ -482,15 +492,15 @@ export function ActiveExamManagementPage({
                 </button>
               </div>
             ))}
-            {filteredCandidates.length === 0 ? <div className="px-5 py-8 text-center text-sm font-semibold text-slate-500">검색 결과가 없습니다.</div> : null}
+            {filteredCandidates.length === 0 ? <div className="px-5 py-8 text-center text-base font-semibold text-slate-500">검색 결과가 없습니다.</div> : null}
           </div>
         </div>
 
-        <div className="mt-3 flex shrink-0 items-center justify-center gap-2 px-1 text-sm font-semibold text-slate-500">
+        <div className="mt-3 flex shrink-0 items-center justify-center gap-2 px-1 text-base font-semibold text-slate-500">
           <button type="button" onClick={() => setCandidatePage((page) => Math.max(1, page - 1))} disabled={safeCandidatePage === 1} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label="이전 페이지">
             <BsArrowLeftShort className="h-5 w-5" />
           </button>
-          <span className="text-sm font-semibold text-slate-500">
+          <span className="text-base font-semibold text-slate-500">
             {safeCandidatePage} / {candidatePageCount}
           </span>
           <button type="button" onClick={() => setCandidatePage((page) => Math.min(candidatePageCount, page + 1))} disabled={safeCandidatePage === candidatePageCount} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label="다음 페이지">
@@ -504,8 +514,8 @@ export function ActiveExamManagementPage({
           <div className="w-full max-w-md overflow-hidden rounded-[1.5rem] bg-white shadow-[0_30px_90px_rgba(15,23,42,0.24)]">
             <div className="border-b border-slate-100 px-6 py-5">
               <h3 className="text-xl font-black text-slate-950">{confirmAction === 'start' ? '시험 시작' : '시험 종료'}</h3>
-              <p className="mt-2 text-sm font-semibold leading-6 text-slate-500">
-                {confirmAction === 'start' ? '정말로 시험을 시작하겠습니다?' : '정말로 시험을 종료하겠습니다?'}
+              <p className="mt-2 text-base font-semibold leading-6 text-slate-500">
+                {confirmAction === 'start' ? '정말로 시험을 시작하시겠습니까?' : '정말로 시험을 종료하시겠습니까?'}
               </p>
             </div>
             <div className="flex justify-end gap-3 px-6 py-5">
@@ -513,7 +523,7 @@ export function ActiveExamManagementPage({
                 type="button"
                 onClick={() => setConfirmAction(null)}
                 disabled={isStatusChanging}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-base font-black text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 취소
               </button>
@@ -521,7 +531,7 @@ export function ActiveExamManagementPage({
                 type="button"
                 onClick={() => void runStatusAction(confirmAction)}
                 disabled={isStatusChanging}
-                className={`rounded-xl px-4 py-2.5 text-sm font-black text-white transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                className={`rounded-xl px-4 py-2.5 text-base font-black text-white transition disabled:cursor-not-allowed disabled:opacity-60 ${
                   confirmAction === 'start' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-rose-600 hover:bg-rose-700'
                 }`}
               >
@@ -537,7 +547,7 @@ export function ActiveExamManagementPage({
           <div className="w-full max-w-3xl overflow-hidden rounded-[2rem] bg-white shadow-[0_30px_90px_rgba(15,23,42,0.24)]">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-5">
               <div>
-                <p className="text-sm font-bold text-slate-500">
+                <p className="text-base font-bold text-slate-500">
                   {selectedAlert.category} · {selectedAlert.time}
                 </p>
                 <h3 className="mt-1 text-2xl font-black text-slate-900">{selectedAlert.title}</h3>
@@ -550,16 +560,16 @@ export function ActiveExamManagementPage({
               <div className={`rounded-[1.25rem] border p-5 ${alertToneMap[selectedAlert.tone]}`}>
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-slate-500">감지 사유</p>
+                    <p className="text-base font-bold text-slate-500">감지 사유</p>
                     <p className="mt-2 text-base font-semibold leading-7 text-slate-800">{selectedAlert.reason}</p>
-                    <p className={`mt-3 inline-flex rounded-full px-3 py-1 text-sm font-bold ring-1 ${getConfidenceToneClass(selectedAlert.confidenceText)}`}>{selectedAlert.confidenceText}</p>
+                    <p className={`mt-3 inline-flex rounded-full px-3 py-1 text-base font-bold ring-1 ${getConfidenceToneClass(selectedAlert.confidenceText)}`}>{selectedAlert.confidenceText}</p>
                   </div>
                   <div className="flex shrink-0 justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setPendingAlertVerdict(false)}
                       disabled={updatingAlertVerdict !== null}
-                      className="rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-base font-bold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {updatingAlertVerdict === 'false-positive' ? '처리 중' : '오탐 처리'}
                     </button>
@@ -567,7 +577,7 @@ export function ActiveExamManagementPage({
                       type="button"
                       onClick={() => setPendingAlertVerdict(true)}
                       disabled={updatingAlertVerdict !== null}
-                      className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-bold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-base font-bold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {updatingAlertVerdict === 'confirmed' ? '처리 중' : '부정 확정'}
                     </button>
@@ -595,9 +605,9 @@ export function ActiveExamManagementPage({
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/55 px-6 py-8">
           <div className="w-full max-w-md overflow-hidden rounded-[1.5rem] bg-white shadow-[0_30px_90px_rgba(15,23,42,0.24)]">
             <div className="border-b border-slate-100 px-6 py-5">
-              <p className="text-sm font-bold text-blue-600">판단 변경</p>
-              <h3 className="mt-1 text-xl font-black text-slate-950">{pendingAlertVerdict ? '부정 확정' : '오탐 처리'}로 변경할까요?</h3>
-              <p className="mt-2 text-sm font-semibold leading-6 text-slate-500">
+              <p className="text-base font-bold text-blue-600">판단 변경</p>
+              <h3 className="mt-1 text-xl font-black text-slate-950">{pendingAlertVerdict ? '부정 확정' : '오탐 처리'}로 변경하시겠습니까?</h3>
+              <p className="mt-2 text-base font-semibold leading-6 text-slate-500">
                 {selectedAlert.title} 알림의 처리 상태가 변경됩니다.
               </p>
             </div>
@@ -606,7 +616,7 @@ export function ActiveExamManagementPage({
                 type="button"
                 onClick={() => setPendingAlertVerdict(null)}
                 disabled={updatingAlertVerdict !== null}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-base font-black text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 취소
               </button>
@@ -614,7 +624,7 @@ export function ActiveExamManagementPage({
                 type="button"
                 onClick={() => void resolveSelectedAlert(pendingAlertVerdict)}
                 disabled={updatingAlertVerdict !== null}
-                className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-black text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-xl bg-blue-600 px-4 py-2.5 text-base font-black text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {updatingAlertVerdict ? '처리 중' : '확인'}
               </button>
