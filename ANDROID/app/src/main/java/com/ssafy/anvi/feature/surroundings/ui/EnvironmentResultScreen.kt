@@ -27,17 +27,25 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.ssafy.anvi.R
 import com.ssafy.anvi.core.designsystem.theme.AppColors
-import com.ssafy.anvi.core.designsystem.theme.AppStroke
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
+import com.ssafy.anvi.core.designsystem.theme.AppStroke
 import com.ssafy.anvi.core.designsystem.theme.AppTypographyTokens
 import com.ssafy.anvi.feature.surroundings.model.EnvironmentPrecheckUiState
 import com.ssafy.anvi.feature.surroundings.ui.component.SnapshotWithBoxes
@@ -48,10 +56,13 @@ fun EnvironmentResultScreen(
     onRetake: () -> Unit,
     onNext: () -> Unit,
     onHomeClick: () -> Unit,
+    nextButtonLabel: String = "다음 단계로",
     precheckUiState: EnvironmentPrecheckUiState = EnvironmentPrecheckUiState(),
     onPrecheckErrorDismiss: () -> Unit = {},
 ) {
     LockPortrait()
+
+    var selectedAnalysis by remember { mutableStateOf<SnapshotAnalysis?>(null) }
 
     Box(
         modifier = Modifier
@@ -74,7 +85,7 @@ fun EnvironmentResultScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator(color = AppColors.primary)
                         Text(
-                            text = "촬영된 12장을 분석하고 있어요...",
+                            text = "촬영한 12장을 분석하고 있어요...",
                             modifier = Modifier.padding(top = AppSpacing.lg),
                             style = AppTypographyTokens.bodyMedium,
                             color = AppColors.textPrimary,
@@ -101,7 +112,8 @@ fun EnvironmentResultScreen(
                             analysis = analysis,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(3f / 4f),
+                                .aspectRatio(3f / 4f)
+                                .clickable { selectedAnalysis = analysis },
                         )
                     }
                 }
@@ -116,10 +128,65 @@ fun EnvironmentResultScreen(
 
             ResultFooter(
                 state = state,
+                nextButtonLabel = nextButtonLabel,
                 precheckUiState = precheckUiState,
                 onRetake = onRetake,
                 onNext = onNext,
             )
+        }
+
+        selectedAnalysis?.let { analysis ->
+            SnapshotDetailDialog(
+                analysis = analysis,
+                onDismiss = { selectedAnalysis = null },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SnapshotDetailDialog(
+    analysis: SnapshotAnalysis,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.92f))
+                .clickable(onClick = onDismiss),
+            contentAlignment = Alignment.Center,
+        ) {
+            SnapshotWithBoxes(
+                analysis = analysis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(3f / 4f)
+                    .padding(AppSpacing.xl),
+            )
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(AppSpacing.lg)
+                    .size(AppSpacing.giant)
+                    .background(Color.White.copy(alpha = 0.2f), androidx.compose.foundation.shape.CircleShape)
+                    .clickable(onClick = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "×",
+                    color = Color.White,
+                    fontSize = 22.sp,
+                )
+            }
         }
     }
 }
@@ -154,12 +221,12 @@ private fun ResultHeader(
     val isClean = state.isClean
     val title = when {
         state.isAnalyzing && state.analyses.isEmpty() -> "분석 중"
-        isClean -> "시험 환경에 적합합니다."
-        violated > 0 -> "부정행위 의심 물체가 감지되었습니다."
+        isClean -> "시험 환경이 적합합니다"
+        violated > 0 -> "부정행위 의심 물체가 감지되었습니다"
         else -> "분석 결과"
     }
     val subtitle = when {
-        state.isAnalyzing && state.analyses.isEmpty() -> "잠시만 기다려 주세요."
+        state.isAnalyzing && state.analyses.isEmpty() -> "잠시만 기다려 주세요"
         total == 0 -> ""
         isClean -> "12장 모두 통과 - 다음 단계로 진행할 수 있어요"
         else -> "총 ${total}장 중 ${violated}장에 의심 물체 감지"
@@ -234,13 +301,14 @@ private fun ResultHomeActionButton(
 @Composable
 private fun ResultFooter(
     state: EnvironmentResultUiState,
+    nextButtonLabel: String,
     precheckUiState: EnvironmentPrecheckUiState,
     onRetake: () -> Unit,
     onNext: () -> Unit,
 ) {
     val canProceed = state.isClean && !state.isAnalyzing && !precheckUiState.isSaving
     val hasViolation = state.violatedSnapshots > 0
-    val nextLabel = if (precheckUiState.isSaving) "저장 중..." else "다음 단계"
+    val nextLabel = if (precheckUiState.isSaving) "저장 중..." else nextButtonLabel
 
     if (hasViolation) {
         Row(
@@ -262,7 +330,7 @@ private fun ResultFooter(
                 ),
             ) {
                 Text(
-                    text = "재촬영",
+                    text = "재촬용",
                     style = AppTypographyTokens.bodyMedium,
                     color = Color.White,
                     textAlign = TextAlign.Center,

@@ -24,8 +24,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppElevation
 import com.ssafy.anvi.core.designsystem.theme.AppRadius
@@ -39,25 +41,33 @@ private const val EVIDENCE_DIR_NAME = "proctoring_evidence"
 @Composable
 fun ExamEndScreen(
     modifier: Modifier = Modifier,
+    message: String = "응시가 종료되었습니다.",
+    isAppExit: Boolean = false,
     onHomeClick: () -> Unit
 ) {
     BackHandler(onBack = onHomeClick)
 
     val context = LocalContext.current
+    val isPreview = LocalInspectionMode.current
+    val cardContainerColor = if (isAppExit) AppColors.errorContainer else AppColors.successContainer
+    val cardTextColor = if (isAppExit) AppColors.errorText else AppColors.successText
 
-    // 진입 시 LocalFileEvidenceSink 가 저장한 evidence 파일 수를 세어 사용자에게 한 번 알림.
-    // 백엔드 미정 상태이므로 "저장 완료" 정도 피드백만 — 추후 HttpEvidenceSink 도입 시 flush 호출 위치.
-    LaunchedEffect(Unit) {
+    LaunchedEffect(isPreview) {
+        if (isPreview) return@LaunchedEffect
+
         val dir = File(context.filesDir, EVIDENCE_DIR_NAME)
         val jsonCount = if (dir.exists()) {
-            dir.listFiles { f -> f.extension == "json" }?.size ?: 0
-        } else 0
-        val msg = if (jsonCount > 0) {
-            "응시 데이터 저장 완료 ($jsonCount 건)"
+            dir.listFiles { file -> file.extension == "json" }?.size ?: 0
         } else {
-            "응시 데이터 저장 완료"
+            0
         }
-        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+
+        val toastMessage = if (jsonCount > 0) {
+            "로컬 증거 데이터 저장 완료 (${jsonCount}건)"
+        } else {
+            "로컬 증거 데이터 저장 완료"
+        }
+        Toast.makeText(context, toastMessage, Toast.LENGTH_LONG).show()
     }
 
     Column(
@@ -79,7 +89,7 @@ fun ExamEndScreen(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(AppRadius.xxl),
-            colors = CardDefaults.cardColors(containerColor = AppColors.successContainer),
+            colors = CardDefaults.cardColors(containerColor = cardContainerColor),
             elevation = CardDefaults.cardElevation(defaultElevation = AppElevation.xxl)
         ) {
             Box(
@@ -93,14 +103,14 @@ fun ExamEndScreen(
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
                 ) {
                     Text(
-                        text = "✓ 시험이 종료되었습니다",
-                        color = AppColors.successText,
+                        text = message,
+                        color = cardTextColor,
                         style = AppTypographyTokens.bodyStrong.copy(fontWeight = FontWeight.Bold),
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "응시 결과가 안전하게 저장되었습니다",
-                        color = AppColors.successText,
+                        text = "로컬 결과 데이터가 안전하게 저장되었습니다.",
+                        color = cardTextColor,
                         style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Normal),
                         textAlign = TextAlign.Center
                     )
@@ -111,7 +121,7 @@ fun ExamEndScreen(
         Spacer(modifier = Modifier.height(AppSpacing.section))
 
         Text(
-            text = "부정행위 여부는 관리자 검토 후\n최종 확정됩니다.",
+            text = "부정행위 여부는 관리자 검토 후 최종 확정됩니다.",
             color = AppColors.textPrimary,
             style = AppTypographyTokens.bodyMedium.copy(fontWeight = FontWeight.Normal),
             modifier = Modifier.fillMaxWidth(),
@@ -141,4 +151,30 @@ fun ExamEndScreen(
             )
         }
     }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFFFFFFF, widthDp = 412, heightDp = 915)
+@Composable
+private fun ExamEndScreenPreview() {
+    ExamEndScreen(
+        message = "응시가 종료되었습니다.",
+        isAppExit = false,
+        onHomeClick = {}
+    )
+}
+
+@Preview(
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    widthDp = 412,
+    heightDp = 915,
+    name = "Ended By App Exit"
+)
+@Composable
+private fun ExamEndScreenAppExitPreview() {
+    ExamEndScreen(
+        message = "시험 중 앱을 이탈하여 응시가 종료되었습니다.",
+        isAppExit = true,
+        onHomeClick = {}
+    )
 }

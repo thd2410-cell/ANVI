@@ -1,23 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
+  getDetectionLogDetail,
   getDetectionLogs,
   getExamDashboard,
+  getExamDetail,
   getExamExaminees,
   getExamStatusHistory,
+  getExamineeDashboard,
   subscribeExamEvents,
+  type DetectionLogDetailResponse,
   type DetectionLogInfoResponse,
   type ExamDashboardResponse,
   type ExamExamineeInfoResponse,
   type ExamStatusHistoryResponse,
   type ExamSseEvent
 } from '@shared/api';
+import { getVlmDisplayContent } from '@shared/utils/vlm';
 import type { AppExam } from '@shared/types/admin-mock';
 
 import type { ActiveExamAlert, ActiveExamCandidateRow, ActiveExamManagementData } from './types';
 
 const EXAMINEE_PAGE_SIZE = 100;
 const MAX_EXAMINEE_PAGES = 20;
+const DEVICE_STATUS_BATCH_SIZE = 8;
 const LIVE_REFRESH_DELAY_MS = 350;
 
 export function useActiveExamManagementData(exam?: AppExam | null) {
@@ -42,14 +48,20 @@ export function useActiveExamManagementData(exam?: AppExam | null) {
       }
 
       try {
-        const [dashboard, examinees, detectionLogs, statusHistory] = await Promise.all([
+        const [dashboard, examinees, detectionLogs, statusHistory, examDetail] = await Promise.all([
           getExamDashboard(examId),
           loadExamExaminees(examId),
           getDetectionLogs({ examId, verdict: 'pending', page: 0, size: 20 }),
-          getExamStatusHistory(examId)
+          getExamStatusHistory(examId),
+          getExamDetail(examId).catch(() => null)
         ]);
 
-        setData(buildLiveData(dashboard, examinees, detectionLogs.logs, statusHistory, exam, sourceLabel));
+        const [detectionDetailByLogId, examineesWithDeviceStatus] = await Promise.all([
+          loadDetectionLogDetailMap(detectionLogs.logs),
+          loadExamineeDeviceStatuses(examinees)
+        ]);
+
+        setData(buildLiveData(dashboard, examineesWithDeviceStatus, detectionLogs.logs, detectionDetailByLogId, statusHistory, examDetail?.durationMinutes, exam, sourceLabel));
         setLoadError(false);
       } catch {
         setLoadError(true);
@@ -116,6 +128,43 @@ async function loadExamExaminees(examId: string) {
   return examinees;
 }
 
+async function loadExamineeDeviceStatuses(examinees: ExamExamineeInfoResponse[]) {
+  const enriched: ExamExamineeInfoResponse[] = [];
+
+  for (let index = 0; index < examinees.length; index += DEVICE_STATUS_BATCH_SIZE) {
+    const batch = examinees.slice(index, index + DEVICE_STATUS_BATCH_SIZE);
+    const results = await Promise.allSettled(
+      batch.map(async (examinee) => {
+        const dashboard = await getExamineeDashboard(examinee.examineeId);
+        return {
+          ...examinee,
+          deviceConnectionStatus: dashboard.examinee.deviceConnectionStatus
+        };
+      })
+    );
+
+    results.forEach((result, resultIndex) => {
+      enriched.push(result.status === 'fulfilled' ? result.value : batch[resultIndex]);
+    });
+  }
+
+  return enriched;
+}
+
+async function loadDetectionLogDetailMap(detectionLogs: DetectionLogInfoResponse[]) {
+  const logsNeedingDetail = detectionLogs.filter((log) => !log.vlmResult);
+  const results = await Promise.allSettled(logsNeedingDetail.map(async (log) => [log.logId, await getDetectionLogDetail(log.logId)] as const));
+  const detailByLogId = new Map<number, DetectionLogDetailResponse>();
+
+  results.forEach((result) => {
+    if (result.status === 'fulfilled') {
+      detailByLogId.set(result.value[0], result.value[1]);
+    }
+  });
+
+  return detailByLogId;
+}
+
 function handleLiveEvent(_event: ExamSseEvent, scheduleRefresh: (sourceLabel?: string) => void) {
   scheduleRefresh('Live API');
 }
@@ -124,16 +173,22 @@ function buildLiveData(
   dashboard: ExamDashboardResponse,
   examinees: ExamExamineeInfoResponse[],
   detectionLogs: DetectionLogInfoResponse[],
+  detectionDetailByLogId: Map<number, DetectionLogDetailResponse>,
   statusHistory: ExamStatusHistoryResponse,
+  durationMinutesFromDetail: number | null | undefined,
   fallbackExam: AppExam | null | undefined,
   sourceLabel: string
 ): ActiveExamManagementData {
   const examineeById = new Map(examinees.map((examinee) => [examinee.examineeId, examinee]));
   const start = dashboard.exam.scheduledStart;
   const end = dashboard.exam.scheduledEnd;
-  const durationMinutes = getDurationMinutes(start, end);
+  const durationMinutes = normalizeDurationMinutes(durationMinutesFromDetail) ?? getDurationMinutes(start, end);
   const actualStartedAt = getStatusChangedAt(statusHistory, 'EXM_PRG');
   const actualEndAt = actualStartedAt ? addMinutes(actualStartedAt, durationMinutes) : null;
+  const disconnectedLikeCandidateCount = countDisconnectedCandidates(examinees);
+  const extraDisconnectedCount = Math.max(0, disconnectedLikeCandidateCount - dashboard.examineeCounts.disconnected);
+  const connectedCount = Math.max(0, dashboard.examineeCounts.connected - extraDisconnectedCount);
+  const disconnectedCount = Math.max(dashboard.examineeCounts.disconnected, disconnectedLikeCandidateCount);
 
   return {
     examLabel: dashboard.exam.title,
@@ -145,13 +200,13 @@ function buildLiveData(
     sourceLabel,
     stats: [
       { label: '전체 응시자', value: dashboard.examineeCounts.total, tone: 'primary' },
-      { label: '접속 중', value: dashboard.examineeCounts.connected, tone: 'success' },
+      { label: '접속 중', value: connectedCount, tone: 'success' },
       { label: '부정행위', value: dashboard.detectionCounts.cheating, tone: 'danger' },
       { label: '의심행동', value: dashboard.detectionCounts.suspicious, tone: 'warning' },
-      { label: '연결 끊김', value: dashboard.examineeCounts.disconnected, tone: 'muted' }
+      { label: '연결 끊김', value: disconnectedCount, tone: 'muted' }
     ],
     candidates: examinees.map(mapCandidateRow),
-    alerts: detectionLogs.map((log) => mapAlert(log, examineeById.get(log.examineeId)))
+    alerts: detectionLogs.map((log) => mapAlert(log, examineeById.get(log.examineeId), detectionDetailByLogId.get(log.logId)))
   };
 }
 
@@ -159,7 +214,7 @@ function mapCandidateRow(examinee: ExamExamineeInfoResponse, index: number): Act
   const cheatingCount = examinee.detectionStats.cheating;
   const suspiciousCount = examinee.detectionStats.suspicious;
   const detectionCount = cheatingCount + suspiciousCount;
-  const status = getCandidateStatus(examinee.currentStatus, cheatingCount, suspiciousCount);
+  const status = getCandidateStatus(examinee.currentStatus, examinee.deviceConnectionStatus, cheatingCount, suspiciousCount);
 
   return {
     id: String(index + 1).padStart(2, '0'),
@@ -172,26 +227,61 @@ function mapCandidateRow(examinee: ExamExamineeInfoResponse, index: number): Act
   };
 }
 
-function mapAlert(log: DetectionLogInfoResponse, examinee?: ExamExamineeInfoResponse): ActiveExamAlert {
+function mapAlert(log: DetectionLogInfoResponse, examinee?: ExamExamineeInfoResponse, detail?: DetectionLogDetailResponse): ActiveExamAlert {
   const candidateName = examinee?.name ?? `응시자 #${log.examineeId}`;
   const scenario = formatScenario(log.vlmScenario);
+  const vlmContent = getVlmDisplayContent(log.vlmResult ?? detail?.vlmResult, scenario);
   const isCheating = log.detectionType === 'CHEATING';
 
   return {
     id: `log-${log.logId}`,
+    logId: log.logId,
     candidateId: String(log.examineeId),
     candidateName,
     category: isCheating ? '부정행위' : '의심행동',
-    title: `${candidateName} - ${scenario}`,
-    reason: `실시간 감지 로그가 접수되었습니다. 로그 ID ${log.logId}를 확인하세요.`,
-    imageUrl: log.imageUrl ?? '',
+    title: `${candidateName} - ${vlmContent.title}`,
+    reason: vlmContent.description || vlmContent.title,
+    imageUrl: detail?.imageUrl ?? log.imageUrl ?? '',
     confidenceText: formatConfidence(log.confidence),
     time: formatClock(log.detectedAt, ''),
     tone: isCheating ? 'danger' : 'warning'
   };
 }
 
-function getCandidateStatus(currentStatus: string, cheatingCount: number, suspiciousCount: number) {
+function normalizeStatusCode(status: string | null | undefined) {
+  return String(status ?? '').trim().toUpperCase();
+}
+
+function isDeviceDisconnectedStatus(status: string | null | undefined) {
+  const normalized = normalizeStatusCode(status);
+  return normalized.includes('DISCONNECTED') || normalized.includes('DEV_DIS') || normalized.includes('DEV_CMP') || normalized.includes('COMPLETED');
+}
+
+function isDeviceConnectedStatus(status: string | null | undefined) {
+  const normalized = normalizeStatusCode(status);
+  return !isDeviceDisconnectedStatus(status) && (normalized.includes('CONNECTED') || normalized.includes('DEV_CON'));
+}
+
+function isDisconnectedCandidate(examinee: ExamExamineeInfoResponse) {
+  const normalized = normalizeStatusCode(examinee.currentStatus);
+  return isDeviceDisconnectedStatus(examinee.deviceConnectionStatus) || normalized.includes('DISCONNECTED') || normalized.includes('TKR_DIS') || normalized.includes('DEV_DIS') || normalized.includes('DEV_CMP');
+}
+
+function countDisconnectedCandidates(examinees: ExamExamineeInfoResponse[]) {
+  return examinees.filter(isDisconnectedCandidate).length;
+}
+
+function getCandidateStatus(currentStatus: string, deviceConnectionStatus: string | null | undefined, cheatingCount: number, suspiciousCount: number) {
+  const normalized = normalizeStatusCode(currentStatus);
+
+  if (isDeviceDisconnectedStatus(deviceConnectionStatus)) {
+    return { label: '연결 끊김', tone: 'muted' as const };
+  }
+
+  if (isDeviceConnectedStatus(deviceConnectionStatus)) {
+    return { label: '접속 중', tone: 'success' as const };
+  }
+
   if (cheatingCount > 0) {
     return { label: '부정', tone: 'danger' as const, count: `${cheatingCount}건` };
   }
@@ -200,7 +290,9 @@ function getCandidateStatus(currentStatus: string, cheatingCount: number, suspic
     return { label: '의심', tone: 'warning' as const, count: `${suspiciousCount}건` };
   }
 
-  const normalized = currentStatus.toUpperCase();
+  if (normalized.includes('DISCONNECTED') || normalized.includes('TKR_DIS') || normalized.includes('DEV_DIS') || normalized.includes('DEV_CMP')) {
+    return { label: '연결 끊김', tone: 'muted' as const };
+  }
   if (normalized.includes('CONNECTED') || normalized.includes('TKR_CON')) {
     return { label: '접속 중', tone: 'success' as const };
   }
@@ -209,9 +301,6 @@ function getCandidateStatus(currentStatus: string, cheatingCount: number, suspic
   }
   if (normalized.includes('ABSENT') || normalized.includes('TKR_ABS')) {
     return { label: '결시', tone: 'muted' as const };
-  }
-  if (normalized.includes('DISCONNECTED') || normalized.includes('TKR_DIS')) {
-    return { label: '연결 끊김', tone: 'muted' as const };
   }
 
   return { label: '대기', tone: 'muted' as const };
@@ -235,6 +324,15 @@ function getDurationMinutes(startIso: string, endIso: string) {
   }
 
   return Math.max(1, Math.round((endTime - startTime) / 60_000));
+}
+
+function normalizeDurationMinutes(durationMinutes: unknown) {
+  const numericDuration = typeof durationMinutes === 'number' ? durationMinutes : Number(durationMinutes);
+  if (!Number.isFinite(numericDuration) || numericDuration <= 0) {
+    return null;
+  }
+
+  return Math.max(1, Math.round(numericDuration));
 }
 
 function getStatusChangedAt(statusHistory: ExamStatusHistoryResponse, code: string) {

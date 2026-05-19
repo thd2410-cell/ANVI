@@ -32,6 +32,7 @@ public class GlobalResponseHandler implements ResponseBodyAdvice<Object> {
         String path = extractPath(request);
 
         if(isSwaggerPath(path)) return body;
+        if(isSseResponse(path, selectedContentType)) return body;
         if(body instanceof ApiResponse<?>) return body;
         if(body instanceof ResponseEntity<?> responseEntity) {
             Object responseBody = responseEntity.getBody();
@@ -62,5 +63,10 @@ public class GlobalResponseHandler implements ResponseBodyAdvice<Object> {
 
     private boolean isSwaggerPath(String path) {
         return path.startsWith("/swagger-ui") || path.startsWith("/v3/api-docs");
+    }
+
+    private boolean isSseResponse(String path, MediaType selectedContentType) {
+        return path.endsWith("/events")
+                || (selectedContentType != null && MediaType.TEXT_EVENT_STREAM.includes(selectedContentType));
     }
 }

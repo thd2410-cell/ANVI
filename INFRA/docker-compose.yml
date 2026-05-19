@@ -170,6 +170,42 @@ services:
     networks:
       - anvi-net
 
+  # 4. Prometheus (metric 수집)
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    container_name: anvi-prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=14d'
+      - '--web.external-url=https://anvi.info/prometheus/'
+      - '--web.route-prefix=/'
+    networks:
+      - anvi-net
+    restart: unless-stopped
+
+  # 5. Grafana (대시보드)
+  grafana:
+    image: grafana/grafana:11.1.0
+    container_name: anvi-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_SERVER_ROOT_URL: https://anvi.info/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    networks:
+      - anvi-net
+    restart: unless-stopped
+
   # apk 용 러너
   gitlab-runner-android:
     image: gitlab/gitlab-runner:latest
@@ -204,3 +240,5 @@ volumes:
   redis_sentinel_1_data:
   redis_sentinel_2_data:
   redis_sentinel_3_data:
+  prometheus_data:
+  grafana_data:

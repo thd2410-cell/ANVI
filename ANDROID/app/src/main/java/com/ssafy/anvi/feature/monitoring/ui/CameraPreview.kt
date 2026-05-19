@@ -199,12 +199,16 @@ fun CameraPreview(
                             latestFrameHolder[0] = bitmap
 
                             // YOLO 결과 좌표는 회전 후 frame 기준 — 90/270° 회전이면 가로·세로가 바뀜.
-                            val rotated = if (rotationDegrees == 90 || rotationDegrees == 270) {
-                                IntSize(bitmap.height, bitmap.width)
+                            val rotatedW = if (rotationDegrees == 90 || rotationDegrees == 270) bitmap.height else bitmap.width
+                            val rotatedH = if (rotationDegrees == 90 || rotationDegrees == 270) bitmap.width else bitmap.height
+                            // ObjectDetector 가 모델 입력을 항상 landscape (w >= h) 로 강제하므로
+                            // frameSize 도 같은 기준으로 정규화 — bbox 좌표 매핑이 어긋나지 않게.
+                            val landscape = if (rotatedW >= rotatedH) {
+                                IntSize(rotatedW, rotatedH)
                             } else {
-                                IntSize(bitmap.width, bitmap.height)
+                                IntSize(rotatedH, rotatedW)
                             }
-                            if (frameSize != rotated) frameSize = rotated
+                            if (frameSize != landscape) frameSize = landscape
 
                             objectDetector.detect(bitmap, rotationDegrees)
 

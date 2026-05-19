@@ -41,6 +41,12 @@ class ProctoringPipeline(
     private val _state = MutableStateFlow(ProctoringPipelineState())
     val state: StateFlow<ProctoringPipelineState> = _state.asStateFlow()
 
+    // 응시자×클래스 단위 단발성 보고 — 같은 className 의 후속 detection 은
+    // VLM/Blur/sink 호출 자체를 스킵해 GPU/배터리/Mutex 점유 시간 모두 절약.
+    // sink.send 성공 직후에만 등록 — 실패한 시도는 다음 detection 에서 재시도되어야 함.
+    // 인스턴스(=시험 세션) 수명 동안만 유지. mutex 보호 하에서만 접근.
+    private val reportedClasses = mutableSetOf<String>()
+
     /**
      * @param frame 부정 의심 시점의 카메라 프레임 (원본). 호출자가 회전 보정 후 전달 권장.
      * @param detection YOLO 감지 결과 1건
@@ -58,6 +64,17 @@ class ProctoringPipeline(
             return@withContext null
         }
         try {
+            // 이미 서버로 보고된 className 이면 VLM/Blur/sink 모두 스킵.
+            // CameraPreview 의 triggeredThreats 는 객체가 화면에서 사라지면 리셋되어
+            // 같은 className 이 반복 트리거될 수 있는데, 그때마다 VLM 1~3초가 낭비됐었음.
+            if (detection.className in reportedClasses) {
+                _state.update {
+                    it.copy(skippedAlreadyReported = it.skippedAlreadyReported + 1)
+                }
+                Log.d(TAG, "skip — already reported class=${detection.className}")
+                return@withContext null
+            }
+
             _state.update {
                 it.copy(
                     stage = Stage.PROCESSING,
@@ -123,41 +140,39 @@ class ProctoringPipeline(
             }
 
             _state.update { it.copy(stage = Stage.SENDING, lastEvidence = evidence) }
-            // "부정 아님" 판정은 감독관에게 보낼 evidence 가 아님 → sink 스킵
-            val shouldSend = evidence.judgement?.isCheating ?: true
-            if (shouldSend) {
-                val crashlytics = FirebaseCrashlytics.getInstance()
-                crashlytics.log(
-                    "ProctoringPipeline sink.send → class=${detection.className} " +
-                        "judgement=${evidence.judgement?.category} confidence=${evidence.judgement?.confidence}"
-                )
-                val sinkResult = runCatching { sink.send(evidence) }
-                sinkResult.onFailure { e ->
-                    Log.e(TAG, "Sink failed", e)
-                    crashlytics.log("ProctoringPipeline sink.send FAILED: ${e.message}")
-                    crashlytics.recordException(e)
+            // VLM 판정과 무관하게 항상 서버 전송 — VLM 오판으로 진짜 부정행위 증거가 누락되는
+            // 것을 막기 위해 감독관 측에서 직접 확인할 수 있도록. 종류(CHEATING/SUSPICIOUS) 분류는
+            // HttpEvidenceSink.toDto 에서 판단.
+            val crashlytics = FirebaseCrashlytics.getInstance()
+            crashlytics.log(
+                "ProctoringPipeline sink.send → class=${detection.className} " +
+                    "judgement=${evidence.judgement?.category} confidence=${evidence.judgement?.confidence}"
+            )
+            val sinkResult = runCatching { sink.send(evidence) }
+            sinkResult.onFailure { e ->
+                Log.e(TAG, "Sink failed", e)
+                crashlytics.log("ProctoringPipeline sink.send FAILED: ${e.message}")
+                crashlytics.recordException(e)
+            }
+            _state.update { current ->
+                if (sinkResult.isSuccess) {
+                    // 성공한 className 만 dedup 집합에 등록 — 실패는 다음 detection 에서 재시도.
+                    reportedClasses.add(detection.className)
+                    crashlytics.setCustomKey(KEY_SINK_SUCCESS, current.sentCount + 1)
+                    current.copy(
+                        stage = Stage.IDLE,
+                        sentCount = current.sentCount + 1,
+                        lastSinkError = null,
+                    )
+                } else {
+                    val msg = sinkResult.exceptionOrNull()?.message.orEmpty()
+                    crashlytics.setCustomKey(KEY_SINK_FAIL, current.failCount + 1)
+                    current.copy(
+                        stage = Stage.IDLE,
+                        failCount = current.failCount + 1,
+                        lastSinkError = msg,
+                    )
                 }
-                _state.update { current ->
-                    if (sinkResult.isSuccess) {
-                        crashlytics.setCustomKey(KEY_SINK_SUCCESS, current.sentCount + 1)
-                        current.copy(
-                            stage = Stage.IDLE,
-                            sentCount = current.sentCount + 1,
-                            lastSinkError = null,
-                        )
-                    } else {
-                        val msg = sinkResult.exceptionOrNull()?.message.orEmpty()
-                        crashlytics.setCustomKey(KEY_SINK_FAIL, current.failCount + 1)
-                        current.copy(
-                            stage = Stage.IDLE,
-                            failCount = current.failCount + 1,
-                            lastSinkError = msg,
-                        )
-                    }
-                }
-            } else {
-                Log.d(TAG, "skip sink — judgement=부정 아님 (confidence=${evidence.judgement.confidence})")
-                _state.update { it.copy(stage = Stage.IDLE, skippedNotCheating = it.skippedNotCheating + 1) }
             }
             evidence
         } finally {
@@ -210,7 +225,7 @@ data class ProctoringPipelineState(
     val failCount: Int = 0,
     val lastSinkError: String? = null,
     val skippedDueToBusy: Int = 0,
-    val skippedNotCheating: Int = 0,
+    val skippedAlreadyReported: Int = 0,
 )
 
 enum class Stage { IDLE, PROCESSING, SENDING }

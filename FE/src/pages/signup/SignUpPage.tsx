@@ -23,10 +23,10 @@ export function SignUpPage({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 lg:h-screen lg:overflow-hidden">
-      <div className="grid min-h-screen w-full grid-cols-1 lg:h-screen lg:grid-cols-[minmax(0,1fr)_auto]">
-        <section className="flex min-h-screen flex-col bg-white px-6 py-6 sm:px-10 lg:h-screen lg:px-12">
-          <div className="flex shrink-0 flex-col items-start gap-6">
+    <div className="login-page text-slate-900">
+      <div className="login-stage">
+        <section className="login-pane login-pane--form bg-white">
+          <div className="login-auth-header flex shrink-0 flex-col items-start gap-6">
             <button type="button" onClick={onBack}>
               <img src="/images/anvi_logoname.png" alt="ANVI" className="h-10 w-auto object-contain" />
             </button>
@@ -36,14 +36,14 @@ export function SignUpPage({
             </button>
           </div>
 
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto py-6 sm:py-8">
-            <div className="w-full max-w-xl">
-              <div className="mb-9">
+          <div className="login-form-body">
+            <div className="login-form-panel w-full max-w-[560px]">
+              <div className="mb-6">
                 <h1 className="text-4xl font-bold tracking-[-0.01em] text-slate-950">회원가입</h1>
               </div>
 
               <form
-                className="space-y-5"
+                className="space-y-3"
                 autoComplete="off"
                 onSubmit={(event) => {
                   event.preventDefault();
@@ -93,7 +93,7 @@ export function SignUpPage({
                   />
                 </label>
 
-                <div className="grid gap-5 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block">
                     <span className="block text-base font-semibold text-slate-700">비밀번호</span>
                     <input
@@ -121,7 +121,7 @@ export function SignUpPage({
                 </div>
                 {passwordError ? <p className="text-sm font-medium text-red-600">{passwordError}</p> : null}
 
-                <div className="grid gap-5 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block">
                     <span className="block text-base font-semibold text-slate-700">이름</span>
                     <input
@@ -155,7 +155,7 @@ export function SignUpPage({
 
                 <button
                   type="submit"
-                  className="mt-7 w-full rounded-lg bg-[#006FE6] py-4 text-base font-bold text-white shadow-[0_10px_24px_rgba(0,111,230,0.24)] transition hover:bg-[#005BC4] disabled:cursor-not-allowed disabled:opacity-70"
+                  className="mt-4 w-full rounded-lg bg-[#006FE6] py-4 text-base font-bold text-white shadow-[0_10px_24px_rgba(0,111,230,0.24)] transition hover:bg-[#005BC4] disabled:cursor-not-allowed disabled:opacity-70"
                   disabled={isSubmitting}
                 >
                   {isSubmitting ? '가입 중...' : '가입하기'}
@@ -174,11 +174,11 @@ export function SignUpPage({
           <p className="shrink-0 text-xs text-slate-400">© 2026 ANVI. All rights reserved.</p>
         </section>
 
-        <aside className="flex items-center justify-center overflow-hidden px-6 pb-8 lg:h-screen lg:min-h-0 lg:justify-end lg:px-0 lg:py-4 lg:pr-4">
+        <aside className="login-pane login-pane--visual bg-white">
           <img
             src="/images/login-right-photo-ver6.png?v=6"
             alt="AI 시험 감독 서비스 소개"
-            className="h-auto w-full max-w-[720px] rounded-[1.5rem] object-contain lg:h-[calc(100vh-2rem)] lg:w-auto lg:max-w-full"
+            className="login-visual-image"
           />
         </aside>
       </div>

@@ -179,19 +179,37 @@ class ObjectDetector(
     fun detectBlocking(bitmap: Bitmap, rotationDegrees: Int): List<DetectionResult> {
         if (interpreter == null) return emptyList()
 
-        // 기기 센서 방향에 맞춰 프레임 회전 각도 보정 (가로/세로 모드 대응)
-        val matrix = android.graphics.Matrix().apply {
+        // 1) 기기 센서 방향에 맞춰 프레임 회전 각도 보정.
+        val rotationMatrix = android.graphics.Matrix().apply {
             postRotate(rotationDegrees.toFloat())
         }
-        val rotatedBitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
-        
+        val sensorRotated = Bitmap.createBitmap(
+            bitmap, 0, 0, bitmap.width, bitmap.height, rotationMatrix, true
+        )
+
+        // 2) 모델 입력은 항상 landscape (w >= h) 로 강제.
+        //    CameraX 의 rotationDegrees 는 ImageAnalysis 바인딩 시점의 display rotation 기준이라
+        //    디바이스 자연 방향 / 액티비티 회전 타이밍에 따라 portrait 결과를 만들 수 있다.
+        //    YOLO 는 landscape 분포로 학습되어 있어 portrait 입력이면 탐지 정확도가 무너진다.
+        //    여기서 한 번 더 정규화 — UI/PreviewView 와 무관하게 모델 입력만 landscape 고정.
+        val landscapeBitmap = if (sensorRotated.width >= sensorRotated.height) {
+            sensorRotated
+        } else {
+            val toLandscape = android.graphics.Matrix().apply { postRotate(90f) }
+            val rotated = Bitmap.createBitmap(
+                sensorRotated, 0, 0, sensorRotated.width, sensorRotated.height, toLandscape, true
+            )
+            if (sensorRotated !== bitmap) sensorRotated.recycle()
+            rotated
+        }
+
         // 비율을 유지하는 정사각형 Letterbox 패딩 생성 (비율 찌그러짐 방지)
         val targetSize = 640
-        val scale = minOf(targetSize.toFloat() / rotatedBitmap.width, targetSize.toFloat() / rotatedBitmap.height)
-        val scaledWidth = (rotatedBitmap.width * scale).toInt()
-        val scaledHeight = (rotatedBitmap.height * scale).toInt()
+        val scale = minOf(targetSize.toFloat() / landscapeBitmap.width, targetSize.toFloat() / landscapeBitmap.height)
+        val scaledWidth = (landscapeBitmap.width * scale).toInt()
+        val scaledHeight = (landscapeBitmap.height * scale).toInt()
 
-        val scaledBitmap = Bitmap.createScaledBitmap(rotatedBitmap, scaledWidth, scaledHeight, true)
+        val scaledBitmap = Bitmap.createScaledBitmap(landscapeBitmap, scaledWidth, scaledHeight, true)
         val paddedBitmap = Bitmap.createBitmap(targetSize, targetSize, Bitmap.Config.ARGB_8888)
 
         val canvas = android.graphics.Canvas(paddedBitmap)
@@ -249,10 +267,10 @@ class ObjectDetector(
                 val paddedXMax = boxData[2] * targetSize
                 val paddedYMax = boxData[3] * targetSize
 
-                val originalXMin = ((paddedXMin - leftPadding) / scale) / rotatedBitmap.width
-                val originalYMin = ((paddedYMin - topPadding) / scale) / rotatedBitmap.height
-                val originalXMax = ((paddedXMax - leftPadding) / scale) / rotatedBitmap.width
-                val originalYMax = ((paddedYMax - topPadding) / scale) / rotatedBitmap.height
+                val originalXMin = ((paddedXMin - leftPadding) / scale) / landscapeBitmap.width
+                val originalYMin = ((paddedYMin - topPadding) / scale) / landscapeBitmap.height
+                val originalXMax = ((paddedXMax - leftPadding) / scale) / landscapeBitmap.width
+                val originalYMax = ((paddedYMax - topPadding) / scale) / landscapeBitmap.height
 
                 results.add(
                     DetectionResult(

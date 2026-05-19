@@ -33,7 +33,7 @@ public class GlobalResponseHandler implements ResponseBodyAdvice<Object> {
                                   ServerHttpResponse response) {
         String path = extractPath(request);
 
-        if(isSwaggerPath(path)) return body;
+        if(isSwaggerPath(path) || isActuatorPath(path)) return body;
         if(body instanceof ApiResponse<?>) return body;
         if(body instanceof ResponseEntity<?> responseEntity) {
             Object responseBody = responseEntity.getBody();
@@ -64,5 +64,8 @@ public class GlobalResponseHandler implements ResponseBodyAdvice<Object> {
 
     private boolean isSwaggerPath(String path) {
         return path.startsWith("/swagger-ui") || path.startsWith("/v3/api-docs");
+    }
+    private boolean isActuatorPath(String path) {
+        return path.startsWith("/actuator");
     }
 }

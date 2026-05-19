@@ -30,68 +30,84 @@ class VlmInferenceEngine(private val context: Context) {
     val isReady: Boolean get() = engine != null
 
     /**
-     * 모델 초기화 메소드
+     * 모델 초기화 — visionBackend GPU 우선 시도 후 실패 시 CPU 로 fallback.
+     *
+     * S22 Ultra 등에서 Adreno GPU driver / LiteRT-LM op 호환성 이슈로 GPU 초기화가 실패한
+     * 사례가 발생함 (#S14P31S301-470 관련). GPU 가 안 되더라도 CPU 로라도 VLM 을 살려서
+     * 감독 파이프라인 자체가 죽지 않게 보호. CPU vision 은 2~5배 느리지만 호환성 100%.
+     *
+     * text backend 는 이미 CPU 라 fallback 대상 아님.
      */
     suspend fun initialize() {
         if (engine != null) return // 이미 초기화되었다면 중복 로드 방지
 
         withContext(Dispatchers.IO) {
             val crashlytics = FirebaseCrashlytics.getInstance()
-            try {
-                val modelName = "gemma-4-E2B-it.litertlm"
+            val modelName = "gemma-4-E2B-it.litertlm"
 
-                // 우선순위:
-                //   1. filesDir (정상 다운로드 경로 — 최초 1회 ModelDownloader 가 채움)
-                //   2. /data/local/tmp (개발용 fallback — 앱 uninstall/재설치 사이클에 보존됨)
-                //      adb push gemma-4-E2B-it.litertlm /data/local/tmp/ 한 번만 해두면
-                //      재빌드로 filesDir 가 wipe 되어도 다운로드 재실행 없이 즉시 사용 가능
-                val internalFile = File(context.filesDir, modelName)
-                val tmpFile = File("/data/local/tmp", modelName)
-                val modelFile = when {
-                    internalFile.exists() -> internalFile
-                    tmpFile.exists() && tmpFile.canRead() -> {
-                        Log.e(TAG, "filesDir 에 모델 없음 — /data/local/tmp 에서 직접 사용 (개발 fallback)")
-                        tmpFile
-                    }
-                    else -> {
-                        Log.e(TAG, "에러: 모델 파일이 존재하지 않습니다. (filesDir/${modelName} 또는 /data/local/tmp/${modelName})")
-                        crashlytics.log("VLM init aborted — model file missing")
-                        crashlytics.setCustomKey(KEY_VLM_READY, false)
-                        return@withContext
-                    }
+            // 우선순위:
+            //   1. filesDir (정상 다운로드 경로 — 최초 1회 ModelDownloader 가 채움)
+            //   2. /data/local/tmp (개발용 fallback — 앱 uninstall/재설치 사이클에 보존됨)
+            //      adb push gemma-4-E2B-it.litertlm /data/local/tmp/ 한 번만 해두면
+            //      재빌드로 filesDir 가 wipe 되어도 다운로드 재실행 없이 즉시 사용 가능
+            val internalFile = File(context.filesDir, modelName)
+            val tmpFile = File("/data/local/tmp", modelName)
+            val modelFile = when {
+                internalFile.exists() -> internalFile
+                tmpFile.exists() && tmpFile.canRead() -> {
+                    Log.e(TAG, "filesDir 에 모델 없음 — /data/local/tmp 에서 직접 사용 (개발 fallback)")
+                    tmpFile
                 }
-
-                Log.e(TAG, "Gemma VLM 초기화 시도... 경로: ${modelFile.absolutePath}")
-                Log.e(TAG, "모델 파일 발견. 크기: ${modelFile.length()} bytes. 로딩 시작...")
-                crashlytics.log("VLM init started — path=${modelFile.absolutePath} size=${modelFile.length()}")
-
-                val initStart = System.currentTimeMillis()
-
-                // visionBackend 가 EngineConfig 에 명시되어야 이미지 입력 처리 가능.
-                // backend (텍스트 디코더) 와 별도 필드 — 누락 시 이미지 input 에서 SIGSEGV.
-                val config = EngineConfig(
-                    modelPath = modelFile.absolutePath,
-                    backend = Backend.CPU(),
-                    visionBackend = Backend.GPU(),
-                    cacheDir = context.cacheDir.absolutePath,
-                )
-                val engineInstance = Engine(config)
-                engineInstance.initialize()
-
-                synchronized(inferenceLock) {
-                    engine = engineInstance
+                else -> {
+                    Log.e(TAG, "에러: 모델 파일이 존재하지 않습니다. (filesDir/${modelName} 또는 /data/local/tmp/${modelName})")
+                    crashlytics.log("VLM init aborted — model file missing")
+                    crashlytics.setCustomKey(KEY_VLM_READY, false)
+                    return@withContext
                 }
-                val elapsed = System.currentTimeMillis() - initStart
-                Log.e(TAG, "Gemma VLM 초기화 완료! (${elapsed}ms)")
-                crashlytics.log("VLM init complete (${elapsed}ms)")
-                crashlytics.setCustomKey(KEY_VLM_READY, true)
-                crashlytics.setCustomKey(KEY_VLM_INIT_LATENCY_MS, elapsed)
-            } catch (e: Exception) {
-                Log.e(TAG, "초기화 중 오류 발생: ${e.message}", e)
-                crashlytics.log("VLM init FAILED: ${e.message}")
-                crashlytics.setCustomKey(KEY_VLM_READY, false)
-                crashlytics.recordException(e)
             }
+
+            crashlytics.log("VLM init started — path=${modelFile.absolutePath} size=${modelFile.length()}")
+            Log.e(TAG, "Gemma VLM 초기화 시도... 경로: ${modelFile.absolutePath}")
+            Log.e(TAG, "모델 파일 발견. 크기: ${modelFile.length()} bytes. 로딩 시작...")
+
+            // GPU 우선, 실패 시 CPU. 텍스트 디코더는 항상 CPU.
+            val visionBackends = listOf("GPU" to Backend.GPU(), "CPU" to Backend.CPU())
+            for ((idx, pair) in visionBackends.withIndex()) {
+                val (label, visionBackend) = pair
+                val attemptStart = System.currentTimeMillis()
+                try {
+                    // visionBackend 가 EngineConfig 에 명시되어야 이미지 입력 처리 가능.
+                    // backend (텍스트 디코더) 와 별도 필드 — 누락 시 이미지 input 에서 SIGSEGV.
+                    val config = EngineConfig(
+                        modelPath = modelFile.absolutePath,
+                        backend = Backend.CPU(),
+                        visionBackend = visionBackend,
+                        cacheDir = context.cacheDir.absolutePath,
+                    )
+                    val engineInstance = Engine(config)
+                    engineInstance.initialize()
+
+                    synchronized(inferenceLock) {
+                        engine = engineInstance
+                    }
+                    val elapsed = System.currentTimeMillis() - attemptStart
+                    Log.e(TAG, "Gemma VLM 초기화 완료! (vision=$label, attempt=${idx + 1}, ${elapsed}ms)")
+                    crashlytics.log("VLM init complete (vision=$label, attempt=${idx + 1}, ${elapsed}ms)")
+                    crashlytics.setCustomKey(KEY_VLM_READY, true)
+                    crashlytics.setCustomKey(KEY_VLM_INIT_LATENCY_MS, elapsed)
+                    crashlytics.setCustomKey(KEY_VLM_VISION_BACKEND, label)
+                    return@withContext
+                } catch (e: Exception) {
+                    val elapsed = System.currentTimeMillis() - attemptStart
+                    Log.e(TAG, "VLM init attempt ${idx + 1} 실패 (vision=$label, ${elapsed}ms): ${e.message}", e)
+                    crashlytics.log("VLM init attempt ${idx + 1} FAILED (vision=$label, ${elapsed}ms): ${e.message}")
+                    crashlytics.recordException(e)
+                    // 다음 visionBackend 로 fallback. CPU 도 실패하면 루프 끝나고 vlm_ready=false 로 종료.
+                }
+            }
+
+            crashlytics.log("VLM init exhausted — all visionBackends failed")
+            crashlytics.setCustomKey(KEY_VLM_READY, false)
         }
     }
 
@@ -156,5 +172,6 @@ class VlmInferenceEngine(private val context: Context) {
     private companion object {
         const val KEY_VLM_READY = "vlm_ready"
         const val KEY_VLM_INIT_LATENCY_MS = "vlm_init_latency_ms"
+        const val KEY_VLM_VISION_BACKEND = "vlm_vision_backend"
     }
 }

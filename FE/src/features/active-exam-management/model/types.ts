@@ -16,6 +16,7 @@ export type ActiveExamCandidateRow = {
 
 export type ActiveExamAlert = {
   id: string;
+  logId?: number;
   candidateId?: string;
   candidateName: string;
   category: string;
