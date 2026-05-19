@@ -9,7 +9,7 @@ export function AdminShell({
   userName,
   userEmail,
   userOrganization,
-  contentClassName = 'mx-auto max-w-[1360px] px-5 py-8 md:px-8',
+  contentClassName = 'mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 flex-col overflow-hidden px-6 py-4',
   children,
   onOpenDashboard,
   onOpenExamList,
@@ -18,7 +18,7 @@ export function AdminShell({
   onProfileRefresh
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   showHeader?: boolean;
   contentClassName?: string;
   userName?: string;
@@ -33,7 +33,7 @@ export function AdminShell({
   onProfileRefresh?: () => Promise<ProctorMeResponse>;
 }) {
   return (
-    <div className="min-h-screen bg-[#f4f8fc] text-slate-900">
+    <div className="flex h-screen flex-col overflow-hidden bg-[#f4f8fc] text-slate-900">
       <AdminTopNav
         userName={userName}
         userEmail={userEmail}
@@ -62,7 +62,7 @@ export function PrimaryButton({
     <button
       type={type}
       onClick={onClick}
-      className="rounded-full bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-500"
+      className="rounded-full bg-sky-600 px-5 py-2.5 text-base font-bold text-white transition hover:bg-sky-500"
     >
       {children}
     </button>
@@ -74,7 +74,7 @@ export function SecondaryButton({ children, onClick }: { children: ReactNode; on
     <button
       type="button"
       onClick={onClick}
-      className="rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-slate-400"
+      className="rounded-full border border-slate-300 bg-white px-5 py-2.5 text-base font-bold text-slate-700 transition hover:border-slate-400"
     >
       {children}
     </button>
@@ -91,7 +91,7 @@ export function StatusBadge({ status }: { status: AppExam['status'] }) {
           ? 'bg-amber-50 text-amber-700'
           : 'bg-blue-50 text-blue-600';
 
-  const label = status === 'in-progress' ? '진행중' : status === 'finished' ? '종료' : status === 'ready' ? '준비중' : '예정';
+  const label = status === 'in-progress' ? '진행 중' : status === 'finished' ? '종료' : status === 'ready' ? '준비 중' : '예정';
 
-  return <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${tone}`}>{label}</span>;
+  return <span className={`rounded-full px-3 py-1 text-base font-bold ${tone}`}>{label}</span>;
 }

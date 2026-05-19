@@ -154,24 +154,43 @@ body {
 }
 
 .login-pane--form {
+  position: relative;
   display: flex;
   flex-direction: column;
-  padding: clamp(32px, 3.8vh, 48px) clamp(40px, 3.9vw, 76px) clamp(24px, 3.4vh, 40px);
+  padding: 1.5rem;
+}
+
+.login-auth-header {
+  position: absolute;
+  left: 1.5rem;
+  top: 1.5rem;
+  z-index: 2;
+  width: max-content;
+  max-width: 100%;
+  background: #ffffff;
 }
 
 .login-form-body {
+  position: relative;
+  z-index: 1;
   min-height: 0;
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  padding: clamp(24px, 2.5vw, 40px) 0;
+  padding: clamp(12px, 1.6vw, 24px) 0;
 }
 
 .login-form-panel {
-  transform: scale(0.9);
+  zoom: 0.84;
   transform-origin: center;
+}
+
+@supports not (zoom: 1) {
+  .login-form-panel {
+    transform: scale(0.84);
+  }
 }
 
 .login-pane--visual {
@@ -192,6 +211,36 @@ body {
   object-fit: cover;
   object-position: center;
   border-radius: 14px;
+}
+
+@media (min-width: 640px) {
+  .login-pane--form {
+    padding: 1.5rem 2.5rem;
+  }
+
+  .login-auth-header {
+    left: 2.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .login-pane--form {
+    padding: 1.5rem 3rem;
+  }
+
+  .login-auth-header {
+    left: 3rem;
+  }
+}
+
+@media (max-width: 1180px) {
+  .login-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .login-pane--visual {
+    display: none;
+  }
 }
 
 @media (min-resolution: 1.95dppx) and (max-resolution: 2.05dppx) {
@@ -282,6 +331,92 @@ body {
     width: min(calc(72vw * var(--anvi-200-to-150-inverse)), 352px);
   }
 
+}
+
+@media (min-width: 1024px) {
+  body[data-anvi-route="app"] {
+    --anvi-app-scale: 0.75;
+    --anvi-app-scale-inverse: 1.3333333333;
+    width: 100%;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  body[data-anvi-route="app"] #root {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: calc(100vw * var(--anvi-app-scale-inverse));
+    height: calc(100vh * var(--anvi-app-scale-inverse));
+    min-height: 0;
+    overflow: hidden;
+    transform: scale(var(--anvi-app-scale));
+    transform-origin: 0 0;
+  }
+
+  body[data-anvi-route="app"] #root :where(.h-screen) {
+    height: calc(100vh * var(--anvi-app-scale-inverse));
+  }
+
+  body[data-anvi-route="app"] #root :where(.lg\:h-screen) {
+    height: calc(100vh * var(--anvi-app-scale-inverse));
+  }
+
+  body[data-anvi-route="app"] #root :where(.min-h-screen) {
+    min-height: calc(100vh * var(--anvi-app-scale-inverse));
+  }
+
+  body[data-anvi-route="app"] #root :where(.lg\:min-h-screen) {
+    min-height: calc(100vh * var(--anvi-app-scale-inverse));
+  }
+
+  body[data-anvi-route="app"] #root :where(.w-screen) {
+    width: calc(100vw * var(--anvi-app-scale-inverse));
+  }
+
+  body[data-anvi-route="app"] #root :where(.lg\:w-screen) {
+    width: calc(100vw * var(--anvi-app-scale-inverse));
+  }
+
+  body[data-anvi-route="app"] #root [class~="h-[calc(100vh-56px)]"] {
+    height: calc((100vh * var(--anvi-app-scale-inverse)) - 56px);
+  }
+
+  body[data-anvi-route="app"] #root [class~="min-h-[calc(100vh-56px)]"] {
+    min-height: calc((100vh * var(--anvi-app-scale-inverse)) - 56px);
+  }
+
+  body[data-anvi-route="app"] #root [class~="min-h-[calc(100vh-12rem)]"] {
+    min-height: calc((100vh * var(--anvi-app-scale-inverse)) - 12rem);
+  }
+
+  body[data-anvi-route="app"] #root [class~="lg:h-[calc(100vh-2rem)]"] {
+    height: calc((100vh * var(--anvi-app-scale-inverse)) - 2rem);
+  }
+
+  body[data-anvi-route="app"] #root [class~="h-[46vh]"] {
+    height: calc(46vh * var(--anvi-app-scale-inverse));
+  }
+
+  body[data-anvi-route="app"] #root [class~="h-[min(72vh,720px)]"] {
+    height: min(calc(72vh * var(--anvi-app-scale-inverse)), 720px);
+  }
+
+  body[data-anvi-route="app"] #root [class~="w-[min(90vw,1240px)]"] {
+    width: min(calc(90vw * var(--anvi-app-scale-inverse)), 1240px);
+  }
+
+  body[data-anvi-route="app"] #root [class~="w-[min(86vw,1240px)]"] {
+    width: min(calc(86vw * var(--anvi-app-scale-inverse)), 1240px);
+  }
+
+  body[data-anvi-route="app"] #root [class~="w-[min(86vw,900px)]"] {
+    width: min(calc(86vw * var(--anvi-app-scale-inverse)), 900px);
+  }
+
+  body[data-anvi-route="app"] #root [class~="w-[min(72vw,352px)]"] {
+    width: min(calc(72vw * var(--anvi-app-scale-inverse)), 352px);
+  }
 }
 
 button,

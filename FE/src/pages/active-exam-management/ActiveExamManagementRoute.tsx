@@ -1,6 +1,6 @@
 import { ActiveExamManagementPage, useActiveExamManagementData } from '@features/active-exam-management';
 import { LuChevronRight } from 'react-icons/lu';
-import type { ChangeExamStatusResponse, ExamStatusCodeValue, ProctorMeResponse } from '@shared/api';
+import { updateDetectionLogVerdict, type ChangeExamStatusResponse, type ExamStatusCodeValue, type ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
 import { AdminTopNav } from '@shared/ui/admin-mock';
 
@@ -53,13 +53,13 @@ export function ActiveExamManagementRoute({
       />
 
       <div className="mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 flex-col overflow-hidden px-6 py-4">
-        <div className="mb-3 flex h-5 shrink-0 items-center gap-2 text-sm font-semibold leading-none">
+        <div className="mb-3 flex h-6 shrink-0 items-center gap-2 text-base font-bold leading-none">
           <button type="button" onClick={onOpenDashboard} className="text-slate-500 transition hover:text-blue-600">
             감독관 홈
           </button>
           <LuChevronRight className="h-4 w-4 text-slate-300" />
           <button type="button" className="text-blue-600">
-            진행중시험
+            진행 중 시험
           </button>
         </div>
         <ActiveExamManagementPage
@@ -68,6 +68,10 @@ export function ActiveExamManagementRoute({
           onOpenCandidateReport={onOpenCandidateReport}
           onStartExam={() => changeStatus('EXM_PRG')}
           onEndExam={() => changeStatus('EXM_CMP')}
+          onUpdateAlertVerdict={async (logId, verdict) => {
+            await updateDetectionLogVerdict(logId, verdict);
+            await refreshData('REST API');
+          }}
         />
       </div>
     </main>

@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
+  getDetectionLogDetail,
   getDetectionLogs,
   getExamineeDashboard,
   getExamineeDetail,
   getExamineeStatusHistory,
   subscribeExamEvents,
   updateDetectionLogVerdict,
+  type DetectionLogDetailResponse,
   type DetectionLogInfoResponse,
   type ExamineeDashboardResponse,
   type ExamineeDetailResponse,
   type ExamineeStatusHistoryResponse
 } from '@shared/api';
+import { getVlmDisplayContent } from '@shared/utils/vlm';
 import type { AppExam } from '@shared/types/admin-mock';
 
 import type { CandidateLiveReport, CandidateScenarioRow, CandidateTimelineItem } from './types';
@@ -19,7 +22,8 @@ import type { CandidateLiveReport, CandidateScenarioRow, CandidateTimelineItem }
 const LIVE_REFRESH_DELAY_MS = 350;
 const DETECTION_LOG_PAGE_SIZE = 100;
 
-export function useCandidateLiveReport(exam: AppExam | null | undefined, candidateId?: string) {
+export function useCandidateLiveReport(exam: AppExam | null | undefined, candidateId?: string, options?: { realtime?: boolean }) {
+  const realtime = options?.realtime ?? true;
   const [candidateReport, setCandidateReport] = useState<CandidateLiveReport | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -49,7 +53,9 @@ export function useCandidateLiveReport(exam: AppExam | null | undefined, candida
         getDetectionLogs({ examineeId: candidateId, page: 0, size: DETECTION_LOG_PAGE_SIZE })
       ]);
 
-      setCandidateReport(buildCandidateLiveReport(dashboard, detail, statusHistory, detectionLogs.logs, exam));
+      const detectionDetailByLogId = await loadDetectionLogDetailMap(detectionLogs.logs);
+
+      setCandidateReport(buildCandidateLiveReport(dashboard, detail, statusHistory, detectionLogs.logs, detectionDetailByLogId, exam));
       setLoadError(false);
     } catch {
       setCandidateReport(null);
@@ -71,6 +77,10 @@ export function useCandidateLiveReport(exam: AppExam | null | undefined, candida
   }, [refreshReport]);
 
   useEffect(() => {
+    if (!realtime) {
+      return;
+    }
+
     if (!exam?.id || !candidateId || !/^\d+$/.test(exam.id)) {
       return;
     }
@@ -89,7 +99,7 @@ export function useCandidateLiveReport(exam: AppExam | null | undefined, candida
       clearRefreshTimer();
       unsubscribe();
     };
-  }, [candidateId, clearRefreshTimer, exam?.id, scheduleRefresh]);
+  }, [candidateId, clearRefreshTimer, exam?.id, realtime, scheduleRefresh]);
 
   const setVerdict = useCallback(
     async (logId: number, verdict: boolean) => {
@@ -102,11 +112,26 @@ export function useCandidateLiveReport(exam: AppExam | null | undefined, candida
   return { candidateReport, isLoading, loadError, refreshReport, setVerdict };
 }
 
+async function loadDetectionLogDetailMap(detectionLogs: DetectionLogInfoResponse[]) {
+  const logsNeedingDetail = detectionLogs.filter((log) => !log.vlmResult);
+  const results = await Promise.allSettled(logsNeedingDetail.map(async (log) => [log.logId, await getDetectionLogDetail(log.logId)] as const));
+  const detailByLogId = new Map<number, DetectionLogDetailResponse>();
+
+  results.forEach((result) => {
+    if (result.status === 'fulfilled') {
+      detailByLogId.set(result.value[0], result.value[1]);
+    }
+  });
+
+  return detailByLogId;
+}
+
 function buildCandidateLiveReport(
   dashboard: ExamineeDashboardResponse,
   detail: ExamineeDetailResponse,
   statusHistory: ExamineeStatusHistoryResponse,
   detectionLogs: DetectionLogInfoResponse[],
+  detectionDetailByLogId: Map<number, DetectionLogDetailResponse>,
   fallbackExam: AppExam
 ): CandidateLiveReport {
   const cheatingCount = dashboard.detectionStats.byType.cheating;
@@ -118,6 +143,23 @@ function buildCandidateLiveReport(
     return normalized.includes('DISCONNECTED') || normalized.includes('TKR_DIS');
   }).length;
 
+  const timeline = detectionLogs
+    .map((log) => mapTimelineItem(log, detectionDetailByLogId.get(log.logId)))
+    .sort((left, right) => right.sortTime - left.sortTime)
+    .map((item) => ({
+      id: item.id,
+      logId: item.logId,
+      category: item.category,
+      title: item.title,
+      time: item.time,
+      description: item.description,
+      confidenceText: item.confidenceText,
+      imageUrl: item.imageUrl,
+      tone: item.tone,
+      actions: item.actions,
+      verdict: item.verdict
+    }));
+
   return {
     candidateId: String(dashboard.examinee.examineeId),
     candidateName: detail.name || dashboard.examinee.name,
@@ -125,17 +167,15 @@ function buildCandidateLiveReport(
     examLabel: dashboard.exam.title || fallbackExam.title,
     examWindow: `${formatDateTime(dashboard.exam.scheduledStart, fallbackExam.time)} - ${formatClock(dashboard.exam.scheduledEnd, fallbackExam.endTime ?? '')}`,
     liveStatus: statusLabel,
+    liveStatusTone: statusLabel === '접속중' ? 'connected' : 'offline',
     incidentBadges: buildIncidentBadges(cheatingCount, suspiciousCount, statusLabel, disconnectedCount),
     stats: [
       { label: '접속 시간', value: formatClock(dashboard.examinee.connectedAt, '-'), tone: 'primary' },
-      { label: '감독 시간', value: formatDurationFrom(dashboard.examinee.connectedAt ?? dashboard.exam.scheduledStart), tone: 'primary' },
-      { label: '총 감지', value: `${totalCount}건`, tone: totalCount > 0 ? 'danger' : 'success' },
-      { label: '연결 상태', value: statusLabel, tone: statusLabel.includes('끊김') ? 'danger' : 'success' }
+      { label: '부정 확정', value: `${dashboard.detectionStats.byVerdict.confirmed}건`, tone: 'danger' },
+      { label: '오탐 처리', value: `${dashboard.detectionStats.byVerdict.falsePositive}건`, tone: 'success' },
+      { label: '미처리', value: `${dashboard.detectionStats.byVerdict.pending}건`, tone: 'warning' }
     ],
-    timeline: detectionLogs
-      .map(mapTimelineItem)
-      .sort((left, right) => right.sortTime - left.sortTime)
-      .map(({ sortTime: _sortTime, ...item }) => item),
+    timeline,
     processingSummary: [
       { label: '전체 감지', value: `${totalCount}건` },
       { label: '부정 확정', value: `${dashboard.detectionStats.byVerdict.confirmed}건`, tone: 'danger' },
@@ -146,19 +186,21 @@ function buildCandidateLiveReport(
   };
 }
 
-function mapTimelineItem(log: DetectionLogInfoResponse): CandidateTimelineItem & { sortTime: number } {
+
+function mapTimelineItem(log: DetectionLogInfoResponse, detail?: DetectionLogDetailResponse): CandidateTimelineItem & { sortTime: number } {
   const isCheating = log.detectionType === 'CHEATING';
   const scenario = formatScenario(log.vlmScenario);
+  const vlmContent = getVlmDisplayContent(log.vlmResult ?? detail?.vlmResult, scenario);
 
   return {
     id: `log-${log.logId}`,
     logId: log.logId,
     category: isCheating ? '부정행위' : '의심행동',
-    title: scenario,
+    title: vlmContent.title,
     time: formatClock(log.detectedAt, '--:--'),
-    description: `${scenario} 감지 로그가 접수되었습니다. 로그 ID ${log.logId}의 상세 이미지를 확인해 주세요.`,
+    description: vlmContent.description || vlmContent.title,
     confidenceText: formatConfidence(log.confidence),
-    imageUrl: log.imageUrl ?? undefined,
+    imageUrl: detail?.imageUrl ?? log.imageUrl ?? undefined,
     tone: isCheating ? 'danger' : 'warning',
     actions: log.verdict === null ? ['오탐 처리', '부정 확정'] : [],
     verdict: log.verdict,
@@ -171,7 +213,7 @@ function buildIncidentBadges(cheatingCount: number, suspiciousCount: number, sta
 
   if (cheatingCount > 0) badges.push(`부정행위 ${cheatingCount}건`);
   if (suspiciousCount > 0) badges.push(`의심행동 ${suspiciousCount}건`);
-  if (statusLabel.includes('끊김') || disconnectedCount > 0) badges.push(`연결 끊김 ${disconnectedCount || 1}회`);
+  if (statusLabel === '미접속' || disconnectedCount > 0) badges.push(`연결 끊김 ${disconnectedCount || 1}회`);
 
   return badges.length > 0 ? badges : ['정상'];
 }
@@ -188,17 +230,36 @@ function normalizeStatusCode(status: string | null | undefined) {
   return String(status ?? '').trim().toUpperCase();
 }
 
+function isDeviceDisconnectedStatus(status: string | null | undefined) {
+  const normalized = normalizeStatusCode(status);
+  return normalized.includes('DISCONNECTED') || normalized.includes('DEV_DIS') || normalized.includes('DEV_CMP') || normalized.includes('COMPLETED');
+}
+
+function isDeviceConnectedStatus(status: string | null | undefined) {
+  const normalized = normalizeStatusCode(status);
+  return !isDeviceDisconnectedStatus(status) && (normalized.includes('CONNECTED') || normalized.includes('DEV_CON'));
+}
+
 function formatExamineeStatus(status: string, deviceConnectionStatus?: string | null) {
   const normalized = normalizeStatusCode(status);
-  const deviceStatus = normalizeStatusCode(deviceConnectionStatus);
 
-  if (normalized.includes('DISCONNECTED') || normalized.includes('TKR_DIS') || deviceStatus.includes('DISCONNECTED')) return '연결 끊김';
-  if (normalized.includes('CONNECTED') || normalized.includes('TKR_CON') || deviceStatus.includes('CONNECTED')) return '접속중';
-  if (normalized.includes('COMPLETED') || normalized.includes('TKR_CMP')) return '완료';
-  if (normalized.includes('ABSENT') || normalized.includes('TKR_ABS')) return '결시';
-  if (normalized.includes('PAUSED') || normalized.includes('TKR_PAU')) return '일시중지';
+  if (
+    normalized.includes('DISCONNECTED') ||
+    normalized.includes('TKR_DIS') ||
+    normalized.includes('COMPLETED') ||
+    normalized.includes('TKR_CMP') ||
+    normalized.includes('ABSENT') ||
+    normalized.includes('TKR_ABS') ||
+    normalized.includes('PAUSED') ||
+    normalized.includes('TKR_PAU') ||
+    isDeviceDisconnectedStatus(deviceConnectionStatus)
+  ) {
+    return '미접속';
+  }
 
-  return '대기중';
+  if (normalized.includes('CONNECTED') || normalized.includes('TKR_CON') || isDeviceConnectedStatus(deviceConnectionStatus)) return '접속중';
+
+  return '미접속';
 }
 
 function getCandidateBadge(name: string) {
@@ -229,17 +290,6 @@ function formatClock(iso: string | null | undefined, fallback: string) {
     second: '2-digit',
     hour12: false
   }).format(date);
-}
-
-function formatDurationFrom(iso: string | null | undefined) {
-  const startTime = new Date(String(iso ?? '')).getTime();
-  if (!Number.isFinite(startTime)) return '-';
-
-  const elapsedMs = Math.max(0, Date.now() - startTime);
-  const hours = Math.floor(elapsedMs / 3_600_000);
-  const minutes = Math.floor((elapsedMs % 3_600_000) / 60_000);
-
-  return hours <= 0 ? `${minutes}분` : `${hours}시간 ${minutes}분`;
 }
 
 function formatConfidence(confidence: number | string | null) {

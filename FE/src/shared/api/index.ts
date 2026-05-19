@@ -1,4 +1,14 @@
 const ACCESS_TOKEN_KEY = 'accessToken';
+const LOGIN_PATH = '/login';
+const AUTH_EXPIRED_RESPONSE: ApiErrorResponse = {
+  success: false,
+  code: 'AUTH-001',
+  message: '인증이 만료되었습니다. 다시 로그인해 주세요.',
+  errors: null
+};
+
+let refreshAccessTokenPromise: Promise<string | null> | null = null;
+let authFailureTriggered = false;
 
 type FieldErrorDetail = {
   field: string;
@@ -47,6 +57,10 @@ async function apiFetch(path: string, init: RequestInit = {}, options: RequestOp
   const { auth = true, retryOnUnauthorized = true } = options;
   const headers = new Headers(init.headers);
 
+  if (auth && authFailureTriggered) {
+    return createAuthFailureResponse();
+  }
+
   if (auth) {
     const accessToken = localStorage.getItem(ACCESS_TOKEN_KEY);
     if (accessToken) {
@@ -66,8 +80,7 @@ async function apiFetch(path: string, init: RequestInit = {}, options: RequestOp
 
   const refreshed = await refreshAccessToken();
   if (!refreshed) {
-    clearAuthStorage();
-    return response;
+    return authFailureTriggered ? createAuthFailureResponse() : response;
   }
 
   headers.set('Authorization', `Bearer ${refreshed}`);
@@ -95,29 +108,79 @@ async function requestJson<TResponse>(path: string, init: RequestInit = {}, opti
 }
 
 async function refreshAccessToken(): Promise<string | null> {
-  const response = await fetch('/api/v1/web/auth/refresh', {
-    method: 'POST',
-    credentials: 'include'
+  if (authFailureTriggered) {
+    return null;
+  }
+
+  refreshAccessTokenPromise ??= requestRefreshAccessToken().finally(() => {
+    refreshAccessTokenPromise = null;
   });
 
-  if (!response.ok) {
+  return refreshAccessTokenPromise;
+}
+
+async function requestRefreshAccessToken(): Promise<string | null> {
+  try {
+    const response = await fetch('/api/v1/web/auth/refresh', {
+      method: 'POST',
+      credentials: 'include'
+    });
+
+    if (response.status === 401) {
+      handleAuthFailure();
+      return null;
+    }
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const responseBody = (await parseJson(response)) as ApiWrappedOrRaw<TokenResponse> | null;
+    const token = unwrapApiData(responseBody)?.accessToken;
+    if (!token) {
+      return null;
+    }
+
+    authFailureTriggered = false;
+    localStorage.setItem(ACCESS_TOKEN_KEY, token);
+    return token;
+  } catch {
     return null;
   }
-
-  const responseBody = (await parseJson(response)) as ApiWrappedOrRaw<TokenResponse> | null;
-  const token = unwrapApiData(responseBody)?.accessToken;
-  if (!token) {
-    return null;
-  }
-
-  localStorage.setItem(ACCESS_TOKEN_KEY, token);
-  return token;
 }
 
 function clearAuthStorage() {
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem('proctorId');
   localStorage.removeItem('proctorName');
+}
+
+function createAuthFailureResponse() {
+  return new Response(JSON.stringify(AUTH_EXPIRED_RESPONSE), {
+    status: 401,
+    headers: {
+      'Content-Type': 'application/json'
+    }
+  });
+}
+
+function handleAuthFailure() {
+  authFailureTriggered = true;
+  clearAuthStorage();
+  redirectToLogin();
+}
+
+function restoreAuthSession() {
+  authFailureTriggered = false;
+  refreshAccessTokenPromise = null;
+}
+
+function redirectToLogin() {
+  if (typeof window === 'undefined' || window.location.pathname === LOGIN_PATH) {
+    return;
+  }
+
+  window.location.assign(LOGIN_PATH);
 }
 
 function unwrapApiData<TResponse>(body: ApiWrappedOrRaw<TResponse> | null): TResponse | null {
@@ -229,8 +292,10 @@ export type ResetPasswordRequest = {
   newPasswordConfirm: string;
 };
 
-export function login(payload: LoginRequest) {
-  return postJson<LoginResponse, LoginRequest>('/api/v1/web/auth/login', payload, { auth: false });
+export async function login(payload: LoginRequest) {
+  const response = await postJson<LoginResponse, LoginRequest>('/api/v1/web/auth/login', payload, { auth: false });
+  restoreAuthSession();
+  return response;
 }
 
 export function sendPasswordResetCode(payload: SendPasswordResetCodeRequest) {
@@ -324,6 +389,7 @@ export type ExamStatusCodeValue = 'EXM_SCH' | 'EXM_PRG' | 'EXM_CMP' | 'EXM_CAN';
 export type ExamInfoResponse = {
   examId: number;
   title: string;
+  admissionStartAt?: string | null;
   scheduledStart: string;
   scheduledEnd: string;
   currentStatus: ExamStatusValue;
@@ -389,6 +455,12 @@ export type ChangeExamStatusResponse = {
   changedAt: string;
 };
 
+export type DispatchExamReportResponse = {
+  examId: number;
+  dispatchedCount: number;
+  startedAt: string;
+};
+
 export type ExamStatusHistoryItemResponse = {
   examStatusId: number;
   code: ExamStatusCodeValue;
@@ -424,6 +496,7 @@ export type ExamExamineeInfoResponse = {
   name: string;
   email: string;
   currentStatus: string;
+  deviceConnectionStatus?: string | null;
   precheckDone: boolean;
   detectionStats: {
     cheating: number;
@@ -676,6 +749,10 @@ export function changeExamStatus(examId: number | string, code: ExamStatusCodeVa
   return postJson<ChangeExamStatusResponse, ChangeExamStatusRequest>(`/api/v1/web/exam/${encodeURIComponent(String(examId))}/status`, { code });
 }
 
+export function dispatchExamReport(examId: number | string) {
+  return postJson<DispatchExamReportResponse, Record<string, never>>(`/api/v1/web/exam/${encodeURIComponent(String(examId))}/report`, {});
+}
+
 export function getExamStatusHistory(examId: number | string) {
   return getJson<ExamStatusHistoryResponse>(`/api/v1/web/exam/${encodeURIComponent(String(examId))}/status/history`);
 }
@@ -690,6 +767,8 @@ export type DetectionLogInfoResponse = {
   detectedAt: string;
   detectionType: DetectionTypeValue;
   vlmScenario: string;
+  vlmResult?: string | null;
+  rawInference?: string | null;
   confidence: number | string | null;
   imageUrl: string | null;
   verdict: boolean | null;
@@ -802,6 +881,8 @@ export type ExamEventStreamOptions = {
   onError?: (error: unknown) => void;
 };
 
+const SSE_RECONNECT_DELAY_MS = 2_500;
+
 export function subscribeExamEvents(examId: number | string, options: ExamEventStreamOptions): () => void {
   const controller = new AbortController();
   let closed = false;
@@ -815,14 +896,14 @@ export function subscribeExamEvents(examId: number | string, options: ExamEventS
   };
 
   const scheduleReconnect = () => {
-    if (closed) {
+    if (closed || authFailureTriggered) {
       return;
     }
 
     clearReconnectTimer();
     reconnectTimer = window.setTimeout(() => {
       void connect(false);
-    }, 3000);
+    }, SSE_RECONNECT_DELAY_MS);
   };
 
   const connect = async (retriedAfterRefresh: boolean) => {
@@ -846,6 +927,11 @@ export function subscribeExamEvents(examId: number | string, options: ExamEventS
           await connect(true);
           return;
         }
+
+        if (authFailureTriggered) {
+          closed = true;
+          return;
+        }
       }
 
       if (!response.ok || !response.body) {
@@ -856,7 +942,7 @@ export function subscribeExamEvents(examId: number | string, options: ExamEventS
       await readSseStream(response.body, options.onEvent);
       scheduleReconnect();
     } catch (error) {
-      if (closed || (error instanceof DOMException && error.name === 'AbortError')) {
+      if (closed || authFailureTriggered || (error instanceof DOMException && error.name === 'AbortError')) {
         return;
       }
 

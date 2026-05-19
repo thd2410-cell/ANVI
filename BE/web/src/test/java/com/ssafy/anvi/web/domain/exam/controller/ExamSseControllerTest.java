@@ -29,7 +29,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ExamSseController.class)
@@ -66,15 +66,14 @@ class ExamSseControllerTest {
     }
 
     @Test
-    @DisplayName("Service 가 EXAM_NOT_FOUND throw → 404 + EXAM-001 응답.")
-    void subscribe_ServiceThrowsExamNotFound_Returns404() throws Exception {
+    @DisplayName("Service 가 EXAM_NOT_FOUND throw → SSE 응답에는 body 없이 404만 반환한다.")
+    void subscribe_ServiceThrowsExamNotFound_ReturnsBodyless404() throws Exception {
         when(examSseService.subscribe(eq(PROCTOR_ID), eq(EXAM_ID)))
                 .thenThrow(new BusinessException(ErrorCode.EXAM_NOT_FOUND));
 
         mockMvc.perform(get("/api/v1/web/exam/{examId}/events", EXAM_ID))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.code").value("EXAM-001"));
+                .andExpect(content().string(""));
     }
 
     // ============================================================ AuthenticationPrincipal 주입 헬퍼

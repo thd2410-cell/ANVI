@@ -57,7 +57,7 @@ export function LoginPage({
     <div className="login-page text-slate-900">
       <div className="login-stage">
         <section className="login-pane login-pane--form bg-white">
-          <div className="flex shrink-0 flex-col items-start gap-6">
+          <div className="login-auth-header flex shrink-0 flex-col items-start gap-6">
             <button type="button" onClick={onBackToLanding}>
               <img src="/images/anvi_logoname.png" alt="ANVI" className="h-10 w-auto object-contain" />
             </button>
@@ -120,7 +120,7 @@ export function LoginPage({
                           <input
                             name="anviLoginId"
                             className="mt-3 h-14 w-full rounded-lg border border-slate-200 bg-white px-5 text-base font-medium text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-sky-500 focus:ring-4 focus:ring-sky-50 [&:-webkit-autofill]:shadow-[inset_0_0_0_1000px_white] [&:-webkit-autofill]:[-webkit-text-fill-color:#0f172a]"
-                            placeholder="아이디(이메일)을 입력하세요"
+                            placeholder="아이디(이메일)를 입력하세요"
                             type="text"
                             autoComplete="new-password"
                             value={loginEmail}
@@ -230,7 +230,8 @@ export function LoginPage({
                           });
                       }}
                     >
-                      <label className="block">
+                      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10.5rem] sm:items-end">
+                        <label className="block">
                         <span className="block text-base font-semibold text-slate-700">아이디(이메일)</span>
                         <input
                           name="resetEmail"
@@ -244,7 +245,7 @@ export function LoginPage({
 
                       <button
                         type="button"
-                        className="h-14 w-full rounded-lg border border-sky-200 bg-sky-50 px-5 text-base font-semibold text-sky-700 transition hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="h-14 w-full whitespace-nowrap rounded-lg border border-sky-200 bg-sky-50 px-4 text-sm font-semibold text-sky-700 transition hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-60 sm:text-base"
                         disabled={isSendingCode}
                         onClick={(event) => {
                           const form = event.currentTarget.form;
@@ -280,7 +281,8 @@ export function LoginPage({
                         }}
                       >
                         {isSendingCode ? '발송 중...' : '인증코드 발송'}
-                      </button>
+                        </button>
+                      </div>
 
                       <label className="block">
                         <span className="block text-base font-semibold text-slate-700">인증코드</span>

@@ -27,6 +27,10 @@ public class CustomAuthenticationEntryPoint implements AuthenticationEntryPoint 
             HttpServletResponse response,
             AuthenticationException authException
     ) throws IOException {
+        if (response.isCommitted()) {
+            return;
+        }
+
         // JwtAuthenticationFilter가 세부 사유(만료/위조/타입오류/version 불일치)를 attribute로 전달.
         // attribute 없으면 일반 미인증 (UNAUTHORIZED).
         Object attr = request.getAttribute(JwtAuthenticationFilter.AUTH_ERROR_ATTRIBUTE);

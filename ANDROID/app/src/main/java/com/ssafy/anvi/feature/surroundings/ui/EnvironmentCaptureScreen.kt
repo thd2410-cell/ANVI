@@ -162,31 +162,45 @@ private fun ReadyOverlay(onStart: () -> Unit) {
                 .width(contentWidth),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            EnvironmentGuideVideo(
-                contentWidth = contentWidth,
-                videoHeight = videoHeight,
-                modifier = Modifier.padding(top = AppSpacing.lg),
-            )
-
             Box(
                 modifier = Modifier
-                    .padding(top = AppSpacing.sm)
-                    .widthIn(min = 220.dp)
-                    .background(Color(0xCC1D1F24), RoundedCornerShape(AppRadius.smMd))
-                    .padding(horizontal = AppSpacing.sm, vertical = AppSpacing.sm),
+                    .fillMaxWidth()
+                    .background(Color(0xCC1D1F24), RoundedCornerShape(AppRadius.lg))
+                    .padding(
+                        horizontal = AppSpacing.smMd,
+                        vertical = AppSpacing.sm,
+                    ),
             ) {
-                Text(
-                    text = "주변 환경을 360도 회전하며 촬영해주세요.",
-                    color = AppColors.textInverse,
-                    style = AppTypographyTokens.bodyMedium,
-                    textAlign = TextAlign.Center,
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    EnvironmentGuideVideo(
+                        contentWidth = contentWidth - (AppSpacing.lg * 2),
+                        videoHeight = videoHeight,
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .padding(top = AppSpacing.sm)
+                            .widthIn(min = 220.dp)
+                            .background(Color(0x331D1F24), RoundedCornerShape(AppRadius.smMd))
+                            .padding(horizontal = AppSpacing.sm, vertical = AppSpacing.sm),
+                    ) {
+                        Text(
+                            text = "주변 환경을 360도 회전하며 촬영해주세요.",
+                            color = AppColors.textInverse,
+                            style = AppTypographyTokens.bodyMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
             }
 
             Button(
                 onClick = onStart,
                 modifier = Modifier
-                    .padding(top = AppSpacing.sm)
+                    .padding(top = AppSpacing.md)
                     .defaultMinSize(minWidth = 72.dp, minHeight = 36.dp),
                 contentPadding = PaddingValues(
                     horizontal = AppSpacing.smMd,

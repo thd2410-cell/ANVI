@@ -11,9 +11,10 @@ type ExamListFilter = 'all' | AppExam['status'];
 
 const examListFilters: Array<{ label: string; value: ExamListFilter }> = [
   { label: '전체', value: 'all' },
-  { label: '진행중', value: 'in-progress' },
-  { label: '준비중', value: 'ready' },
-  { label: '예정', value: 'scheduled' }
+  { label: '진행 중', value: 'in-progress' },
+  { label: '준비 중', value: 'ready' },
+  { label: '예정', value: 'scheduled' },
+  { label: '종료', value: 'finished' }
 ];
 
 const weekdayLabels = ['일', '월', '화', '수', '목', '금', '토'];
@@ -40,16 +41,6 @@ function getKoreaToday() {
 function parseDateKey(dateKey: string) {
   const [year, month, day] = dateKey.split('-').map(Number);
   return new Date(year, month - 1, day);
-}
-
-function formatKoreanDate(date: Date) {
-  return new Intl.DateTimeFormat('ko-KR', {
-    timeZone: 'Asia/Seoul',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    weekday: 'short'
-  }).format(date);
 }
 
 function getStatusDotClass(status: AppExam['status']) {
@@ -106,7 +97,7 @@ function getActionLabel(status: AppExam['status']) {
   }
 
   if (status === 'finished') {
-    return '결과 보기';
+    return '상세보기';
   }
 
   return '수정';
@@ -114,6 +105,30 @@ function getActionLabel(status: AppExam['status']) {
 
 function getExamTimeRange(exam: AppExam) {
   return exam.endTime ? `${exam.time} ~ ${exam.endTime}` : exam.time;
+}
+
+const examStatusSortOrder: Record<AppExam['status'], number> = {
+  'in-progress': 0,
+  ready: 1,
+  scheduled: 2,
+  finished: 3
+};
+
+function compareDashboardExams(left: AppExam, right: AppExam) {
+  const statusDiff = examStatusSortOrder[left.status] - examStatusSortOrder[right.status];
+  if (statusDiff !== 0) return statusDiff;
+
+  const timeDiff = left.time.localeCompare(right.time);
+  if (timeDiff !== 0) return timeDiff;
+
+  return left.title.localeCompare(right.title, 'ko-KR');
+}
+
+function mergeDateExams(primaryExams: AppExam[], fallbackExams: AppExam[]) {
+  const examById = new Map<string, AppExam>();
+  fallbackExams.forEach((exam) => examById.set(exam.id, exam));
+  primaryExams.forEach((exam) => examById.set(exam.id, exam));
+  return Array.from(examById.values());
 }
 
 export function DashboardPage({
@@ -158,11 +173,12 @@ export function DashboardPage({
   const today = useMemo(() => getKoreaToday(), []);
   const todayKey = toDateKey(today);
   const activeDate = selectedDate ?? todayKey;
-  const [selectedExamIndex, setSelectedExamIndex] = useState(0);
   const [examListFilter, setExamListFilter] = useState<ExamListFilter>('all');
   const [isExamFilterOpen, setIsExamFilterOpen] = useState(false);
   const [examTitleQuery, setExamTitleQuery] = useState('');
   const [deletingExamId, setDeletingExamId] = useState<string | null>(null);
+  const [deleteTargetExam, setDeleteTargetExam] = useState<AppExam | null>(null);
+  const [deleteResultModal, setDeleteResultModal] = useState<{ title: string; message: string; tone: 'success' | 'error' } | null>(null);
   const [visibleMonth, setVisibleMonth] = useState(() => {
     const base = parseDateKey(activeDate);
     return new Date(base.getFullYear(), base.getMonth(), 1);
@@ -187,20 +203,17 @@ export function DashboardPage({
     }, {});
   }, [summaryExams]);
 
-  const selectedDateLabel = formatKoreanDate(parseDateKey(activeDate));
   const selectedDateApiExams = exams.filter((exam) => exam.date === activeDate);
   const selectedDateFallbackExams = summaryExams?.filter((exam) => exam.date === activeDate) ?? [];
-  const selectedExams = [...(selectedDateApiExams.length > 0 ? selectedDateApiExams : selectedDateFallbackExams)].sort((a, b) => a.time.localeCompare(b.time));
-  const activeSelectedExamIndex = selectedExams.length > 0 ? Math.min(selectedExamIndex, selectedExams.length - 1) : 0;
-  const selectedExam = selectedExams[activeSelectedExamIndex];
+  const selectedExams = mergeDateExams(selectedDateApiExams, selectedDateFallbackExams).sort(compareDashboardExams);
   const selectedFilterLabel = examListFilters.find((filter) => filter.value === examListFilter)?.label ?? '전체';
   const statExams = summaryExams ?? selectedExams;
   const activeStatExams = statExams.filter((exam) => exam.status !== 'finished');
   const normalizedExamTitleQuery = examTitleQuery.trim().toLowerCase();
-  const listExams = [...activeStatExams]
+  const listExams = [...selectedExams]
     .filter((exam) => examListFilter === 'all' || exam.status === examListFilter)
     .filter((exam) => !normalizedExamTitleQuery || exam.title.toLowerCase().includes(normalizedExamTitleQuery))
-    .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+    .sort(compareDashboardExams);
 
   const todayExamCount = summaryExamsByDate[todayKey]?.length ?? calendarItemsByDate[todayKey]?.length ?? 0;
   const dashboardStats = [
@@ -212,14 +225,14 @@ export function DashboardPage({
       iconColor: 'text-blue-600'
     },
     {
-      label: '진행중',
+      label: '진행 중',
       value: `${statExams.filter((exam) => exam.status === 'in-progress').length}개`,
       icon: LuPlay,
       iconBg: 'bg-emerald-50',
       iconColor: 'text-emerald-600'
     },
     {
-      label: '준비중',
+      label: '준비 중',
       value: `${statExams.filter((exam) => exam.status === 'ready').length}개`,
       icon: LuClock3,
       iconBg: 'bg-amber-50',
@@ -253,7 +266,6 @@ export function DashboardPage({
   };
 
   const handleSelectDate = (dateKey: string) => {
-    setSelectedExamIndex(0);
     onSelectDate(dateKey);
   };
 
@@ -266,38 +278,41 @@ export function DashboardPage({
     onOpenExam(exam.id);
   };
 
-  const handleDeleteExam = async (exam: AppExam) => {
+  const openDeleteExamModal = (exam: AppExam) => {
     if (exam.status !== 'scheduled' || deletingExamId) {
       return;
     }
 
-    const confirmed = window.confirm(`"${exam.title}" 시험을 삭제하시겠습니까?`);
-    if (!confirmed) {
+    setDeleteTargetExam(exam);
+  };
+
+  const handleConfirmDeleteExam = async () => {
+    if (!deleteTargetExam || deletingExamId) {
       return;
     }
 
-    setDeletingExamId(exam.id);
+    setDeletingExamId(deleteTargetExam.id);
     try {
-      await onDeleteExam(exam.id);
+      await onDeleteExam(deleteTargetExam.id);
+      setDeleteTargetExam(null);
+      setDeleteResultModal({
+        title: '시험 삭제 완료',
+        message: `"${deleteTargetExam.title}" 시험이 삭제되었습니다.`,
+        tone: 'success'
+      });
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : '시험 삭제에 실패했습니다.');
+      setDeleteResultModal({
+        title: '시험 삭제 실패',
+        message: error instanceof Error ? error.message : '시험 삭제에 실패했습니다.',
+        tone: 'error'
+      });
     } finally {
       setDeletingExamId(null);
     }
   };
 
-  const moveSelectedExam = (offset: number) => {
-    setSelectedExamIndex((current) => {
-      if (selectedExams.length === 0) {
-        return 0;
-      }
-
-      return (current + offset + selectedExams.length) % selectedExams.length;
-    });
-  };
-
   return (
-    <main className="h-screen overflow-hidden bg-[#F5F7FB] text-slate-950">
+    <main className="flex h-screen flex-col overflow-hidden bg-[#F5F7FB] text-slate-950">
       <AdminTopNav
         userName={userName}
         userEmail={userEmail}
@@ -311,7 +326,7 @@ export function DashboardPage({
         onProfileRefresh={onProfileRefresh}
       />
 
-      <div className="mx-auto flex h-[calc(100vh-56px)] max-w-[1360px] flex-col overflow-hidden px-6 py-6">
+      <div className="mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 flex-col overflow-hidden px-6 py-4">
         <section className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {dashboardStats.map((stat) => {
             const Icon = stat.icon;
@@ -332,56 +347,23 @@ export function DashboardPage({
           })}
         </section>
 
-        <div className="mt-6 grid min-h-0 flex-1 gap-6 overflow-hidden lg:grid-cols-[1.08fr_0.92fr]">
-          <article className="flex min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-4 shadow-[0_10px_28px_rgba(15,23,42,0.04)]">
-            <div className="order-2 mt-3 flex items-center justify-between">
-              <button type="button" onClick={() => moveMonth(-1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50" aria-label="이전 달">
-                <BsArrowLeftShort className="h-5 w-5" />
+        <div className="mt-4 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] items-stretch gap-6 overflow-hidden lg:grid-cols-[1.08fr_0.92fr]">
+          <article className="flex h-full min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-4 shadow-[0_10px_28px_rgba(15,23,42,0.04)]">
+            <div className="order-2 shrink-0 flex items-center justify-between">
+              <button type="button" onClick={() => moveMonth(-1)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50" aria-label="이전 달">
+                <BsArrowLeftShort className="h-6 w-6" />
               </button>
-              <h2 className="text-lg font-bold text-slate-950">
+              <h2 className="text-3xl font-extrabold text-slate-950">
                 {year}년 {month + 1}월
               </h2>
-              <button type="button" onClick={() => moveMonth(1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50" aria-label="다음 달">
-                <BsArrowRightShort className="h-5 w-5" />
+              <button type="button" onClick={() => moveMonth(1)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50" aria-label="다음 달">
+                <BsArrowRightShort className="h-6 w-6" />
               </button>
             </div>
 
-            <section className="order-1 shrink-0 rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3">
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-blue-600">{selectedDateLabel}</p>
-                  <h3 className="mt-1 truncate text-lg font-extrabold text-slate-950">{selectedExam ? selectedExam.title : '예정된 시험 없음'}</h3>
-                  <p className="mt-1 truncate text-sm font-semibold text-slate-500">
-                    {selectedExam ? `${getExamTimeRange(selectedExam)} · 응시자 ${selectedExam.applicants}명` : '시험이 있는 날짜를 선택하면 상세 정보가 표시됩니다.'}
-                  </p>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-2">
-                  {selectedExams.length > 1 ? (
-                    <>
-                      <span className="text-xs font-semibold text-slate-500">
-                        {activeSelectedExamIndex + 1} / {selectedExams.length}
-                      </span>
-                      <button type="button" onClick={() => moveSelectedExam(-1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-white" aria-label="이전 시험">
-                        <BsArrowLeftShort className="h-5 w-5" />
-                      </button>
-                      <button type="button" onClick={() => moveSelectedExam(1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-white" aria-label="다음 시험">
-                        <BsArrowRightShort className="h-5 w-5" />
-                      </button>
-                    </>
-                  ) : null}
-                  {selectedExam ? (
-                    <button type="button" onClick={() => handleOpenExam(selectedExam)} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-bold text-white transition hover:bg-blue-700">
-                      {getActionLabel(selectedExam.status)}
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            </section>
-
-            <div className="order-3 mt-2 grid min-h-0 flex-1 grid-cols-7 content-evenly gap-y-0.5 text-center">
+            <div className="order-3 mt-5 grid min-h-0 flex-1 grid-cols-7 grid-rows-[auto_repeat(6,minmax(0,1fr))] gap-x-2.5 gap-y-2.5 text-center">
               {weekdayLabels.map((label) => (
-                <div key={label} className="pb-1 text-sm font-bold text-slate-400">
+                <div key={label} className="pb-1 text-xl font-extrabold text-slate-400">
                   {label}
                 </div>
               ))}
@@ -407,7 +389,7 @@ export function DashboardPage({
                     key={dateKey}
                     type="button"
                     onClick={() => handleSelectDate(dateKey)}
-                    className={`mx-auto flex h-[clamp(1.8rem,4.2vh,2.75rem)] w-[clamp(1.8rem,4.2vh,2.75rem)] flex-col items-center justify-center rounded-lg text-[clamp(0.78rem,1.55vh,0.95rem)] font-semibold transition ${
+                    className={`flex h-full min-h-[3rem] w-full flex-col items-center justify-center rounded-2xl text-[clamp(1.28rem,3vh,1.8rem)] font-black transition ${
                       isSelected
                         ? 'bg-blue-600 text-white shadow-[0_8px_18px_rgba(37,99,235,0.18)]'
                         : isToday
@@ -418,9 +400,9 @@ export function DashboardPage({
                     }`}
                   >
                     <span className="leading-none">{date.getDate()}</span>
-                    <span className="mt-0.5 flex min-h-1.5 max-w-9 flex-wrap items-center justify-center gap-0.5">
+                    <span className="mt-1 flex min-h-2 max-w-12 flex-wrap items-center justify-center gap-1">
                       {dayExamDots.map((exam) => (
-                        <span key={exam.key} className={`h-1.5 w-1.5 rounded-full ${getStatusDotClass(exam.status)}`} />
+                        <span key={exam.key} className={`h-2 w-2 rounded-full ${getStatusDotClass(exam.status)}`} />
                       ))}
                     </span>
                   </button>
@@ -428,43 +410,10 @@ export function DashboardPage({
               })}
             </div>
 
-            <section className="hidden">
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-blue-600">{selectedDateLabel}</p>
-                  <h3 className="mt-1 truncate text-base font-bold text-slate-950">{selectedExam ? selectedExam.title : '예정된 시험 없음'}</h3>
-                  <p className="mt-1 text-sm font-medium text-slate-500">
-                    {selectedExam ? `${getExamTimeRange(selectedExam)} · 응시자 ${selectedExam.applicants}명` : '시험이 있는 날짜를 선택하면 상세 정보가 표시됩니다.'}
-                  </p>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-2">
-                  {selectedExams.length > 1 ? (
-                    <>
-                      <span className="text-xs font-semibold text-slate-500">
-                        {activeSelectedExamIndex + 1} / {selectedExams.length}
-                      </span>
-                      <button type="button" onClick={() => moveSelectedExam(-1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-white" aria-label="이전 시험">
-                        <BsArrowLeftShort className="h-5 w-5" />
-                      </button>
-                      <button type="button" onClick={() => moveSelectedExam(1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-white" aria-label="다음 시험">
-                        <BsArrowRightShort className="h-5 w-5" />
-                      </button>
-                    </>
-                  ) : null}
-                  {selectedExam ? (
-                    <button type="button" onClick={() => handleOpenExam(selectedExam)} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-blue-700">
-                      {getActionLabel(selectedExam.status)}
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            </section>
-
             <div className="order-4 mt-3 grid shrink-0 grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-xs font-semibold text-slate-500 sm:flex sm:flex-wrap sm:gap-4">
               <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
                 <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                진행중
+                진행 중
               </span>
               <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
                 <span className="h-2 w-2 rounded-full bg-blue-500" />
@@ -477,20 +426,18 @@ export function DashboardPage({
             </div>
           </article>
 
-          <aside className="flex min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.04)]">
+          <aside className="flex h-full min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.04)]">
             <div className="flex min-w-0 flex-col gap-3">
               <div className="flex min-w-0 items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-bold text-slate-950">시험 목록</h2>
-                  <p className="mt-1 text-xs font-semibold text-slate-500">총 {listExams.length}개 시험</p>
-                </div>
+                <h2 className="text-3xl font-extrabold text-slate-950">시험 목록</h2>
+                <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-base font-bold text-slate-600">총 {listExams.length}개</span>
               </div>
               <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_8rem] sm:items-center">
                 <input
                   value={examTitleQuery}
                   onChange={(event) => setExamTitleQuery(event.target.value)}
                   aria-label="시험명 검색"
-                  className="h-10 min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className="h-12 min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-lg font-semibold text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   placeholder="시험명 검색"
                 />
                 <div className="relative min-w-0">
@@ -500,7 +447,7 @@ export function DashboardPage({
                     onBlur={() => window.setTimeout(() => setIsExamFilterOpen(false), 120)}
                     aria-haspopup="menu"
                     aria-expanded={isExamFilterOpen}
-                    className="flex h-10 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none transition hover:bg-slate-50 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="flex h-12 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 text-lg font-semibold text-slate-700 outline-none transition hover:bg-slate-50 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   >
                     <span>{selectedFilterLabel}</span>
                     <LuChevronDown className={`h-4 w-4 text-slate-400 transition ${isExamFilterOpen ? 'rotate-180' : ''}`} />
@@ -520,7 +467,7 @@ export function DashboardPage({
                               setExamListFilter(filter.value);
                               setIsExamFilterOpen(false);
                             }}
-                            className={`flex w-full items-center rounded-lg px-3 py-2 text-left text-sm font-semibold transition ${
+                            className={`flex w-full items-center rounded-lg px-3 py-2.5 text-left text-lg font-bold transition ${
                               isActive ? 'bg-blue-50 text-blue-600' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                             }`}
                           >
@@ -542,24 +489,24 @@ export function DashboardPage({
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <StatusBadge status={exam.status} />
-                          <h3 className="truncate text-base font-bold text-slate-950">{exam.title}</h3>
+                          <h3 className="truncate text-xl font-extrabold text-slate-950">{exam.title}</h3>
                         </div>
-                        <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-slate-500">
+                        <p className="mt-2 flex items-center gap-1.5 text-lg font-semibold text-slate-500">
                           <LuCalendar className="h-4 w-4 shrink-0 text-slate-400" />
                           {exam.date} · {getExamTimeRange(exam)}
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <button type="button" onClick={() => handleOpenExam(exam)} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold transition ${getActionButtonClass(exam.status)}`}>
+                        <button type="button" onClick={() => handleOpenExam(exam)} className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2.5 text-lg font-bold transition ${getActionButtonClass(exam.status)}`}>
                           {getActionLabel(exam.status)}
                           <LuChevronRight className="h-4 w-4" />
                         </button>
                         {exam.status === 'scheduled' ? (
                           <button
                             type="button"
-                            onClick={() => handleDeleteExam(exam)}
+                            onClick={() => openDeleteExamModal(exam)}
                             disabled={deletingExamId === exam.id}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-500 transition hover:border-red-300 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-lg font-bold text-red-500 transition hover:border-red-300 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             {deletingExamId === exam.id ? '삭제 중' : '삭제'}
                             <LuChevronRight className="h-4 w-4" />
@@ -567,7 +514,7 @@ export function DashboardPage({
                         ) : null}
                       </div>
                     </div>
-                    <div className="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-3 text-sm font-medium text-slate-500">
+                    <div className="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-3 text-lg font-semibold text-slate-500">
                       <RxPeople className="h-4 w-4 shrink-0 text-slate-400" />
                       <span>응시자 {exam.applicants}명</span>
                     </div>
@@ -582,6 +529,61 @@ export function DashboardPage({
           </aside>
         </div>
       </div>
+      {deleteTargetExam ? (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 px-4">
+          <section role="dialog" aria-modal="true" aria-labelledby="delete-exam-modal-title" className="w-full max-w-md rounded-[1.5rem] border border-slate-200 bg-white p-6 shadow-[0_24px_80px_rgba(15,23,42,0.22)]">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600">
+              <LuFileText className="h-6 w-6" />
+            </div>
+            <h2 id="delete-exam-modal-title" className="mt-5 text-xl font-black text-slate-950">
+              시험을 삭제하시겠습니까?
+            </h2>
+            <p className="mt-3 text-sm font-semibold leading-6 text-slate-500">
+              삭제한 시험은 다시 복구할 수 없습니다. 아래 시험 정보를 확인한 뒤 삭제를 진행해주세요.
+            </p>
+            <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <p className="truncate text-sm font-black text-slate-950">{deleteTargetExam.title}</p>
+              <p className="mt-1 text-sm font-semibold text-slate-500">
+                {deleteTargetExam.date} · {getExamTimeRange(deleteTargetExam)}
+              </p>
+            </div>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTargetExam(null)}
+                disabled={deletingExamId === deleteTargetExam.id}
+                className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmDeleteExam()}
+                disabled={deletingExamId === deleteTargetExam.id}
+                className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {deletingExamId === deleteTargetExam.id ? '삭제 중' : '삭제'}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
+      {deleteResultModal ? (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 px-4">
+          <section role="dialog" aria-modal="true" aria-labelledby="delete-result-modal-title" className="w-full max-w-sm rounded-[1.5rem] border border-slate-200 bg-white p-6 text-center shadow-[0_24px_80px_rgba(15,23,42,0.22)]">
+            <div className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${deleteResultModal.tone === 'success' ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'}`}>
+              <LuFileText className="h-6 w-6" />
+            </div>
+            <h2 id="delete-result-modal-title" className="mt-5 text-xl font-black text-slate-950">
+              {deleteResultModal.title}
+            </h2>
+            <p className="mt-3 text-sm font-semibold leading-6 text-slate-500">{deleteResultModal.message}</p>
+            <button type="button" onClick={() => setDeleteResultModal(null)} className="mt-6 w-full rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-blue-700">
+              확인
+            </button>
+          </section>
+        </div>
+      ) : null}
     </main>
   );
 }

@@ -89,6 +89,9 @@ class RotationTracker(context: Context) {
         var lockedDirection: Direction? = null
         var tooFastUntilNs: Long = 0L
         var unstableUntilNs: Long = 0L
+        // 방향 잠금 전 누적되는 signed net yaw. 손 떨림은 양/음 상쇄로 0 근처에 머물고
+        // 의도적 회전만 한 방향으로 누적되어 MIN_DIRECTION_LOCK_DEG 임계에 도달.
+        var pendingNetDeg = 0f
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
@@ -134,12 +137,18 @@ class RotationTracker(context: Context) {
                 }
                 val unstable = event.timestamp < unstableUntilNs
 
-                // 첫 의미있는 움직임으로 방향 잠금. 이전엔 노이즈일 수 있어 진행 누적 X.
+                // 누적 net yaw 가 임계 도달하면 방향 잠금. per-sample 임계가 아닌 누적 임계라
+                // 천천히 회전하는 사용자(<50°/s) 도 충분한 sample 이 모이면 잠기고, 손 떨림은
+                // 양/음 상쇄로 누적이 안 쌓이므로 false-lock 도 막힘.
                 // 잠긴 시점부터 최소 시간(MIN_TOTAL_DURATION_MS) 검증의 시작 타임스탬프도 기록.
                 if (lockedDirection == null) {
-                    if (abs(dDeg) >= MIN_DIRECTION_LOCK_DEG) {
-                        lockedDirection = if (dDeg < 0f) Direction.CW else Direction.CCW
+                    pendingNetDeg += dDeg
+                    if (abs(pendingNetDeg) >= MIN_DIRECTION_LOCK_DEG) {
+                        lockedDirection = if (pendingNetDeg < 0f) Direction.CW else Direction.CCW
                         startTimestampMs = System.currentTimeMillis()
+                        // 사용자가 잠금 전에 이미 회전한 분량은 인정 — 360° 도달까지의 출발선.
+                        accumulated = abs(pendingNetDeg).coerceAtMost(COMPLETION_DEG)
+                        pendingNetDeg = 0f
                     } else {
                         return
                     }
@@ -167,6 +176,7 @@ class RotationTracker(context: Context) {
                         reverseAccumulated = 0f
                         lockedDirection = null
                         startTimestampMs = 0L
+                        pendingNetDeg = 0f
                     }
                 }
 
@@ -206,12 +216,19 @@ class RotationTracker(context: Context) {
 
     companion object {
         /**
-         * 방향 잠금에 필요한 한 샘플 당 yaw 변화. 손 떨림 노이즈(<0.1°/sample)와 의도적 회전 구분.
-         * 5° 였을 때는 SENSOR_DELAY_GAME(~20ms) 기준 각속도 250°/s 이상이 필요해 사용자가
-         * 핸드폰을 세게 휘둘러야 잠금이 풀렸음. 1° 로 낮추면 ~50°/s (자연스러운 회전 시작 속도)
-         * 부터 즉시 잠금. 잘못 잠겨도 REVERSE_RESET_THRESHOLD_DEG 가 90° 누적 시 자동 리셋.
+         * 방향 잠금에 필요한 누적 net yaw (signed) 의 절대값.
+         *
+         * per-sample 임계가 아니라 잠금 전까지의 누적 합 — 천천히 도는 사용자도
+         * 충분한 sample 이 모이면 자연스럽게 잠긴다. 손 떨림(~0.1°/sample) 은 양/음
+         * 으로 상쇄되어 누적이 거의 안 쌓이므로 false-lock 위험도 낮다.
+         *
+         * 진화: 5° per-sample (250°/s 필요, 폰을 세게 휘둘러야 함) → 1° per-sample
+         * (50°/s, 여전히 천천히 도는 사용자에게 부족) → 3° 누적 net (실질 무관, 누적
+         * 만 쌓이면 잠김).
+         *
+         * 잘못 잠겨도 REVERSE_RESET_THRESHOLD_DEG (90°) 가 자동 리셋.
          */
-        const val MIN_DIRECTION_LOCK_DEG = 1f
+        const val MIN_DIRECTION_LOCK_DEG = 3f
 
         /** 사람이 자연스럽게 도는 속도 상한. 초과 시 tooFast 경고. */
         const val MAX_ANGULAR_VELOCITY_DEG_S = 80f
