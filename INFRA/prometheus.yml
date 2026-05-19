@@ -1,0 +1,22 @@
+# ============================================================
+# ANVI 운영 Prometheus scrape 설정
+# 15초마다 anvi-app 의 /actuator/prometheus endpoint 를 긁어옴.
+# ============================================================
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # ANVI App Server (응시자 측 — heartbeat 측정 대상)
+  - job_name: anvi-app
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['anvi-app:8090']
+        labels:
+          service: app
+
+  # Prometheus 자체 (메타 모니터링)
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']

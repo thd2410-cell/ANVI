@@ -3,6 +3,9 @@ package com.ssafy.anvi.app.global.redis;
 import com.ssafy.anvi.app.domain.device.entity.ExamineeDeviceStatus;
 import com.ssafy.anvi.app.domain.device.repository.ExamineeDeviceStatusRepository;
 import com.ssafy.anvi.app.domain.device.type.DeviceStatusCode;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.Message;
@@ -20,6 +23,16 @@ import java.util.Optional;
 public class HeartbeatExpiryListener implements MessageListener {
     private final ExamineeDeviceStatusRepository deviceStatusRepository;
     private final RedisTemplate<String, Object> redisTemplate;
+    private final MeterRegistry meterRegistry;
+
+    private Counter expiredCounter;
+
+    @PostConstruct
+    void registerMetrics() {
+        expiredCounter = Counter.builder("anvi.heartbeat.expired.total")
+                .description("Heartbeat TTL expired (device disconnected)")
+                .register(meterRegistry);
+    }
 
     @Override
     @Transactional
@@ -56,5 +69,7 @@ public class HeartbeatExpiryListener implements MessageListener {
                 "examId", examId,
                 "deviceId", deviceId
         ));
+
+        expiredCounter.increment();
     }
 }
