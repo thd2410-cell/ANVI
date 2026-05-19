@@ -56,6 +56,20 @@ class ExamineeReportRendererTest {
     }
 
     @Test
+    @DisplayName("JSON vlmResult 포함 ctx → title/description 표시 포맷으로 정상 렌더.")
+    void render_JsonVlmResult_NoThrow() {
+        ExamineeReportContext ctx = sampleContext(
+                List.of(detectionEntry(1, """
+                        {"title":"휴대폰 소지","description":"응시자 우측 책상 위에 휴대폰이 보입니다.","confidence":92}
+                        """)));
+
+        byte[] pdf = renderer.render(ctx);
+
+        assertThat(pdf).isNotEmpty();
+        assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+    }
+
+    @Test
     @DisplayName("detections 빈 list → 정상 렌더 (헤더만 있는 테이블).")
     void render_EmptyDetections_NoThrow() {
         ExamineeReportContext ctx = sampleContext(List.of());
