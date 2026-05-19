@@ -248,6 +248,18 @@ function formatResultDateTime(value: string) {
   }).format(new Date(value));
 }
 
+function formatAccessUrlDisplay(accessUrl: string | null | undefined) {
+  if (!accessUrl) {
+    return '-';
+  }
+
+  try {
+    return new URL(accessUrl).host;
+  } catch {
+    return accessUrl.replace(/^https?:\/\//, '').split('/')[0] || accessUrl;
+  }
+}
+
 function findColumnIndex(headers: string[], aliases: string[]) {
   return headers.findIndex((header) => aliases.some((alias) => header.toLowerCase() === alias.toLowerCase()));
 }
@@ -640,7 +652,7 @@ export function CreateExamPage({
                 <p><span className="font-black text-slate-900">시험명</span> {submitResult.title}</p>
                 <p><span className="font-black text-slate-900">생성 시각</span> {formatResultDateTime(submitResult.createdAt)}</p>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <p className="min-w-0 flex-1 truncate"><span className="font-black text-slate-900">접속 URL</span> {submitResult.accessUrl}</p>
+                  <p className="min-w-0 flex-1 truncate"><span className="font-black text-slate-900">접속 URL</span> {formatAccessUrlDisplay(submitResult.accessUrl)}</p>
                   <button type="button" onClick={copyAccessUrl} className="rounded-lg border border-slate-200 px-3 py-2 text-base font-black text-blue-600">
                     URL 복사
                   </button>

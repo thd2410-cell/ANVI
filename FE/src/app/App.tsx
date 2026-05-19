@@ -413,6 +413,17 @@ function AuthLoadingScreen() {
   );
 }
 
+function CenterNoticeToast({ message }: { message: string }) {
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[90] flex items-center justify-center px-6">
+      <div className="w-full max-w-xl rounded-[2rem] border border-slate-200 bg-white px-8 py-7 text-center shadow-[0_30px_90px_rgba(15,23,42,0.22)]">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-blue-50 text-3xl font-black text-blue-600">!</div>
+        <p className="mt-5 text-2xl font-black tracking-tight text-slate-950">{message}</p>
+      </div>
+    </div>
+  );
+}
+
 function ProtectedRoute({
   authLoading,
   currentUser,
@@ -985,6 +996,7 @@ function DashboardRoute({
   const [searchParams] = useSearchParams();
   const selectedDate = searchParams.get('date') ?? getKoreaTodayKey();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [centerNoticeMessage, setCenterNoticeMessage] = useState<string | null>(null);
   const mergedDashboardExams = useMemo(() => mergeExamLists(exams, dashboardExams), [dashboardExams, exams]);
   const activeExam = useMemo(() => findActiveExam(mergedDashboardExams), [mergedDashboardExams]);
 
@@ -999,6 +1011,11 @@ function DashboardRoute({
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
     window.setTimeout(() => setToastMessage(null), 2600);
+  }, []);
+
+  const showCenterNotice = useCallback((message: string) => {
+    setCenterNoticeMessage(message);
+    window.setTimeout(() => setCenterNoticeMessage(null), 2600);
   }, []);
 
   useEffect(() => {
@@ -1053,7 +1070,7 @@ function DashboardRoute({
             return;
           }
 
-          showToast('현재 진행 중인 시험이 없습니다.');
+          showCenterNotice('현재 진행 중인 시험이 없습니다.');
         }}
       />
 
@@ -1062,6 +1079,7 @@ function DashboardRoute({
           {toastMessage}
         </div>
       ) : null}
+      {centerNoticeMessage ? <CenterNoticeToast message={centerNoticeMessage} /> : null}
     </>
   );
 }
@@ -1354,12 +1372,12 @@ function DetectionHistoryRoute({
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialExamId = searchParams.get('examId');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [centerNoticeMessage, setCenterNoticeMessage] = useState<string | null>(null);
   const activeExam = useMemo(() => findActiveExam(dashboardExams, exams), [dashboardExams, exams]);
 
-  const showToast = (message: string) => {
-    setToastMessage(message);
-    window.setTimeout(() => setToastMessage(null), 2600);
+  const showCenterNotice = (message: string) => {
+    setCenterNoticeMessage(message);
+    window.setTimeout(() => setCenterNoticeMessage(null), 2600);
   };
 
   return (
@@ -1382,15 +1400,11 @@ function DetectionHistoryRoute({
             return;
           }
 
-          showToast('현재 진행 중인 시험이 없습니다.');
+          showCenterNotice('현재 진행 중인 시험이 없습니다.');
         }}
       />
 
-      {toastMessage ? (
-        <div className="fixed right-6 top-20 z-[90] rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-[0_18px_40px_rgba(15,23,42,0.14)]">
-          {toastMessage}
-        </div>
-      ) : null}
+      {centerNoticeMessage ? <CenterNoticeToast message={centerNoticeMessage} /> : null}
     </>
   );
 }
