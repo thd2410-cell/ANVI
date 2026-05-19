@@ -158,7 +158,7 @@ export function ActiveExamManagementPage({
 
   const isInProgress = data?.currentStatus === 'IN_PROGRESS';
   const isReadyDisplay = data?.currentStatus === 'SCHEDULED' && Number.isFinite(readinessTime) && now >= readinessTime;
-  const isReadyToStart = data?.currentStatus === 'SCHEDULED' && Number.isFinite(scheduledStartTime) && now >= scheduledStartTime;
+  const isReadyToStart = data?.currentStatus === 'SCHEDULED' && Number.isFinite(readinessTime) && now >= readinessTime;
   const canStartExam = isReadyToStart && !isStatusChanging;
   const canEndExam = isInProgress && !isStatusChanging;
 
@@ -230,9 +230,10 @@ export function ActiveExamManagementPage({
         return;
       }
 
-      const headerHeight = 48;
-      const rowHeight = 56;
-      const nextPageSize = Math.max(1, Math.floor((availableHeight - headerHeight) / rowHeight));
+      const headerHeight = 44;
+      const rowHeight = 48;
+      const safetyGap = 8;
+      const nextPageSize = Math.max(1, Math.floor((availableHeight - headerHeight - safetyGap) / rowHeight));
       setCandidatePageSize((current) => (current === nextPageSize ? current : nextPageSize));
     };
 
@@ -462,19 +463,19 @@ export function ActiveExamManagementPage({
           </form>
         </div>
 
-        <div ref={candidateListRef} className="mt-3 min-h-0 flex-1 overflow-hidden rounded-[1.5rem] border border-slate-200">
-          <div className="grid grid-cols-[0.6fr_1.5fr_1.4fr_0.8fr] bg-slate-50 px-5 py-3 text-base font-bold text-slate-500">
+        <div ref={candidateListRef} className="mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.5rem] border border-slate-200">
+          <div className="grid shrink-0 grid-cols-[0.6fr_1.5fr_1.4fr_0.8fr] bg-slate-50 px-5 py-2.5 text-base font-bold text-slate-500">
             <span>#</span>
             <span>응시자</span>
             <span>상태</span>
             <span>상세</span>
           </div>
-          <div className="divide-y divide-slate-200">
+          <div className="min-h-0 flex-1 divide-y divide-slate-200 overflow-hidden">
             {pagedCandidates.map((candidate) => (
-              <div key={`${candidate.id}-${candidate.name}`} className="grid h-14 grid-cols-[0.6fr_1.5fr_1.4fr_0.8fr] items-center px-5 text-base">
+              <div key={`${candidate.id}-${candidate.name}`} className="grid h-12 grid-cols-[0.6fr_1.5fr_1.4fr_0.8fr] items-center px-5 text-base">
                 <span className="font-semibold text-slate-500">{candidate.id}</span>
                 <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-50 text-base font-bold text-sky-700">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-50 text-base font-bold text-sky-700">
                     {candidate.name.slice(0, 1)}
                   </span>
                   <span className="font-bold text-slate-900">{candidate.name}</span>
