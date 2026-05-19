@@ -318,7 +318,7 @@ export function ActiveExamManagementPage({
             </p>
           </div>
           {isInProgress ? (
-            <div className="flex flex-col items-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-full bg-slate-50 px-4 py-2 text-base font-bold text-slate-500">
                 <span className="text-slate-700">시험 시간 {data.examWindow}</span>
                 <span className="h-4 w-px bg-slate-200" />

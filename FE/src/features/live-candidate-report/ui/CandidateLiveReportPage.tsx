@@ -309,6 +309,11 @@ export function CandidateLiveReportPage({
               container.scrollBy({ left: event.deltaY, behavior: 'smooth' });
             }}
           >
+            {candidateReport.timeline.length === 0 ? (
+              <div className="flex min-w-full flex-1 items-center justify-center rounded-[1.5rem] border border-dashed border-slate-200 bg-slate-50 px-6 text-center">
+                <p className="text-2xl font-black text-slate-900">감지로그가 없습니다</p>
+              </div>
+            ) : null}
             <AnimatePresence initial={false}>
               {candidateReport.timeline.map((item) => {
                 const tone = timelineToneMap[item.tone];
@@ -406,10 +411,12 @@ export function CandidateLiveReportPage({
                 );
               })}
             </AnimatePresence>
-            <div
-              className="pointer-events-none absolute left-6 top-5 h-px bg-slate-200"
-              style={{ width: `calc(${candidateReport.timeline.length} * 24rem + ${Math.max(candidateReport.timeline.length - 1, 0)} * 1rem)` }}
-            />
+            {candidateReport.timeline.length > 0 ? (
+              <div
+                className="pointer-events-none absolute left-6 top-5 h-px bg-slate-200"
+                style={{ width: `calc(${candidateReport.timeline.length} * 24rem + ${Math.max(candidateReport.timeline.length - 1, 0)} * 1rem)` }}
+              />
+            ) : null}
           </div>
         </article>
 
