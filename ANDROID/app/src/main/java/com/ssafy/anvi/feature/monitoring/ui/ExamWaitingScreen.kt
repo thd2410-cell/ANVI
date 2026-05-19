@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,8 +50,11 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ssafy.anvi.R
+import com.ssafy.anvi.core.ai.ModelPreloader
 import com.ssafy.anvi.core.designsystem.theme.ANVITheme
+import com.ssafy.anvi.feature.monitoring.vlm_test.VlmViewModel
 import com.ssafy.anvi.core.designsystem.theme.AppColors
 import com.ssafy.anvi.core.designsystem.theme.AppSpacing
 import com.ssafy.anvi.core.designsystem.theme.AppStroke
@@ -78,6 +82,19 @@ fun ExamWaitingScreen(
         while (true) {
             currentTimeMillis = System.currentTimeMillis()
             delay(1_000)
+        }
+    }
+
+    // 사전 점검을 모두 통과해 대기 화면에 진입한 시점에 VLM 초기화를 미리 시작한다.
+    // 모델 로딩이 10~30초 걸리므로 대기 시간 동안 미리 워밍업하면 시험 시작 직후 첫
+    // detection 이 와도 즉시 추론 가능. VlmViewModel 은 Activity scope 라서 ExamMain 의
+    // 동일 인스턴스와 공유되고, VlmInferenceEngine.initialize() 의 engine!=null 가드로
+    // ExamMain 에서 다시 호출돼도 no-op 처리됨.
+    val vlmViewModel: VlmViewModel = viewModel()
+    val modelState by ModelPreloader.state.collectAsState()
+    LaunchedEffect(modelState) {
+        if (modelState == ModelPreloader.State.READY) {
+            vlmViewModel.initializeVlm()
         }
     }
 
