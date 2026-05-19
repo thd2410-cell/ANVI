@@ -34,6 +34,7 @@ public class ExamineeReportRenderer {
     private static final String FONT_PATH = "fonts/Pretendard-Regular.ttf";
     private static final String PLACEHOLDER_IMAGE_PATH = "images/no-image.png";
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private final VlmResultDisplayParser vlmResultDisplayParser = new VlmResultDisplayParser();
 
     /**
      * placeholder 이미지 byte[] 캐시.
@@ -98,12 +99,13 @@ public class ExamineeReportRenderer {
             Font bodyMutedFont = new Font(base, 11, Font.NORMAL, TEXT_BODY);
             Font tableHeaderFont = new Font(base, 11, Font.BOLD, BRAND_BLUE);
             Font tableBodyFont = new Font(base, 10, Font.NORMAL, TEXT_DARK);
+            Font detectionTitleFont = new Font(base, 10, Font.BOLD, BRAND_BLUE);
             Font footerFont = new Font(base, 9, Font.NORMAL, TEXT_MUTED);
 
             doc.add(buildHeaderBar(logoFont));
             doc.add(buildTitleBlock(ctx, titleFont, subtitleFont));
             doc.add(buildExamineeBlock(ctx, sectionFont, bodyFont, bodyMutedFont));
-            doc.add(buildDetectionsBlock(ctx, sectionFont, tableHeaderFont, tableBodyFont));
+            doc.add(buildDetectionsBlock(ctx, sectionFont, tableHeaderFont, detectionTitleFont, tableBodyFont));
             doc.add(buildAppealBlock(ctx, sectionFont, bodyFont, bodyMutedFont, footerFont));
 
             doc.close();
@@ -178,7 +180,7 @@ public class ExamineeReportRenderer {
     }
 
     private PdfPTable buildDetectionsBlock(ExamineeReportContext ctx, Font sectionFont,
-                                           Font headerFont, Font bodyFont) {
+                                           Font headerFont, Font detectionTitleFont, Font bodyFont) {
         PdfPTable wrapper = new PdfPTable(1);
         wrapper.setWidthPercentage(86);
         wrapper.setHorizontalAlignment(Element.ALIGN_CENTER);
@@ -199,7 +201,7 @@ public class ExamineeReportRenderer {
         for (ExamineeReportContext.DetectionEntry e : ctx.detections()) {
             addBodyCell(detection, e.logId() == null ? "" : e.logId().toString(), bodyFont);
             addImageCell(detection, e.imageBytes(), e.logId());
-            addBodyCell(detection, nullSafe(e.vlmResult()), bodyFont);
+            addDetectionContentCell(detection, vlmResultDisplayParser.parse(e.vlmResult()), detectionTitleFont, bodyFont);
             addBodyCell(detection, formatDate(e.detectedAt()), bodyFont);
         }
 
@@ -288,6 +290,25 @@ public class ExamineeReportRenderer {
         cell.setBorderWidthBottom(0.5f);
         cell.setBorderColorBottom(BORDER_GRAY);
         cell.setBorder(Rectangle.BOTTOM);
+        table.addCell(cell);
+    }
+
+    private void addDetectionContentCell(PdfPTable table, VlmResultDisplayParser.DisplayContent content,
+                                         Font titleFont, Font descriptionFont) {
+        PdfPCell cell = new PdfPCell();
+        cell.setPadding(7f);
+        cell.setBorderWidthBottom(0.5f);
+        cell.setBorderColorBottom(BORDER_GRAY);
+        cell.setBorder(Rectangle.BOTTOM);
+
+        Paragraph title = new Paragraph(nullSafe(content.title()), titleFont);
+        title.setSpacingAfter(4f);
+        cell.addElement(title);
+
+        Paragraph description = new Paragraph(nullSafe(content.description()), descriptionFont);
+        description.setLeading(0f, 1.25f);
+        cell.addElement(description);
+
         table.addCell(cell);
     }
 
