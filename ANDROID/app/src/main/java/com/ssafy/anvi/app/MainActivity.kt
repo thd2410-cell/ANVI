@@ -1015,6 +1015,11 @@ private fun MainEntryPoint(deepLinkUrl: String?) {
 
                 TestDestination.EnvironmentCapture -> {
                     EnvironmentCaptureRoute(
+                        nextButtonLabel = if (precheckFlowMode == PrecheckFlowMode.ExamEntry) {
+                            "다음 단계로"
+                        } else {
+                            "홈으로"
+                        },
 
                         // 시험 입장 중 환경 점검에서 이탈하면 입장 상태를 초기화한다.
                         onHomeClick = {

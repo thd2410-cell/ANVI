@@ -37,6 +37,7 @@ private enum class EnvironmentPhase { CAPTURING, RESULT }
 fun EnvironmentCaptureRoute(
     onHomeClick: () -> Unit = {},
     onCompletedHomeClick: () -> Unit = {},
+    nextButtonLabel: String = "다음 단계로",
     precheckUiState: EnvironmentPrecheckUiState = EnvironmentPrecheckUiState(),
     onPrecheckErrorDismiss: () -> Unit = {},
     viewModel: EnvironmentScanViewModel = viewModel(),
@@ -73,6 +74,7 @@ fun EnvironmentCaptureRoute(
         EnvironmentPhase.RESULT -> {
             EnvironmentResultScreen(
                 state = resultState,
+                nextButtonLabel = nextButtonLabel,
                 precheckUiState = precheckUiState,
                 onRetake = {
                     onPrecheckErrorDismiss()
