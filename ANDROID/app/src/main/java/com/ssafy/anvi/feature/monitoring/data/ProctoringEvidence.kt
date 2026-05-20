@@ -9,18 +9,21 @@ import org.json.JSONObject
  * 파싱 실패 또는 누락 필드 발생 시 evidence 의 judgement 는 null.
  */
 data class VlmJudgement(
-    val category: String,        // "부정 행위" | "의심 행위" | "부정 아님"
+    val category: String,        // "부정 행위" | "의심 행위" | "주의 관찰"
     val title: String,           // 자유 텍스트 (예: "휴대폰 사용")
     val description: String,
     val confidence: Int,         // 0~100
-    val confidenceLabel: String, // "VLM 확신" | "VLM 의심" | "부정 아님"
+    val confidenceLabel: String, // "VLM 확신" | "VLM 의심" | "주의 관찰"
 ) {
     val isCheating: Boolean get() = category != CATEGORY_NOT_CHEATING
 
     companion object {
         const val CATEGORY_CHEATING = "부정 행위"
         const val CATEGORY_SUSPECT = "의심 행위"
-        const val CATEGORY_NOT_CHEATING = "부정 아님"
+        // "주의 관찰" — YOLO 가 탐지했으나 VLM 이 부정행위로 확신하지 못한 케이스.
+        // 데모 완성도를 위해 "부정 아님" 에서 변경 (감지 로그가 떴는데 "아님" 으로 보이면 모순).
+        // 상수 이름 NOT_CHEATING 은 유지 — 카테고리의 의미적 분류 (cheating 여부) 는 동일.
+        const val CATEGORY_NOT_CHEATING = "주의 관찰"
     }
 }
 

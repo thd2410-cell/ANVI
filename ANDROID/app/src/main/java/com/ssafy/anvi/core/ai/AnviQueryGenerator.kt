@@ -12,11 +12,11 @@ package com.ssafy.anvi.core.ai
  * **출력 계약 (proctor 화면 호환)**: 5필드 JSON 1개. 파서는 [com.ssafy.anvi.feature.monitoring.data.VlmJudgement].
  * ```
  * {
- *   "category": "부정 행위" | "의심 행위" | "부정 아님",
+ *   "category": "부정 행위" | "의심 행위" | "주의 관찰",
  *   "title": "<짧은 제목 15자 이내>",
  *   "description": "<응시자 행동 1~2문장 한국어>",
  *   "confidence": 0~100,
- *   "confidenceLabel": "VLM 확신" | "VLM 의심" | "부정 아님"
+ *   "confidenceLabel": "VLM 확신" | "VLM 의심" | "주의 관찰"
  * }
  * ```
  */
@@ -40,7 +40,7 @@ class AnviQueryGenerator {
         "mask" -> "마스크"
         "extra_person" -> "다른 사람"
         "examinee" -> "응시자"
-        "examinee_absent" -> "응시자 부재"
+        "examinee_absent" -> "응시자 자리 이탈"
         "laptop" -> "노트북"
         else -> obj
     }
@@ -65,7 +65,7 @@ class AnviQueryGenerator {
         "earphone" -> """
             진짜 단서: 귀에 꽂힌 형태, Y자 케이블, 무선 이어폰의 흰색 둥근 모양, 케이스.
             혼동 가능: 머리카락, 안경다리, USB 케이블, 작은 액세서리, 귀걸이.
-            ※ earphone 은 작은 객체라 false positive 가 빈번함 — 명확하지 않으면 보수적으로 의심/부정 아님 판정.
+            ※ earphone 은 작은 객체라 false positive 가 빈번함 — 명확하지 않으면 보수적으로 의심/주의 관찰 판정.
         """.trimIndent()
 
         "smartwatch" -> """
@@ -106,19 +106,24 @@ class AnviQueryGenerator {
             역할: 무감독 온라인 코딩 시험의 부정행위 판독 AI.
             정책: 휴대폰·책·이어폰·스마트워치·마스크는 단순 소지·존재만으로도 부정 행위. 사용 중인지는 판단하지 마라.
 
+            기본 원칙: YOLO 가 이미 [$translated] 로 1차 탐지했으므로 기본 신뢰한다.
+            너의 역할은 YOLO 를 기각하는 게 아니라 추가 검증이다.
+            이미지가 흐릿하거나 객체가 작아 확신이 어렵더라도 "주의 관찰" 으로 무리하게 판정하지 마라 —
+            **명백히 다른 물체임이 확실할 때만** "주의 관찰". 그 외 모든 애매한 경우는 "의심 행위" 가 기본값.
+
             작업: 첨부된 카메라 프레임을 직접 보고, YOLO 가 [$position] 영역에서 [$translated](으)로 탐지한 객체가
-            진짜 [$translated] 인지 — 아니면 비슷한 다른 물체로 오탐한 것인지 판정해라.
+            진짜 [$translated] 인지 추가 검증해라.
 
             검증 단서
             $hint
 
             판정 규칙
-            - 진짜 [$translated] 명확 → category="부정 행위", confidence ≥ 80, confidenceLabel="VLM 확신"
-            - [$translated] 같지만 다른 물체와 혼동 여지 있음 → category="의심 행위", confidence 50~79, confidenceLabel="VLM 의심"
-            - 다른 물체이거나 식별 불가 → category="부정 아님", confidence < 50, confidenceLabel="부정 아님"
+            - 진짜 [$translated] 명확하게 식별 가능 → category="부정 행위", confidence ≥ 80, confidenceLabel="VLM 확신"
+            - 가능성은 있으나 흐릿하거나 일부만 보이거나 판단 어려움 → category="의심 행위", confidence 40~79, confidenceLabel="VLM 의심"
+            - 명백히 다른 물체임이 확실 (사람 손, 명확히 구분되는 다른 객체 등) → category="주의 관찰", confidence < 40, confidenceLabel="주의 관찰"
 
             출력: 아래 JSON 객체 1개만. 코드펜스·설명·마크다운 절대 금지.
-            {"category":"<부정 행위|의심 행위|부정 아님>","title":"<15자 이내>","description":"<1~2문장 한국어 근거>","confidence":<0~100 정수>,"confidenceLabel":"<VLM 확신|VLM 의심|부정 아님>"}
+            {"category":"<부정 행위|의심 행위|주의 관찰>","title":"<15자 이내>","description":"<1~2문장 한국어 근거>","confidence":<0~100 정수>,"confidenceLabel":"<VLM 확신|VLM 의심|주의 관찰>"}
 
             예시
             {"category":"부정 행위","title":"휴대폰 소지","description":"우측 책상 위에 화면 켜진 직사각형 휴대폰이 명확히 보임.","confidence":92,"confidenceLabel":"VLM 확신"}
@@ -128,25 +133,30 @@ class AnviQueryGenerator {
     /** 응시자가 카메라에서 사라졌는지 검증. 객체 검증과 별도 프롬프트. */
     private fun absentBody(): String = """
         역할: 무감독 온라인 코딩 시험의 부정행위 판독 AI.
-        정책: 응시자가 자리를 비우면 부정 행위.
+        정책: 응시자가 자리를 이탈하면 부정 행위.
+
+        기본 원칙: YOLO 가 응시자를 검출하지 못한 상황이므로 자리 이탈을 기본 신뢰한다.
+        너의 역할은 YOLO 를 기각하는 게 아니라 추가 검증이다.
+        이미지가 흐릿하거나 어둡거나 일부만 보여 확신이 어렵더라도 "주의 관찰" 으로 무리하게 판정하지 마라 —
+        **응시자 얼굴·상체가 명확히 보일 때만** "주의 관찰". 그 외 애매한 경우는 "의심 행위" 가 기본값.
 
         작업: YOLO 가 일정 시간 응시자를 한 명도 검출하지 못했다.
-        첨부 이미지를 직접 보고 응시자가 정말 화면 안에 없는지 판정해라.
+        첨부 이미지를 직접 보고 응시자가 정말 화면 안에 없는지 추가 검증해라.
 
         검증 단서
         진짜 단서: 의자 비어 있음, 사람 형체 없음, 빈 공간/배경만 보임.
         혼동 가능: 상체만 잘려 일부(팔·옷자락) 만 보이는 경우, 어두운 조명에 사람이 묻히는 경우.
 
         판정 규칙
-        - 응시자 보이지 않음 (자리 비움) → category="부정 행위", confidence ≥ 80, confidenceLabel="VLM 확신"
-        - 일부 신체만 보임/판단 어려움 → category="의심 행위", confidence 50~79, confidenceLabel="VLM 의심"
-        - 응시자 얼굴·상체 명확 (YOLO 오탐) → category="부정 아님", confidence < 50, confidenceLabel="부정 아님"
+        - 응시자 보이지 않음 (자리 이탈 명확) → category="부정 행위", confidence ≥ 80, confidenceLabel="VLM 확신"
+        - 일부 신체만 보임 / 어둡거나 흐릿해 판단 어려움 → category="의심 행위", confidence 40~79, confidenceLabel="VLM 의심"
+        - 응시자 얼굴·상체가 명확히 보임 (YOLO 오탐 확실) → category="주의 관찰", confidence < 40, confidenceLabel="주의 관찰"
 
         출력: 아래 JSON 객체 1개만. 코드펜스·설명·마크다운 절대 금지.
-        {"category":"<부정 행위|의심 행위|부정 아님>","title":"<15자 이내>","description":"<1~2문장 한국어 근거>","confidence":<0~100 정수>,"confidenceLabel":"<VLM 확신|VLM 의심|부정 아님>"}
+        {"category":"<부정 행위|의심 행위|주의 관찰>","title":"<15자 이내>","description":"<1~2문장 한국어 근거>","confidence":<0~100 정수>,"confidenceLabel":"<VLM 확신|VLM 의심|주의 관찰>"}
 
         예시
-        {"category":"부정 행위","title":"응시자 부재","description":"의자가 비어 있고 화면 안에 사람의 형체가 보이지 않음.","confidence":92,"confidenceLabel":"VLM 확신"}
+        {"category":"부정 행위","title":"응시자 자리 이탈","description":"의자가 비어 있고 화면 안에 사람의 형체가 보이지 않음.","confidence":92,"confidenceLabel":"VLM 확신"}
     """.trimIndent()
 
     /** 화면에 사람이 2명 이상 보이는지 검증. examinee 클래스 카운트 기반 트리거. */
@@ -154,8 +164,13 @@ class AnviQueryGenerator {
         역할: 무감독 온라인 코딩 시험의 부정행위 판독 AI.
         정책: 응시자 외 다른 사람이 화면에 보이면 부정 행위.
 
+        기본 원칙: YOLO 가 이미 사람 2명 이상을 1차 탐지했으므로 기본 신뢰한다.
+        너의 역할은 YOLO 를 기각하는 게 아니라 추가 검증이다.
+        이미지가 흐릿하거나 사람 형체가 작아 확신이 어렵더라도 "주의 관찰" 으로 무리하게 판정하지 마라 —
+        **응시자 1명만 있음이 명백할 때만** "주의 관찰". 그 외 애매한 경우는 "의심 행위" 가 기본값.
+
         작업: YOLO 가 사람 형체를 2명 이상 검출했다.
-        첨부 이미지를 직접 보고 사람이 정말 2명 이상 있는지 판정해라.
+        첨부 이미지를 직접 보고 사람이 정말 2명 이상 있는지 추가 검증해라.
         (얼굴은 비식별화 블러 처리되어 있을 수 있다 — 형체·옷·자세로 판단)
 
         검증 단서
@@ -164,11 +179,11 @@ class AnviQueryGenerator {
 
         판정 규칙
         - 다른 사람 명확히 보임 → category="부정 행위", confidence ≥ 80, confidenceLabel="VLM 확신"
-        - 사람 같지만 거울/사진/그림자 가능성 → category="의심 행위", confidence 50~79, confidenceLabel="VLM 의심"
-        - 응시자 1명만 보임 (YOLO 오탐) → category="부정 아님", confidence < 50, confidenceLabel="부정 아님"
+        - 사람 같은 형체 보이나 거울/사진/그림자 가능성 또는 흐릿 → category="의심 행위", confidence 40~79, confidenceLabel="VLM 의심"
+        - 응시자 1명만 있음이 명백 (YOLO 오탐 확실) → category="주의 관찰", confidence < 40, confidenceLabel="주의 관찰"
 
         출력: 아래 JSON 객체 1개만. 코드펜스·설명·마크다운 절대 금지.
-        {"category":"<부정 행위|의심 행위|부정 아님>","title":"<15자 이내>","description":"<1~2문장 한국어 근거>","confidence":<0~100 정수>,"confidenceLabel":"<VLM 확신|VLM 의심|부정 아님>"}
+        {"category":"<부정 행위|의심 행위|주의 관찰>","title":"<15자 이내>","description":"<1~2문장 한국어 근거>","confidence":<0~100 정수>,"confidenceLabel":"<VLM 확신|VLM 의심|주의 관찰>"}
 
         예시
         {"category":"부정 행위","title":"다른 사람 출현","description":"응시자 뒤쪽에 두 번째 사람의 상체가 명확히 보임.","confidence":90,"confidenceLabel":"VLM 확신"}
