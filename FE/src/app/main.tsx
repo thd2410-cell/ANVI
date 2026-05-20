@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 
 import { App } from './App';
 import './styles/global.css';
@@ -15,8 +15,11 @@ export function RoutedApp() {
   return <App />;
 }
 
+const initialRoute = `${window.location.pathname}${window.location.search}${window.location.hash}` || '/';
+window.history.replaceState(window.history.state, '', '/');
+
 createRoot(document.getElementById('root')!).render(
-  <BrowserRouter>
+  <MemoryRouter initialEntries={[initialRoute]}>
     <RoutedApp />
-  </BrowserRouter>
+  </MemoryRouter>
 );

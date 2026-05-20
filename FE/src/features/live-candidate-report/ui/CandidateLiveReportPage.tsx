@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { AppExam } from '@shared/types/admin-mock';
 import { LuActivity, LuCircleCheck, LuClipboardList, LuClock3, LuShieldAlert } from 'react-icons/lu';
+import { AnimatedNumberText } from '@shared/ui/AnimatedNumberText';
 import { ImagePreviewModal } from '@shared/ui/ImagePreviewModal';
 
 import type { CandidateLiveReport, CandidateReportStat, CandidateScenarioRow, CandidateSummaryRow, CandidateTimelineItem } from '../model/types';
@@ -254,7 +255,7 @@ export function CandidateLiveReportPage({
             <div className="flex flex-wrap gap-2">
               {candidateReport.incidentBadges.map((badge) => (
                 <span key={badge} className="rounded-full bg-amber-50 px-3 py-1 text-base font-bold text-amber-700">
-                  {badge}
+                  <AnimatedNumberText value={badge} />
                 </span>
               ))}
             </div>
@@ -274,7 +275,9 @@ export function CandidateLiveReportPage({
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-base font-semibold text-slate-500">{stat.label}</p>
-                    <p className={`mt-1 text-3xl font-bold tracking-tight ${tone.valueColor}`}>{stat.value}</p>
+                    <p className={`mt-1 text-3xl font-bold tracking-tight ${tone.valueColor}`}>
+                      <AnimatedNumberText value={stat.value} />
+                    </p>
                   </div>
                 </div>
               </article>
@@ -349,7 +352,9 @@ export function CandidateLiveReportPage({
                         </div>
                         <h4 className="mt-1.5 text-xl font-black text-slate-900">{item.title}</h4>
                         <p className="mt-2 min-h-[4.5rem] text-base font-semibold leading-6 text-slate-600">{item.description}</p>
-                        <p className={`mt-1 inline-flex rounded-full px-3 py-1 text-base font-bold ring-1 ${getConfidenceToneClass(item.confidenceText)}`}>{item.confidenceText}</p>
+                        <p className={`mt-1 inline-flex rounded-full px-3 py-1 text-base font-bold ring-1 ${getConfidenceToneClass(item.confidenceText)}`}>
+                          <AnimatedNumberText value={item.confidenceText} />
+                        </p>
                       </div>
                       <div className="hidden">
                         {getOrderedActions(item.actions).map((action) => (
@@ -436,7 +441,9 @@ export function CandidateLiveReportPage({
                       </div>
                       <span className="text-base font-bold text-slate-600">{row.label}</span>
                     </div>
-                    <span className={`text-lg font-black ${tone.value}`}>{row.value}</span>
+                    <span className={`text-lg font-black ${tone.value}`}>
+                      <AnimatedNumberText value={row.value} />
+                    </span>
                   </div>
                 );
               })}
@@ -466,7 +473,9 @@ export function CandidateLiveReportPage({
                         </div>
                         <p className="mt-0.5 truncate text-[10px] font-semibold text-slate-500">{event.time} · {event.category}</p>
                       </div>
-                      <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-black ring-1 ${getConfidenceToneClass(`${event.confidence}%`)}`}>{event.confidence}%</span>
+                      <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-black ring-1 ${getConfidenceToneClass(`${event.confidence}%`)}`}>
+                        <AnimatedNumberText value={`${event.confidence}%`} />
+                      </span>
                     </div>
                     <div className="hidden">
                       <button
@@ -493,12 +502,12 @@ export function CandidateLiveReportPage({
                     style={{ background: `conic-gradient(${row.color} 0% ${row.percent}%, #E2E8F0 ${row.percent}% 100%)` }}
                   >
                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-sm">
-                      <span className="text-base font-black text-slate-900">{row.percent}%</span>
+                      <span className="text-base font-black text-slate-900"><AnimatedNumberText value={`${row.percent}%`} /></span>
                     </div>
                   </div>
                   <div className="mt-3 w-full min-w-0 text-center">
                     <p className="truncate text-base font-bold text-slate-700">{row.label}</p>
-                    <p className="mt-0.5 text-sm font-black text-slate-500">{row.count}건</p>
+                    <p className="mt-0.5 text-sm font-black text-slate-500"><AnimatedNumberText value={row.count} />건</p>
                   </div>
                 </div>
               ))}
@@ -507,7 +516,7 @@ export function CandidateLiveReportPage({
               <div className="relative flex h-40 w-40 items-center justify-center rounded-full" style={{ background: scenarioChartBackground }}>
                 <div className="flex h-24 w-24 flex-col items-center justify-center rounded-full bg-white shadow-sm">
                   <span className="text-sm font-bold text-slate-500">전체</span>
-                  <span className="text-2xl font-black text-slate-900">{scenarioTotal}건</span>
+                  <span className="text-2xl font-black text-slate-900"><AnimatedNumberText value={scenarioTotal} />건</span>
                 </div>
               </div>
               <div className="grid w-full grid-cols-1 gap-2">
@@ -517,7 +526,7 @@ export function CandidateLiveReportPage({
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />
                       <span className="truncate font-semibold text-slate-600">{row.label}</span>
                     </div>
-                    <span className="shrink-0 font-black text-slate-900">{row.count}건</span>
+                    <span className="shrink-0 font-black text-slate-900"><AnimatedNumberText value={row.count} />건</span>
                   </div>
                 ))}
               </div>
@@ -527,7 +536,7 @@ export function CandidateLiveReportPage({
                 <div key={row.label}>
                   <div className="flex items-center justify-between text-sm">
                     <span className="font-semibold text-slate-600">{row.label}</span>
-                    <span className="font-semibold text-slate-900">{row.count}건</span>
+                    <span className="font-semibold text-slate-900"><AnimatedNumberText value={row.count} />건</span>
                   </div>
                   <div className="mt-2 h-2 rounded-full bg-slate-100">
                     <div

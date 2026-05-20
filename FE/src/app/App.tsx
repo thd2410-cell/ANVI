@@ -10,7 +10,7 @@ import { LiveCandidateReportRoute } from '@/pages/live-candidate-report/LiveCand
 import { LoginPage } from '@/pages/login/LoginPage';
 import { MonitoringPage } from '@/pages/monitoring/MonitoringPage';
 import { SignUpPage } from '@/pages/signup/SignUpPage';
-import { changeExamStatus, createExam, deleteExam, deleteExamExaminee, getExamCalendar, getExamCursorList, getExamDetail, getExamExaminees, getExamsByDate, getMe, login, logout, registerExamExaminee, reissueExamExamineePin, signUp, updateExam, updateExamExaminee, type ChangeExamStatusResponse, type ExamCalendarItemResponse, type ExamDetailResponse, type ExamInfoResponse, type ExamStatusCodeValue, type ExamStatusValue, type ProctorMeResponse } from '@shared/api';
+import { AUTH_EXPIRED_EVENT, changeExamStatus, createExam, deleteExam, deleteExamExaminee, getExamCalendar, getExamCursorList, getExamDetail, getExamExaminees, getExamsByDate, getMe, login, logout, registerExamExaminee, reissueExamExamineePin, signUp, updateExam, updateExamExaminee, type ChangeExamStatusResponse, type ExamCalendarItemResponse, type ExamDetailResponse, type ExamInfoResponse, type ExamStatusCodeValue, type ExamStatusValue, type ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
 
 type CurrentUser = {
@@ -465,6 +465,7 @@ function PublicOnlyRoute({
 }
 
 export function App() {
+  const navigate = useNavigate();
   const [exams, setExams] = useState<AppExam[]>([]);
   const [dashboardExams, setDashboardExams] = useState<AppExam[]>([]);
   const [dashboardCalendarItems, setDashboardCalendarItems] = useState<ExamCalendarItemResponse[]>([]);
@@ -524,6 +525,24 @@ export function App() {
   const refreshDashboardData = useCallback(async (date = getKoreaTodayKey()) => {
     await Promise.all([refreshDashboardCalendar(getYearMonthFromDateKey(date)), refreshDashboardDateExams(date)]);
   }, [refreshDashboardCalendar, refreshDashboardDateExams]);
+
+  useEffect(() => {
+    const handleAuthExpired = () => {
+      clearStoredAuth();
+      setCurrentUser(null);
+      setExams([]);
+      setDashboardExams([]);
+      setDashboardCalendarItems([]);
+      setDashboardToastMessage(null);
+      navigate('/login', { replace: true });
+    };
+
+    window.addEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired);
+
+    return () => {
+      window.removeEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired);
+    };
+  }, [navigate]);
 
   const cleanupExpiredReadyExams = useCallback(async (sourceExams: AppExam[]) => {
     const now = Date.now();

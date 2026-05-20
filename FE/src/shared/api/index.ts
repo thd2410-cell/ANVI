@@ -1,5 +1,5 @@
 const ACCESS_TOKEN_KEY = 'accessToken';
-const LOGIN_PATH = '/login';
+export const AUTH_EXPIRED_EVENT = 'anvi:auth-expired';
 const AUTH_EXPIRED_RESPONSE: ApiErrorResponse = {
   success: false,
   code: 'AUTH-001',
@@ -176,11 +176,11 @@ function restoreAuthSession() {
 }
 
 function redirectToLogin() {
-  if (typeof window === 'undefined' || window.location.pathname === LOGIN_PATH) {
+  if (typeof window === 'undefined') {
     return;
   }
 
-  window.location.assign(LOGIN_PATH);
+  window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
 }
 
 function unwrapApiData<TResponse>(body: ApiWrappedOrRaw<TResponse> | null): TResponse | null {

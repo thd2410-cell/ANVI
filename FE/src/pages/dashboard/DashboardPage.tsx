@@ -5,6 +5,7 @@ import { RxPeople } from 'react-icons/rx';
 
 import type { ExamCalendarItemResponse, ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
+import { AnimatedNumberText } from '@shared/ui/AnimatedNumberText';
 import { AdminTopNav, StatusBadge } from '@shared/ui/admin-mock';
 
 type ExamListFilter = 'all' | AppExam['status'];
@@ -339,7 +340,9 @@ export function DashboardPage({
                   </div>
                   <div>
                     <p className="text-sm font-medium text-slate-500">{stat.label}</p>
-                    <p className="mt-1 text-3xl font-bold tracking-tight text-slate-950">{stat.value}</p>
+                    <p className="mt-1 text-3xl font-bold tracking-tight text-slate-950">
+                      <AnimatedNumberText value={stat.value} />
+                    </p>
                   </div>
                 </div>
               </article>
@@ -430,7 +433,7 @@ export function DashboardPage({
             <div className="flex min-w-0 flex-col gap-3">
               <div className="flex min-w-0 items-center justify-between gap-3">
                 <h2 className="text-3xl font-extrabold text-slate-950">시험 목록</h2>
-                <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-base font-bold text-slate-600">총 {listExams.length}개</span>
+                <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-base font-bold text-slate-600">총 <AnimatedNumberText value={listExams.length} />개</span>
               </div>
               <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_8rem] sm:items-center">
                 <input
@@ -516,7 +519,7 @@ export function DashboardPage({
                     </div>
                     <div className="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-3 text-lg font-semibold text-slate-500">
                       <RxPeople className="h-4 w-4 shrink-0 text-slate-400" />
-                      <span>응시자 {exam.applicants}명</span>
+                      <span>응시자 <AnimatedNumberText value={exam.applicants} />명</span>
                     </div>
                   </article>
                 ))

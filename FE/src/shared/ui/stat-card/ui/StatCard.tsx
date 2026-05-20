@@ -1,4 +1,5 @@
 import './StatCard.css';
+import { AnimatedNumberText } from '../../AnimatedNumberText';
 
 type StatCardProps = {
   label: string;
@@ -10,7 +11,9 @@ export function StatCard({ label, value, tone = 'green' }: StatCardProps) {
   return (
     <article className={`stat-card stat-card--${tone}`}>
       <span>{label}</span>
-      <strong>{value}</strong>
+      <strong>
+        <AnimatedNumberText value={value} />
+      </strong>
     </article>
   );
 }
