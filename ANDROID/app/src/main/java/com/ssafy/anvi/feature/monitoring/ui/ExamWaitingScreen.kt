@@ -280,7 +280,7 @@ private fun ExamWaitingBullet(
             Image(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                modifier = Modifier.size(45.dp),
+                modifier = Modifier.size(38.dp),
                 contentScale = ContentScale.Fit,
             )
         }
