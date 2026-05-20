@@ -672,8 +672,8 @@ export function CreateExamPage({
           </section>
         ) : null}
 
-        <div className={`${validationError || shouldShowSubmitResult ? 'mt-4' : ''} grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-6 lg:grid-cols-2 lg:overflow-hidden`}>
-          <section className="flex h-full min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.04)] lg:overflow-hidden">
+        <div className={`${validationError || shouldShowSubmitResult ? 'mt-4' : ''} grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-6 md:grid-cols-2 md:overflow-hidden`}>
+          <section className="flex h-full min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.04)] md:overflow-hidden">
             <h2 className="flex items-center gap-2 text-3xl font-extrabold text-slate-950">
               <LuClipboardList className="h-6 w-6 text-blue-600" />
               기본 정보
@@ -856,7 +856,7 @@ export function CreateExamPage({
                 <textarea
                   value={description}
                   onChange={(event) => setDescription(event.target.value.slice(0, 500))}
-                  className="min-h-44 flex-1 resize-none rounded-lg border border-slate-200 px-4 py-3 text-base font-semibold outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 lg:min-h-0"
+                  className="min-h-44 flex-1 resize-none rounded-lg border border-slate-200 px-4 py-3 text-base font-semibold outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 md:min-h-0"
                   placeholder={`예)\n- 시험 대상: SSAFY 14기 교육생\n- 준비물: 신분증, 개인 노트북\n- 입장 안내: 시험 시작 30분 전부터 입장 가능\n- 유의사항: 시험 중 자리 이탈 및 외부 프로그램 사용 금지`}
                   maxLength={500}
                 />
@@ -865,7 +865,7 @@ export function CreateExamPage({
             </label>
           </section>
 
-          <section className="flex h-full min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.04)] lg:overflow-hidden">
+          <section className="flex h-full min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-[0_10px_28px_rgba(15,23,42,0.04)] md:overflow-hidden">
             <h2 className="flex items-center gap-2 text-3xl font-extrabold text-slate-950">
               <LuUsers className="h-6 w-6 text-blue-600" />
               응시자 등록

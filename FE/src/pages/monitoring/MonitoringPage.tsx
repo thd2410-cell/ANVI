@@ -35,7 +35,7 @@ export function MonitoringPage({
         </>
       }
     >
-      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-6 md:grid-cols-[1.1fr_0.9fr]">
         <section className="min-h-0 rounded-[2rem] border border-slate-200 bg-white p-6">
           <div className="grid gap-4 md:grid-cols-2">
             {['A', 'B'].map((room) => (
