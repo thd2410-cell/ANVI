@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { BsArrowLeftShort, BsArrowRightShort } from 'react-icons/bs';
-import { LuClock3, LuPlay, LuPlus, LuSearch, LuShieldAlert, LuSquare, LuTriangleAlert, LuUsers, LuWifi, LuWifiOff } from 'react-icons/lu';
+import { LuClock3, LuPlay, LuPlus, LuSearch, LuShieldAlert, LuSquare, LuTriangleAlert, LuUsers, LuWifi, LuWifiOff, LuX } from 'react-icons/lu';
 
 import type { AppExam } from '@shared/types/admin-mock';
 import { AnimatedNumberText } from '@shared/ui/AnimatedNumberText';
@@ -564,8 +564,13 @@ export function ActiveExamManagementPage({
                 </p>
                 <h3 className="mt-1 text-2xl font-black text-slate-900">{selectedAlert.title}</h3>
               </div>
-              <button type="button" onClick={() => setSelectedAlert(null)} className="text-2xl font-bold text-slate-400 transition hover:text-slate-700" aria-label="닫기">
-                ×
+              <button
+                type="button"
+                onClick={() => setSelectedAlert(null)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                aria-label="닫기"
+              >
+                <LuX className="h-6 w-6" aria-hidden="true" />
               </button>
             </div>
             <div className="p-6">
