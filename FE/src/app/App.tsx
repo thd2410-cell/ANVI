@@ -10,7 +10,6 @@ import { LiveCandidateReportRoute } from '@/pages/live-candidate-report/LiveCand
 import { LoginPage } from '@/pages/login/LoginPage';
 import { MonitoringPage } from '@/pages/monitoring/MonitoringPage';
 import { SignUpPage } from '@/pages/signup/SignUpPage';
-import { VisualCheckMockPage } from '@/pages/visual-check-mock/VisualCheckMockPage';
 import { AUTH_EXPIRED_EVENT, changeExamStatus, createExam, deleteExam, deleteExamExaminee, getExamCalendar, getExamCursorList, getExamDetail, getExamExaminees, getExamsByDate, getMe, login, logout, registerExamExaminee, reissueExamExamineePin, signUp, updateExam, updateExamExaminee, type ChangeExamStatusResponse, type ExamCalendarItemResponse, type ExamDetailResponse, type ExamInfoResponse, type ExamStatusCodeValue, type ExamStatusValue, type ProctorMeResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
 
@@ -825,7 +824,6 @@ export function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingRoute />} />
-      <Route path="/visual-check-mock" element={<VisualCheckMockPage />} />
       <Route
         path="/login"
         element={
