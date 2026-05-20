@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 
 import type { CreateExamExamineeFailure, CreateExamResponse, ProctorMeResponse, ReissueExamExamineePinResponse } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
+import { AnimatedNumberText } from '@shared/ui/AnimatedNumberText';
 import { AdminTopNav } from '@shared/ui/admin-mock';
 
 type Candidate = {
@@ -859,7 +860,7 @@ export function CreateExamPage({
                   placeholder={`예)\n- 시험 대상: SSAFY 14기 교육생\n- 준비물: 신분증, 개인 노트북\n- 입장 안내: 시험 시작 30분 전부터 입장 가능\n- 유의사항: 시험 중 자리 이탈 및 외부 프로그램 사용 금지`}
                   maxLength={500}
                 />
-                <span className="absolute bottom-4 right-5 text-sm font-bold text-slate-400">{description.length} / 500</span>
+                <span className="absolute bottom-4 right-5 text-sm font-bold text-slate-400"><AnimatedNumberText value={description.length} /> / 500</span>
               </div>
             </label>
           </section>
@@ -951,7 +952,7 @@ export function CreateExamPage({
             <div className="mt-4 flex shrink-0 items-center justify-between">
               <p className="flex items-center gap-1.5 text-base font-bold text-slate-700">
                 <LuUsers className="h-4 w-4 text-slate-400" />
-                등록된 응시자 ({candidates.length}명)
+                등록된 응시자 (<AnimatedNumberText value={candidates.length} />명)
               </p>
               <button type="button" onClick={clearCandidates} className="text-base font-bold text-blue-600">
                 전체 삭제
@@ -965,7 +966,7 @@ export function CreateExamPage({
                 className="h-12 w-full rounded-lg border border-slate-200 bg-white px-4 text-base font-semibold outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 sm:max-w-xs"
                 placeholder="응시자 검색"
               />
-              <p className="text-sm font-semibold text-slate-400">{filteredCandidates.length}명 검색됨</p>
+              <p className="text-sm font-semibold text-slate-400"><AnimatedNumberText value={filteredCandidates.length} />명 검색됨</p>
             </div>
 
             <div ref={candidateListRef} onScroll={handleCandidateListScroll} className="mt-4 max-h-[18rem] min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1 lg:max-h-none">
@@ -973,7 +974,7 @@ export function CreateExamPage({
                 visibleCandidates.map((candidate, index) => (
                   <div key={candidate.id} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
                     <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-50 text-base font-black text-blue-600">
-                      {index + 1}
+                      <AnimatedNumberText value={index + 1} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-base font-black">{candidate.name}</p>
@@ -1025,7 +1026,7 @@ export function CreateExamPage({
                 <h2 id="examinee-failure-modal-title" className="text-lg font-black text-slate-950">
                   실패한 응시자
                 </h2>
-                <p className="mt-1 text-base font-semibold text-slate-500">{submitExamineeFailures.length}명 등록 실패</p>
+                <p className="mt-1 text-base font-semibold text-slate-500"><AnimatedNumberText value={submitExamineeFailures.length} />명 등록 실패</p>
               </div>
               <button
                 type="button"

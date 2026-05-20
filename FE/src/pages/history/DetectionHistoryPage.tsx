@@ -25,6 +25,7 @@ import {
   type ProctorMeResponse
 } from '@shared/api';
 import type { AppExam } from '@shared/types/admin-mock';
+import { AnimatedNumberText } from '@shared/ui/AnimatedNumberText';
 import { AdminTopNav } from '@shared/ui/admin-mock';
 
 type DetectionHistoryPageProps = {
@@ -545,8 +546,8 @@ export function DetectionHistoryPage({
                   <div className="rounded-2xl bg-slate-50 px-5 py-4 text-right">
                     <p className="text-base font-extrabold text-slate-500">참가 인원</p>
                     <p className="mt-1 text-3xl font-black text-slate-950">
-                      {detailMetrics?.participantCount ?? 0}
-                      <span className="text-xl text-slate-400"> / {detailMetrics?.totalCount ?? selectedExam.applicants}</span>
+                      <AnimatedNumberText value={detailMetrics?.participantCount ?? 0} />
+                      <span className="text-xl text-slate-400"> / <AnimatedNumberText value={detailMetrics?.totalCount ?? selectedExam.applicants} /></span>
                     </p>
                   </div>
                 </div>
@@ -619,17 +620,17 @@ export function DetectionHistoryPage({
                           </td>
                           <td className="bg-white px-5 py-0">
                             <span className={`inline-flex rounded-full px-3 py-1 text-base font-extrabold ${getVerdictClass('confirmed')}`}>
-                              {candidate.confirmedCount}건
+                              <AnimatedNumberText value={candidate.confirmedCount} />건
                             </span>
                           </td>
                           <td className="bg-white px-5 py-0">
                             <span className={`inline-flex rounded-full px-3 py-1 text-base font-extrabold ${getVerdictClass('falsePositive')}`}>
-                              {candidate.falsePositiveCount}건
+                              <AnimatedNumberText value={candidate.falsePositiveCount} />건
                             </span>
                           </td>
                           <td className="bg-white px-5 py-0">
                             <span className={`inline-flex rounded-full px-3 py-1 text-base font-extrabold ${getVerdictClass('pending')}`}>
-                              {candidate.pendingCount}건
+                              <AnimatedNumberText value={candidate.pendingCount} />건
                             </span>
                           </td>
                           <td className="rounded-r-2xl bg-white px-5 py-0">
@@ -720,10 +721,10 @@ export function DetectionHistoryPage({
                           <td className="bg-white px-5 py-0">{formatExamDate(exam)}</td>
                           <td className="bg-white px-5 py-0">{formatExamTimeRange(exam)}</td>
                           <td className="bg-white px-5 py-0">
-                            {metrics?.loading ? <LuLoader className="h-4 w-4 animate-spin text-slate-400" /> : `${metrics?.totalCount ?? exam.applicants}명`}
+                            {metrics?.loading ? <LuLoader className="h-4 w-4 animate-spin text-slate-400" /> : <><AnimatedNumberText value={metrics?.totalCount ?? exam.applicants} />명</>}
                           </td>
                           <td className="bg-white px-5 py-0">
-                            {metrics?.loading ? <LuLoader className="h-4 w-4 animate-spin text-slate-400" /> : `${metrics?.participantCount ?? 0}명`}
+                            {metrics?.loading ? <LuLoader className="h-4 w-4 animate-spin text-slate-400" /> : <><AnimatedNumberText value={metrics?.participantCount ?? 0} />명</>}
                           </td>
                           <td className="rounded-r-2xl bg-white px-5 py-0">
                             <button
@@ -750,7 +751,7 @@ export function DetectionHistoryPage({
 
             <div className="mt-3 flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 pt-3 text-base font-semibold text-slate-500">
               <span>
-                총 {filteredExams.length}개 시험
+                총 <AnimatedNumberText value={filteredExams.length} />개 시험
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -763,7 +764,7 @@ export function DetectionHistoryPage({
                   이전
                 </button>
                 <span className="min-w-16 text-center text-base font-extrabold text-slate-700">
-                  {safeExamListPage} / {examListPageCount}
+                  <AnimatedNumberText value={safeExamListPage} /> / <AnimatedNumberText value={examListPageCount} />
                 </span>
                 <button
                   type="button"
@@ -833,7 +834,9 @@ function SummaryCard({
         </div>
         <div>
           <p className="text-base font-semibold text-slate-600">{label}</p>
-          <p className={`mt-0.5 text-3xl font-bold tracking-tight ${currentTone.valueColor}`}>{value}</p>
+          <p className={`mt-0.5 text-3xl font-bold tracking-tight ${currentTone.valueColor}`}>
+            <AnimatedNumberText value={value} />
+          </p>
         </div>
       </div>
     </article>

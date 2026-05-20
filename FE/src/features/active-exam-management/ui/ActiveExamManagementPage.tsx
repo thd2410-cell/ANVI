@@ -4,6 +4,7 @@ import { BsArrowLeftShort, BsArrowRightShort } from 'react-icons/bs';
 import { LuClock3, LuPlay, LuPlus, LuSearch, LuShieldAlert, LuSquare, LuTriangleAlert, LuUsers, LuWifi, LuWifiOff } from 'react-icons/lu';
 
 import type { AppExam } from '@shared/types/admin-mock';
+import { AnimatedNumberText } from '@shared/ui/AnimatedNumberText';
 import { ImagePreviewModal } from '@shared/ui/ImagePreviewModal';
 
 import type { ActiveExamAlert, ActiveExamCandidateRow, ActiveExamManagementData, ActiveExamSummaryStat } from '../model/types';
@@ -314,7 +315,7 @@ export function ActiveExamManagementPage({
               <span className={`rounded-full px-3 py-1 text-base font-bold ${statusPillClass}`}>{statusPillLabel}</span>
             </div>
             <p className="mt-2 text-base font-semibold text-slate-500">
-              {exam.date} · 응시자 {exam.applicants}명 · 감지 {exam.alerts}건
+              {exam.date} · 응시자 <AnimatedNumberText value={exam.applicants} />명 · 감지 <AnimatedNumberText value={exam.alerts} />건
             </p>
           </div>
           {isInProgress ? (
@@ -324,7 +325,7 @@ export function ActiveExamManagementPage({
                 <span className="h-4 w-px bg-slate-200" />
                 <span className="inline-flex items-center gap-1.5 text-blue-600">
                   <LuClock3 className="h-4 w-4" />
-                  경과 {elapsedTime}
+                  경과 <AnimatedNumberText value={elapsedTime} />
                 </span>
               </div>
               <button
@@ -366,7 +367,9 @@ export function ActiveExamManagementPage({
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-base font-semibold text-slate-500">{stat.label}</p>
-                    <p className={`mt-0.5 text-3xl font-bold tracking-tight ${tone.valueColor}`}>{stat.value}</p>
+                    <p className={`mt-0.5 text-3xl font-bold tracking-tight ${tone.valueColor}`}>
+                      <AnimatedNumberText value={stat.value} />
+                    </p>
                   </div>
                 </div>
               </article>
@@ -380,7 +383,7 @@ export function ActiveExamManagementPage({
           <div>
             <h3 className="text-2xl font-black text-slate-900">실시간 알림</h3>
           </div>
-          <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-base font-bold text-slate-600">{visibleAlerts.length}건</span>
+          <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-base font-bold text-slate-600"><AnimatedNumberText value={visibleAlerts.length} />건</span>
         </div>
 
         <div
@@ -422,7 +425,9 @@ export function ActiveExamManagementPage({
                       <p className="mt-0.5 line-clamp-2 text-base font-bold leading-5 text-slate-700">{titleParts.detectionName}</p>
                     </div>
                   </div>
-                  <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-base font-bold ring-1 ${getConfidenceToneClass(alert.confidenceText)}`}>{alert.confidenceText}</span>
+                  <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-base font-bold ring-1 ${getConfidenceToneClass(alert.confidenceText)}`}>
+                    <AnimatedNumberText value={alert.confidenceText} />
+                  </span>
                   <span className={`absolute bottom-3 right-3 transition ${alertPlusToneMap[alert.tone]}`} aria-hidden="true">
                     <LuPlus className="h-4 w-4" />
                   </span>
@@ -473,7 +478,9 @@ export function ActiveExamManagementPage({
           <div className="min-h-0 flex-1 divide-y divide-slate-200 overflow-hidden">
             {pagedCandidates.map((candidate) => (
               <div key={`${candidate.id}-${candidate.name}`} className="grid h-12 grid-cols-[0.6fr_1.5fr_1.4fr_0.8fr] items-center px-5 text-base">
-                <span className="font-semibold text-slate-500">{candidate.id}</span>
+                <span className="font-semibold text-slate-500">
+                  <AnimatedNumberText value={candidate.id} />
+                </span>
                 <div className="flex items-center gap-3">
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-50 text-base font-bold text-sky-700">
                     {candidate.name.slice(0, 1)}
@@ -484,7 +491,12 @@ export function ActiveExamManagementPage({
                   <span className="h-2.5 w-2.5 rounded-full bg-current" />
                   <span>
                     {candidate.statusLabel}
-                    {candidate.statusCount ? ` ${candidate.statusCount}` : ''}
+                    {candidate.statusCount ? (
+                      <>
+                        {' '}
+                        <AnimatedNumberText value={candidate.statusCount} />
+                      </>
+                    ) : ''}
                   </span>
                 </div>
                 <button type="button" onClick={() => onOpenCandidateReport(candidate.candidateId)} className="text-left font-bold text-sky-600 transition hover:text-sky-500">
@@ -501,7 +513,7 @@ export function ActiveExamManagementPage({
             <BsArrowLeftShort className="h-5 w-5" />
           </button>
           <span className="text-base font-semibold text-slate-500">
-            {safeCandidatePage} / {candidatePageCount}
+            <AnimatedNumberText value={safeCandidatePage} /> / <AnimatedNumberText value={candidatePageCount} />
           </span>
           <button type="button" onClick={() => setCandidatePage((page) => Math.min(candidatePageCount, page + 1))} disabled={safeCandidatePage === candidatePageCount} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label="다음 페이지">
             <BsArrowRightShort className="h-5 w-5" />
@@ -562,7 +574,9 @@ export function ActiveExamManagementPage({
                   <div className="min-w-0">
                     <p className="text-base font-bold text-slate-500">감지 사유</p>
                     <p className="mt-2 text-base font-semibold leading-7 text-slate-800">{selectedAlert.reason}</p>
-                    <p className={`mt-3 inline-flex rounded-full px-3 py-1 text-base font-bold ring-1 ${getConfidenceToneClass(selectedAlert.confidenceText)}`}>{selectedAlert.confidenceText}</p>
+                    <p className={`mt-3 inline-flex rounded-full px-3 py-1 text-base font-bold ring-1 ${getConfidenceToneClass(selectedAlert.confidenceText)}`}>
+                      <AnimatedNumberText value={selectedAlert.confidenceText} />
+                    </p>
                   </div>
                   <div className="flex shrink-0 justify-end gap-2">
                     <button

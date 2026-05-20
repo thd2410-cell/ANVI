@@ -3,6 +3,7 @@ import { LuCalendar, LuChevronDown, LuPlus } from 'react-icons/lu';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { ApiError, changePassword, getMe, sendWithdrawalCode, updateMe, withdraw, type ProctorMeResponse } from '@shared/api';
+import { AnimatedNumberText } from '@shared/ui/AnimatedNumberText';
 
 type AdminTopNavProps = {
   activeItem?: string;
@@ -542,7 +543,7 @@ export function AdminTopNav({
             {!hideTodayExamCount ? (
               <span className="hidden items-center rounded-full bg-slate-50 px-4 py-2 text-base font-bold text-slate-500 md:inline-flex">
                 <LuCalendar className="mr-2 h-5 w-5 text-slate-400" />
-                오늘 시험 {todayExamCount}건
+                오늘 시험 <AnimatedNumberText value={todayExamCount} />건
               </span>
             ) : null}
             {headerActions}
