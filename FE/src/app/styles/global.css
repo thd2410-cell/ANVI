@@ -243,7 +243,7 @@ body {
   }
 }
 
-@media (min-resolution: 1.95dppx) and (max-resolution: 2.05dppx) {
+@media (min-resolution: 1.95dppx) and (max-resolution: 2.05dppx) and (min-width: 768px) {
   :root {
     --anvi-200-to-150-scale: 0.9;
     --anvi-200-to-150-inverse: 1.1111111111;
@@ -333,7 +333,7 @@ body {
 
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
   body[data-anvi-route="app"] {
     --anvi-app-scale: 0.75;
     --anvi-app-scale-inverse: 1.3333333333;

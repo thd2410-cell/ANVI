@@ -308,7 +308,7 @@ export function ActiveExamManagementPage({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <section className="shrink-0 rounded-[1.5rem] border border-slate-200 bg-white p-4">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
+        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-3xl font-black tracking-tight text-slate-900">{data.examLabel}</h2>
@@ -354,7 +354,7 @@ export function ActiveExamManagementPage({
         </div>
         {statusError ? <p className="mt-3 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-base font-bold text-rose-600">{statusError}</p> : null}
 
-        <div className={`${isInProgress ? 'mt-2' : 'mt-4'} grid gap-3 md:grid-cols-2 xl:grid-cols-5`}>
+        <div className={`${isInProgress ? 'mt-2' : 'mt-4'} grid gap-3 md:grid-cols-5`}>
           {data.stats.map((stat) => {
             const tone = statToneMap[stat.tone];
             const Icon = tone.icon;
@@ -442,7 +442,7 @@ export function ActiveExamManagementPage({
       </section>
 
       <section className="flex min-h-0 flex-1 flex-col rounded-[1.5rem] border border-slate-200 bg-white p-4">
-        <div className="flex shrink-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex shrink-0 flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <h3 className="text-2xl font-black text-slate-900">응시자 현황</h3>
           </div>

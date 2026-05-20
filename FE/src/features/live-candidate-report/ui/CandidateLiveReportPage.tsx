@@ -236,7 +236,7 @@ export function CandidateLiveReportPage({
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <span className="sr-only">{examTitle}</span>
       <section className="rounded-[1.5rem] border border-slate-200 bg-white p-4">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
+        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="flex items-start gap-4">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-sky-50 text-2xl font-bold text-sky-700">
               {candidateReport.candidateBadge}
@@ -262,7 +262,7 @@ export function CandidateLiveReportPage({
           ) : null}
         </div>
 
-        <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-4 grid gap-3 md:grid-cols-4">
           {candidateReport.stats.map((stat) => {
             const tone = statToneMap[stat.tone];
             const Icon = tone.icon;

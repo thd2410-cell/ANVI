@@ -328,7 +328,7 @@ export function DashboardPage({
       />
 
       <div className="mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 flex-col overflow-hidden px-6 py-4">
-        <section className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
           {dashboardStats.map((stat) => {
             const Icon = stat.icon;
 
@@ -350,7 +350,7 @@ export function DashboardPage({
           })}
         </section>
 
-        <div className="mt-4 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] items-stretch gap-6 overflow-hidden lg:grid-cols-[1.08fr_0.92fr]">
+        <div className="mt-4 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] items-stretch gap-6 overflow-hidden md:grid-cols-[1.08fr_0.92fr]">
           <article className="flex h-full min-h-0 flex-col rounded-2xl border border-[#E5EAF2] bg-white p-4 shadow-[0_10px_28px_rgba(15,23,42,0.04)]">
             <div className="order-2 shrink-0 flex items-center justify-between">
               <button type="button" onClick={() => moveMonth(-1)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50" aria-label="이전 달">

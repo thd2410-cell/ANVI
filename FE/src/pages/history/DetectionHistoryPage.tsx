@@ -511,7 +511,7 @@ export function DetectionHistoryPage({
         {selectedExam ? (
           <section className="mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
             <section className="shrink-0 rounded-[1.5rem] border border-slate-200 bg-white p-5">
-              <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+              <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
                 <div>
                   <p className="text-base font-extrabold text-blue-600">종료된 시험</p>
                   <h1 className="mt-1 text-3xl font-black tracking-tight text-slate-950">{selectedExam.title}</h1>
@@ -561,7 +561,7 @@ export function DetectionHistoryPage({
             </section>
 
             <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white p-4 shadow-[0_16px_44px_rgba(15,23,42,0.05)]">
-              <div className="flex shrink-0 flex-col gap-3 border-b border-slate-100 pb-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex shrink-0 flex-col gap-3 border-b border-slate-100 pb-3 md:flex-row md:items-center md:justify-between">
                 <div>
                   <h2 className="text-2xl font-black text-slate-950">응시자 목록</h2>
                 </div>
@@ -658,7 +658,7 @@ export function DetectionHistoryPage({
           </section>
         ) : (
           <section className="mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white p-4 shadow-[0_16px_44px_rgba(15,23,42,0.05)]">
-            <div className="flex shrink-0 flex-col gap-4 border-b border-slate-100 pb-4 xl:flex-row xl:items-end xl:justify-between">
+            <div className="flex shrink-0 flex-col gap-4 border-b border-slate-100 pb-4 md:flex-row md:items-end md:justify-between">
               <div>
                 <p className="text-base font-extrabold text-blue-600">종료시험관리</p>
                 <h1 className="mt-1 text-3xl font-black tracking-tight text-slate-950">종료된 시험 목록</h1>
