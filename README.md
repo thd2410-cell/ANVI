@@ -3,7 +3,7 @@
 <!-- ============================================ -->
 
 <p align="center">
-  <img src="public/images/banner.gif" alt="ANVI Banner" width="100%" />
+  <img src="public/images/Anvi_thumbnail.png" alt="ANVI Banner" width="100%" />
 </p>
 
 <h1 align="center">ANVI</h1>
@@ -66,7 +66,7 @@
 <a name="intro"></a>
 
 <p align="center">
-  <img src="public/images/Anvi_thumbnail.png" alt="ANVI 서비스 소개" width="80%" />
+  <img src="public/images/ANVI_logo.png" alt="ANVI 서비스 소개" width="80%" />
 </p>
 
 **ANVI**는 비대면 시험 응시자를 위한 **온디바이스 AI 시험 감독 서비스**입니다.
@@ -116,7 +116,7 @@ ANVI는 AI 추론을 **응시자의 Android 디바이스에서 직접 수행**�
         </td>
         <td width="33%" align="center">
             <img src="public/images/team/member2.png" width="140px" /> <br>
-            <b>김민상</b> <br>팀원 (AI & Infra) <br>
+            <b>김민상</b> <br>팀원 (AI & Android & Infra) <br>
         </td>
         <td width="33%" align="center">
             <img src="public/images/team/member3.png" width="140px" /> <br>
@@ -126,6 +126,7 @@ ANVI는 AI 추론을 **응시자의 Android 디바이스에서 직접 수행**�
     <tr>
         <td>
             <sub>
+                · 데이터셋 수집·전처리 <br>
                 · 온디바이스 AI 파이프라인 설계 <br>
                 · YOLO 모델 파인튜닝 <br>
                 · YOLO + Gemma VLM 통합 <br>
@@ -137,22 +138,24 @@ ANVI는 AI 추론을 **응시자의 Android 디바이스에서 직접 수행**�
         <td>
             <sub>
                 · 데이터셋 수집·전처리 <br>
-                · APK CI/CD 파이프라인 구축 <br>
-                · EC2/Docker 인프라 운영 <br>
-                · 안면인식 통한 본인인증(신원확인) 기능 구현 <br>
+                · ML Kit OCR & ArcFace 기반 온디바이스 본인인증(신원확인) 구현 <br>
+                · CameraX 연동 환경 사전 점검 및 YOLO 모델 객체 감지 상태 머신 설계 <br>
+                · FaceAligner 알고리즘 기반 얼굴 정렬 및 임베딩 추출 <br>
+                · 5프레임 연속 시퀀스 설계 <br>
+                · Firebase 기반 APK CI/CD 파이프라인 구축 <br>
+                · APP EC2/Docker 인프라 운영
             </sub>
         </td>
         <td>
             <sub>
-                · 감독관 웹 대시보드 <br>
-                · Android UI/UX 구현 <br>
-                · 실시간 SSE 연동 <br>
+                · Android 앱 UI/UX 구현 <br>
+                · React 웹 사용자 정보 UI 구현 <br>
+                · 앱 사전 점검/시험 관련 API 연동  <br>
+                · SSE·Heartbeat 기반 실시간 상태 연동 <br>
+                · 웹/앱 와이어프레임 제작 <br>
             </sub>
         </td>
     </tr>
-</table>
-
-<table>
     <tr>
         <td width="33%" align="center">
             <img src="public/images/team/member4.png" width="140px" /> <br>
@@ -160,7 +163,7 @@ ANVI는 AI 추론을 **응시자의 Android 디바이스에서 직접 수행**�
         </td>
         <td width="33%" align="center">
             <img src="public/images/team/member5.png" width="140px" /> <br>
-            <b>정혜원</b> <br>팀원 (AI & Infra) <br>
+            <b>정혜원</b> <br>팀원 (Backend & Infra) <br>
         </td>
         <td width="33%" align="center">
             <img src="public/images/team/member6.png" width="140px" /> <br>
@@ -172,21 +175,28 @@ ANVI는 AI 추론을 **응시자의 Android 디바이스에서 직접 수행**�
             <sub>
                 · React 컴포넌트 설계 <br>
                 · 사전 점검 플로우 UI <br>
-                · 시험 관리 화면 구현 <br>
+                · 대시보드 및 시험 현황 관리 화면 구현 <br>
+                · 시험/응시자/감지 로그 API 연동 <br>
+                · 실시간 감독 알림 상태 UI <br>
             </sub>
         </td>
         <td>
             <sub>
-                · TFLite 모델 변환·양자화 <br>
-                · Grafana 모니터링 운영 <br>
-                · Redis Pub/Sub 이벤트 브로커
-            </sub>
-        </td>
-        <td>
-            <sub>
-                · DB 설계 및 ERD 작성 <br>
-                · App/Web Server API <br>
+                · App Server API <br>
                 · Redis Pub/Sub 이벤트 브로커 <br>
+                · SSE 실시간 채널 구축 <br>
+                · Grafana 모니터링 운영 <br>
+                · Redis Sentinel 구조 구축 <br>
+                · EC2 / S3 / docker 인프라 구축 및 운영
+            </sub>
+        </td>
+        <td>
+            <sub>
+                · Backend Leader <br>
+                · Web Server API <br>
+                · DB 설계 및 ERD 작성 <br>
+                · 백엔드 컨벤션 정리 <br>
+                · Notion 관리 <br>
             </sub>
         </td>
     </tr>
@@ -538,8 +548,8 @@ S14P31S301/
 │       │   └── surroundings/  # 360° 환경 촬영 (RotationTracker)
 │       └── app/          # MainActivity, 네비게이션
 ├── BE/
-│   ├── app/              # App Server :8081 (응시자 앱 전용)
-│   └── web/              # Web Server :8082 (감독관 웹 전용)
+│   ├── app/              # App Server :8090 (응시자 앱 전용)
+│   └── web/              # Web Server :9090 (감독관 웹 전용)
 ├── FE/                   # React + TypeScript + Vite (감독관 대시보드)
 ├── AI/
 │   ├── train.py          # YOLO 파인튜닝 스크립트
@@ -615,6 +625,30 @@ S14P31S301/
   - **해결** : **누적 net yaw 3°** 방식으로 변경, 작은 떨림은 상쇄되고 명확한 회전 의도에서만 방향 잠금
 </details>
 
+<details>
+  <summary><strong>7. 신분증 인식 모델(OCR vs VLM) 비교 및 지연 시간·OOM 이슈 해결</strong></summary>
+
+  - **문제** : 신분증 인식 시 VLM을 혼합 적용할 경우 추론에 평균 13.2초가 소요되며, 오히려 인식 정확도 하락(이름 85%, 생년월일 65%)과 잦은 기기 발열 및 메모리 부족(OOM)이 발생함
+  - **원인** : VLM의 거대한 연산량이 모바일 기기에서 병목을 일으키며, 자연어 처리 특성상 신분증 내 유사 숫자 패턴(발급일자와 생년월일 등)을 잦게 혼동함
+  - **해결** : 성능 테스트 결과를 바탕으로 **고도화된 정규식 파싱을 결합한 ML Kit OCR 단독 방식**을 최종 채택하여, 처리 속도를 **평균 0.2초**로 단축하고 정확도를 **100%**로 끌어올리며 지연 시간 제로화 및 OOM 문제 원천 차단
+</details>
+
+<details>
+  <summary><strong>8. 인쇄물(신분증)과 실물 카메라 간의 얼굴 인식 도메인 갭(Domain Gap) 극복</strong></summary>
+
+  - **문제** : ArcFace 모델로 신분증 사진과 실물 얼굴을 대조할 때, 코사인 유사도(Cosine Similarity)가 표준 임계값(0.6)보다 현저히 낮게(평균 0.36) 측정되어 본인 인증 실패 빈발
+  - **원인** : 신분증 사진은 인쇄물을 다시 촬영한 화질 열화가 있으며 얼굴 비율이 작아, 라이브 카메라 실물 환경과의 피처(Feature) 도메인 갭이 존재함
+  - **해결** : 자체 실측 데이터를 바탕으로 보수적 보안 마진을 적용해 임계값을 재설정(중앙값 0.32, 최소 0.25)하고, 5프레임 연속 촬영의 통계적 다중 검증(중앙값, 최소값, 편차) 로직을 추가하여 보안성과 통과율을 동시에 달성
+</details>
+
+<details>
+  <summary><strong>9. 편향된 조명 환경 데이터셋으로 인한 객체 감지 과적합(Overfitting) 해결</strong></summary>
+
+  - **문제** : YOLO 모델이 부정행위 요소(스마트폰, 이어폰 등)를 감지할 때, 특정 조명(형광등, 주간)에서는 잘 작동하나 역광이나 어두운 실내에서는 인식률이 급감함
+  - **원인** : 초기 수집된 학습 데이터셋이 제한된 환경에 치중되어, 응시자들의 다양한 방 구조와 조명 상태에 대한 피처(Feature) 일반화 성능이 부족함
+  - **해결** : 명암 대비 변환, 가우시안 노이즈(Gaussian Noise), Random Erasing 등 **데이터 증강(Data Augmentation)** 파이프라인을 전처리 과정에 도입하여 모델의 범용적 탐지 성능을 획기적으로 개선
+</details>
+
 ---
 
 ## 📦 프로젝트 산출물
@@ -629,6 +663,11 @@ S14P31S301/
 </div>
 <br>
 
+<h3><a href="https://wakeful-gladiolus-97e.notion.site/c21fecb03348825ea988812d1ea7f2f0?source=copy_link" target="_blank">📝 스프린트 회고 </a></h3>
+<div align="center">
+  </a>
+</div>
+
 <h3>📅 Jira 타임라인</h3>
 <details align="left">
   <summary><strong>자세히</strong></summary>
@@ -641,7 +680,7 @@ S14P31S301/
 <details align="left">
   <summary><strong>자세히</strong></summary>
   <div align="center">
-  <!-- TODO: ERD 다이어그램 이미지 삽입 (public/images/erd.png) 또는 ERDCloud 링크 -->
+  <img src="public/images/ERD.png" alt="ERD" width="100%" />
   </div>
 </details>
 
@@ -649,7 +688,8 @@ S14P31S301/
 <details align="left">
   <summary><strong>자세히</strong></summary>
   <div align="center">
-  <!-- TODO: Figma 공유 링크 + 대표 화면 캡처 이미지 -->
+  <img src="public/images/app_figma.png" alt="앱 화면 설계서" width="100%" />
+  <img src="public/images/web_figma.png" alt="웹 화면 설계서" width="100%" />
   </div>
 </details>
 
@@ -657,7 +697,11 @@ S14P31S301/
 <details align="left">
   <summary><strong>자세히</strong></summary>
   <div align="center">
-  <!-- TODO: Swagger UI 링크 또는 Notion API 명세 링크 + 캡처 -->
+  <a href="https://docs.google.com/document/d/1v3wfZoCy8S0JAst9I91bD5HzpNeFN2xB/edit?usp=sharing&ouid=110954088495019042365&rtpof=true&sd=true" target="_blank">
+    <img src="public/images/api_spec.png" alt="API 연동 규격서" width="100%" />
+  </a>
+  <br><br>
+  <sub>▲ 클릭하면 Google Docs에서 전체 문서를 볼 수 있습니다</sub>
   </div>
 </details>
 
