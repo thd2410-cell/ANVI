@@ -9,15 +9,26 @@
 <h1 align="center">ANVI</h1>
 
 <p align="center">
-  <b>[프로젝트 한 줄 소개를 입력하세요]</b>
+  <b>온디바이스 AI 기반 시험 부정행위 감독 솔루션</b>
 </p>
 
 <p align="center">
-  <!-- 사용 기술 스택 배지를 여기에 추가하세요 -->
+  <img src="https://img.shields.io/badge/Kotlin-7F52FF?style=flat-square&logo=kotlin&logoColor=white" />
+  <img src="https://img.shields.io/badge/Jetpack%20Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" />
+  <img src="https://img.shields.io/badge/LiteRT-FF6F00?style=flat-square&logo=tensorflow&logoColor=white" />
+  <img src="https://img.shields.io/badge/Gemma-4285F4?style=flat-square&logo=google&logoColor=white" />
+  <img src="https://img.shields.io/badge/YOLO-00FFFF?style=flat-square&logo=yolo&logoColor=black" />
+  <img src="https://img.shields.io/badge/Spring%20Boot-6DB33F?style=flat-square&logo=springboot&logoColor=white" />
+  <img src="https://img.shields.io/badge/React-61DAFB?style=flat-square&logo=react&logoColor=black" />
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" />
+  <img src="https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white" />
+  <img src="https://img.shields.io/badge/AWS-232F3E?style=flat-square&logo=amazonaws&logoColor=white" />
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white" />
+  <img src="https://img.shields.io/badge/GitLab%20CI-FC6D26?style=flat-square&logo=gitlab&logoColor=white" />
 </p>
 
-- **개발 기간** : [개발 기간 입력]
-- **플랫폼** : [플랫폼 입력]
+- **개발 기간** : 2026-04-09 ~ 2026-05-21 (약 6주)
+- **플랫폼** : Android 앱 (응시자) + Web 대시보드 (감독관)
 - **개발 인원** : 6명
 - **기관** : 삼성 청년 SW 아카데미 14기 & Edint
 
@@ -55,14 +66,14 @@
 <a name="intro"></a>
 
 <p align="center">
-  <!-- <img src="public/images/intro.jpg" alt="ANVI 서비스 소개" width="300" /> -->
+  <img src="public/images/Anvi_thumbnail.png" alt="ANVI 서비스 소개" width="80%" />
 </p>
 
-**ANVI**는 [서비스 대상]을 위한 **[서비스 분야] 서비스**입니다.
+**ANVI**는 비대면 시험 응시자를 위한 **온디바이스 AI 시험 감독 서비스**입니다.
 
-[상세 소개 내용을 입력하세요]
+응시자의 Android 스마트폰을 보조 카메라로 활용하여, **YOLO 객체 탐지**와 **Gemma 4 VLM(Vision-Language Model)**로 부정행위를 실시간 감지합니다. 모든 AI 추론은 응시자의 기기 안에서 완결되며, 서버에는 비식별 처리된 의심 스냅샷과 메타데이터만 전송됩니다.
 
-> 💡 **[핵심 기능 1] + [핵심 기능 2] + [핵심 기능 3]**을 하나로 합친 [서비스 수식어]
+> 💡 **온디바이스 AI 추론 + 프라이버시 보호 + 실시간 감독 대시보드**를 하나로 합친 차세대 시험 감독 솔루션
 
 ---
 
@@ -70,13 +81,24 @@
 
 <a name="background"></a>
 
-### [배경 소제목 1]
+### 기존 서버 중심 감독 솔루션의 한계
 
-[배경 설명 내용을 입력하세요]
+비대면 시험이 확산되며 AI 기반 시험 감독 수요가 급증했지만, 기존 서버 중심 솔루션은 다음의 구조적 문제를 안고 있습니다.
 
-### [배경 소제목 2]
+- **개인정보 침해 우려** — 응시자의 얼굴·신분증·환경 영상을 서버로 전송 및 저장
+- **네트워크 의존성** — 서버가 모든 추론을 수행하므로 네트워크 불안정 시 감독 품질 저하
+- **서버 비용 급증** — 다수 응시자의 영상 데이터를 동시 처리하는 GPU 인프라 비용
+- **실시간성 한계** — 서버 왕복 지연으로 인한 감지 속도 저하
 
-[차별점 및 기획 의도를 설명하세요]
+### ANVI의 해결 방향 — 엣지에서의 AI 추론
+
+ANVI는 AI 추론을 **응시자의 Android 디바이스에서 직접 수행**하는 온디바이스 방식을 채택합니다.
+
+- **YOLO 경량 모델**이 1차 객체 탐지(스마트폰·이어폰·시선 등)를 수행하고,
+- 의심 조건이 누적되면 **Gemma 4 VLM**이 정밀 판별(부정행위 여부 + 신뢰도)을 수행하며,
+- 비식별화된 스냅샷과 판단 메타데이터(JSON)만 서버로 전송됩니다.
+
+→ **개인정보 보호**, **실시간성**, **서버 비용 절감**을 동시에 달성합니다.
 
 ---
 
@@ -86,12 +108,11 @@
 
 <div align="center">
 
-<!-- 팀원 테이블 양식을 수정하여 사용하세요 -->
 <table>
     <tr>
         <td width="33%" align="center">
             <img src="public/images/team/member1.png" width="140px" /> <br>
-            <b>박형주</b> <br>팀장 (AI & Kotlin) <br>
+            <b>박형주</b> <br>팀장 (AI & Android) <br>
         </td>
         <td width="33%" align="center">
             <img src="public/images/team/member2.png" width="140px" /> <br>
@@ -99,23 +120,33 @@
         </td>
         <td width="33%" align="center">
             <img src="public/images/team/member3.png" width="140px" /> <br>
-            <b>박재서</b> <br>팀원 (Frontend & Kotlin) <br>
+            <b>박재서</b> <br>팀원 (Frontend & Android) <br>
         </td>
     </tr>
     <tr>
-        <td width="280px">
+        <td>
             <sub>
-                -  <br>
+                · 온디바이스 AI 파이프라인 설계 <br>
+                · YOLO 모델 파인튜닝 <br>
+                · YOLO + Gemma VLM 통합 <br>
+                · 감지 상태 머신 구현 <br>
+                · Gemma VLM 동적 프롬프트 최적화 <br>
+                · 모자이크 비식별 처리 기술 적용
             </sub>
         </td>
-        <td width="280px">
+        <td>
             <sub>
-                -  <br>
+                · 데이터셋 수집·전처리 <br>
+                · APK CI/CD 파이프라인 구축 <br>
+                · EC2/Docker 인프라 운영 <br>
+                · 안면인식 통한 본인인증(신원확인) 기능 구현 <br>
             </sub>
         </td>
-        <td width="280px">
+        <td>
             <sub>
-                -  <br>
+                · 감독관 웹 대시보드 <br>
+                · Android UI/UX 구현 <br>
+                · 실시간 SSE 연동 <br>
             </sub>
         </td>
     </tr>
@@ -125,7 +156,7 @@
     <tr>
         <td width="33%" align="center">
             <img src="public/images/team/member4.png" width="140px" /> <br>
-            <b>송이룸</b> <br>팀원 (Frontend & Kotlin) <br>
+            <b>송이룸</b> <br>팀원 (Frontend & Android) <br>
         </td>
         <td width="33%" align="center">
             <img src="public/images/team/member5.png" width="140px" /> <br>
@@ -137,19 +168,25 @@
         </td>
     </tr>
     <tr>
-        <td width="280px">
+        <td>
             <sub>
-                -  <br>
+                · React 컴포넌트 설계 <br>
+                · 사전 점검 플로우 UI <br>
+                · 시험 관리 화면 구현 <br>
             </sub>
         </td>
-        <td width="280px">
+        <td>
             <sub>
-                -  <br>
+                · TFLite 모델 변환·양자화 <br>
+                · Grafana 모니터링 운영 <br>
+                · Redis Pub/Sub 이벤트 브로커
             </sub>
         </td>
-        <td width="280px">
+        <td>
             <sub>
-                -  <br>
+                · DB 설계 및 ERD 작성 <br>
+                · App/Web Server API <br>
+                · Redis Pub/Sub 이벤트 브로커 <br>
             </sub>
         </td>
     </tr>
@@ -164,15 +201,100 @@
 
 <a name="features"></a>
 
-### [기능 1]
+### 💡 핵심 기능 한눈에 보기
 
-<!-- 기능 스크린샷 및 설명 -->
-[기능 설명 입력]
+<div align="center">
 
-### [기능 2]
+| 📱 Android (응시자용 앱) | 🖥️ Web (감독관용 대시보드) |
+| :---: | :---: |
+| <img src="public/images/app/부정행위1_휴대폰.gif" width="280" alt="APP 시연 화면" /> | <img src="public/images/web/실시간알림.gif" width="500" alt="WEB 시연 화면" /> |
+| **Edge AI 기반 실시간 부정행위 감지**<br><sub>(YOLO + Gemma VLM 온디바이스 추론)</sub> | **실시간 다중 모니터링 및 자동 리포트**<br><sub>(SSE 실시간 이벤트 푸시 & 판단 리뷰)</sub> |
 
-<!-- 기능 스크린샷 및 설명 -->
-[기능 설명 입력]
+</div>
+
+<br>
+
+### 🤖 온디바이스 AI 부정행위 감지
+
+YOLO + Gemma VLM 두 단계 추론으로 부정행위를 정밀하게 판별합니다.
+
+- **YOLO 객체 탐지** — 매 프레임 스마트폰·이어폰·응시자 부재·다중 인원을 1차 탐지
+- **상태 머신 누적 판정** — 3초 연속 감지 시 트리거 → 의심 조건 활성화
+- **Gemma 4 VLM 정밀 판별** — 이미지 + 상황 메타데이터를 멀티모달 입력으로 받아 자연어 추론
+- **NPU → GPU → CPU 자동 위임** — 기기 성능에 따라 최적 추론 경로 선택
+- **클래스별 중복 전송 차단** — 응시자×감지 유형 단위로 1회만 서버 전송 (S3 비용 보호)
+
+<div align="center">
+  <img src="public/images/app/부정행위1_휴대폰.gif" width="280" />
+  <img src="public/images/app/부정행위2_이어폰.gif" width="280" />
+</div>
+
+### 🔒 프라이버시 보호 사전 점검
+
+시험 시작 전 본인 확인 + 환경 점검을 **온디바이스에서 완결**합니다.
+
+- **기기 상태 점검** — 카메라/마이크/저장공간/배터리/네트워크 확인
+- **본인 확인** — ML Kit OCR + ArcFace 얼굴 매칭, 신분증 이미지 서버 비전송
+- **환경 촬영** — 360° 회전으로 주변 환경 검증, 영상 서버 비전송
+- **카메라 위치 점검** — 응시 자세 가이드 + 시선 위치 검증
+- 서버에는 **항목별 통과 여부(Boolean)만** 저장
+
+<div align="center">
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%"><b>시험 입장</b></td>
+    <td align="center" width="50%"><b>1. 기기 점검</b></td>
+  </tr>
+  <tr>
+    <td><img src="public/images/app/시험입장.gif" width="100%" /></td>
+    <td><img src="public/images/app/사전점검1_기기상태점검.gif" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>2. 본인 확인</b></td>
+    <td align="center"><b>3. 환경 촬영</b></td>
+  </tr>
+  <tr>
+    <td><img src="public/images/app/사전점검2_본인확인.gif" width="100%" /></td>
+    <td><img src="public/images/app/사전점검3_주변환경촬영.gif" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>4. 카메라 세팅</b></td>
+    <td align="center"><b>시험 시작</b></td>
+  </tr>
+  <tr>
+    <td><img src="public/images/app/사전점검4_카메라세팅.gif" width="100%" /></td>
+    <td><img src="public/images/app/시험입장대기.gif" width="100%" /></td>
+  </tr>
+</table>
+
+</div>
+
+### 📊 실시간 감독 대시보드
+
+감독관 웹에서 다수의 응시자 상태를 실시간으로 모니터링합니다.
+
+- **SSE 기반 실시간 이벤트 푸시** — Redis Pub/Sub → Web Server → 브라우저
+- **30초 하트비트** 응시자 연결 상태 추적, 60초 초과 시 자동 `DISCONNECTED` 판정
+- **위험도별 색상 코드** — `HIGH` / `MEDIUM` / `LOW` 시각화
+- **감지 이미지 즉시 리뷰** — 비식별 처리된 S3 URL 스트리밍
+
+<div align="center">
+  <img src="public/images/web/응시자_접속.gif" width="400" />
+  <img src="public/images/web/응시자상세.gif" width="400" />
+</div>
+
+### 🗂️ 시험 운영 및 리포트
+
+- **QR/URL + 6자리 PIN** 응시자 입장 (회원가입 불필요)
+- 감독관이 응시자 등록 시 **이메일 자동 발송** (시험 안내 + QR/URL + PIN)
+- 시험 종료 후 **PDF 리포트 자동 생성** (S3 Pre-signed URL 다운로드)
+- AI 감지 결과에 대한 감독관 수동 판정(`CONFIRMED` / `FALSE_POSITIVE`)
+
+<div align="center">
+  <img src="public/images/web/시험_생성.gif" width="400" />
+  <img src="public/images/web/부정행위_리포트.jpg" width="400" />
+</div>
 
 ---
 
@@ -180,11 +302,36 @@
 
 <a name="techStack"></a>
 
-### 📱 Frontend
+### 📱 Android (응시자 앱)
 
 <div align="center">
 
-[Frontend 기술 스택 입력]
+| 영역 | 기술 |
+|------|------|
+| Language | Kotlin 2.3.20 |
+| UI | Jetpack Compose (BOM 2026.02.01), Material3 |
+| Camera | CameraX 1.4.0 |
+| AI Runtime | LiteRT 1.0.1 (TFLite) · LiteRT-LM 0.11.0 (Gemma VLM) |
+| Vision/ML | MediaPipe Tasks Vision 0.10.14 · ML Kit Korean OCR 16.0.1 |
+| 모델 | YOLO26n FP16 · Gemma 4 E2B · ArcFace ResNet-50 |
+| Local DB | Room |
+| Network | Retrofit 2.11.0 · OkHttp 4.12.0 |
+| Background | WorkManager 2.10.0 |
+| Telemetry | Firebase Crashlytics |
+| Build | AGP 9.1.1 |
+
+</div>
+
+### 🖥️ Frontend (감독관 Web)
+
+<div align="center">
+
+| 영역 | 기술 |
+|------|------|
+| Framework | React 18 + TypeScript |
+| Build | Vite |
+| Styling | Tailwind CSS |
+| Real-time | Server-Sent Events (SSE) |
 
 </div>
 
@@ -192,7 +339,16 @@
 
 <div align="center">
 
-[Backend 기술 스택 입력]
+| 영역 | 기술 |
+|------|------|
+| Framework | Spring Boot 3.5.13 (Java 17) |
+| ORM | Spring Data JPA · Hibernate 6.6.45 |
+| Security | Spring Security 6.5.9 · JJWT 0.12.5 |
+| Database | PostgreSQL 18 |
+| Cache / Broker | Redis 7 (Sentinel HA, Pub/Sub) |
+| Storage | AWS S3 (SDK v2, Pre-signed URL) |
+| Document | OpenPDF 1.3.39 · ZXing 3.5.3 (QR) |
+| API Docs | SpringDoc OpenAPI 2.8.16 (Swagger) |
 
 </div>
 
@@ -200,7 +356,15 @@
 
 <div align="center">
 
-[DevOps 및 Infra 기술 스택 입력]
+| 영역 | 기술 |
+|------|------|
+| Cloud | AWS EC2 (Ubuntu 22.04 LTS) |
+| Reverse Proxy | Nginx + Let's Encrypt (HTTPS) |
+| Container | Docker 27.5+ · Docker Compose v2 |
+| CI/CD | GitLab CI · GitLab Runner (Docker Executor) |
+| APK 배포 | Firebase App Distribution |
+| 모니터링 | Prometheus + Grafana · Micrometer |
+| 모델 호스팅 | Hugging Face Hub (Gemma VLM LFS) |
 
 </div>
 
@@ -208,7 +372,14 @@
 
 <div align="center">
 
-[협업 툴 기술 스택 입력]
+| 도구 | 용도 |
+|------|------|
+| GitLab | 소스 코드 형상관리 + CI/CD |
+| JIRA | 이슈/태스크 관리 + 스마트 커밋 연동 |
+| Notion | 문서/회의록/일정 공유 |
+| Mattermost | 팀 커뮤니케이션 |
+| Figma | UI/UX 디자인 |
+| Discord | 음성 회의 |
 
 </div>
 <br>
@@ -221,26 +392,58 @@
 
 ### 🖧 System Architecture
 
-<div align="center">
+<details align="left">
+  <summary><strong>📱 Android 앱 아키텍처 보기</strong></summary>
+  <div align="center">
+    <br>
+    <img src="public/images/architecture/ANVI_APP_SA.drawio.png" alt="Android 앱 아키텍처" width="100%" />
+  </div>
+</details>
 
-<!-- <img src="public/images/architecture.png" alt="시스템 아키텍처" width="100%" /> -->
-[시스템 아키텍처 이미지]
-
-</div>
+<details align="left">
+  <summary><strong>☁️ AWS EC2 백엔드 아키텍처 보기</strong></summary>
+  <div align="center">
+    <br>
+    <img src="public/images/architecture/ANVI_EC2_SA.png" alt="AWS EC2 백엔드 아키텍처" width="100%" />
+  </div>
+</details>
 
 ### 핵심 설계 포인트
 
 | 설계 요소 | 구현 방식 | 효과 |
 |-----------|----------|------|
-| [요소 1] | [구현 방식 1] | [효과 1] |
-| [요소 2] | [구현 방식 2] | [효과 2] |
+| **온디바이스 추론** | YOLO + Gemma VLM 모두 Android 디바이스에서 LiteRT로 실행 | 서버 GPU 인프라 비용 0, 네트워크 지연 제거 |
+| **2단계 AI 파이프라인** | YOLO(경량) 1차 탐지 → 상태머신 누적 → VLM(정밀) 판별 | VLM 호출 빈도 최소화, 배터리·발열 절감 |
+| **Edge 비식별화** | `ImageDeidentifier`가 얼굴 영역 블러 후에만 네트워크 계층 통과 | 개인 식별 정보 서버 비전송 (Privacy by Design) |
+| **2-서버 분리** | App Server(:8081) + Web Server(:8082) 역할 분리, 단일 DB 공유 | 장애 격리, 독립적 스케일아웃 |
+| **Redis Pub/Sub** | App Server PUBLISH → Web Server SUBSCRIBE → SSE Push | 서버 간 느슨한 결합 + 실시간성 |
+| **로그 배치 적재** | Redis LPUSH 버퍼링 → 스케줄러가 Bulk INSERT | DB 커넥션/트랜잭션 오버헤드 대폭 감소 |
+| **클래스별 dedup** | `ProctoringPipeline` 진입부에서 (응시자 × 감지 유형) 1회 차단 | VLM 컴퓨팅 + S3 비용 + 배터리 동시 보호 |
+| **VLM 백엔드 폴백** | GPU 비전 → CPU 비전 자동 폴백 (Adreno 드라이버 호환성 대응) | S22 Ultra 등 일부 기기 초기화 실패 방지 |
+| **모델 호스팅** | Hugging Face Hub LFS CDN | Google Drive 쿼터 이슈 회피 + 안정적 다운로드 |
+| **오프라인 복원력** | Room DB 영속 큐 + WorkManager 재전송 | 네트워크 단절 시에도 감지 로그 유실 0 |
+
+> 자세한 아키텍처 불변성·모듈 경계는 [ARCHITECTURE.md](ARCHITECTURE.md)를 참고하세요.
 
 ### 🚀 CI/CD Pipeline
 
 <details align="left">
   <summary><strong>자세히</strong></summary>
   <div align="center">
-  [CI/CD 파이프라인 내용 입력]
+
+<!-- TODO: CI/CD 파이프라인 다이어그램 이미지 삽입 -->
+
+```
+Developer ──push──→ GitLab (develop)
+                       │
+                       ├─ Backend Job → Docker Build → EC2 Deploy
+                       │     (BE/app, BE/web)
+                       │
+                       ├─ Frontend Job → Vite Build → Nginx 정적 배포
+                       │
+                       └─ Android Job → Gradle Build → Firebase App Distribution
+```
+
   </div>
 </details>
 
@@ -252,24 +455,68 @@
 
 ### 사전 요구사항
 
-- [사전 요구사항 목록]
+- JDK 17 (Eclipse Temurin 권장)
+- Node.js 24.x
+- Docker 27.5+ / Docker Compose v2
+- Android Studio Koala (2024.1+)
+- Git LFS (Gemma 모델 등 대용량 자산)
 
 ### 1단계: 저장소 클론
 
 ```bash
-git clone [저장소 URL]
-cd [프로젝트 폴더명]
+git clone https://lab.ssafy.com/s14-final/S14P31S301.git
+cd S14P31S301
+git lfs install && git lfs pull
 ```
 
-### [추가 단계들]
+### 2단계: 인프라 기동 (PostgreSQL + Redis)
 
-[실행 방법 입력]
+```bash
+cp INFRA/.env.example INFRA/.env
+# .env 파일을 본인 환경에 맞게 편집
+
+docker compose -f INFRA/docker-compose.local.yml up -d
+```
+
+### 3단계: Backend 실행
+
+```bash
+cd BE/app
+./gradlew bootRun --args='--spring.profiles.active=local'
+
+# 새 터미널에서
+cd BE/web
+./gradlew bootRun --args='--spring.profiles.active=local'
+```
+
+### 4단계: Frontend 실행
+
+```bash
+cd FE
+npm ci
+npm run dev   # http://localhost:5173
+```
+
+### 5단계: Android 빌드
+
+1. Android Studio에서 `ANDROID/` 폴더 열기
+2. `local.properties`에 API 엔드포인트 설정
+3. `app/google-services.json` 배치 (Firebase 콘솔에서 다운로드)
+4. Sync Project → Run
+
+> 자세한 운영/포팅 절차는 [exec/](exec/) 디렉터리를 참고하세요.
 
 ### 🔧 주요 환경 변수 (.env)
 
 | 변수명 | 설명 |
 |--------|------|
-| `[변수명]` | [설명] |
+| `POSTGRES_PASSWORD` | PostgreSQL 비밀번호 |
+| `JWT_SECRET` | JWT 서명용 시크릿 (32바이트 이상) |
+| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | AWS S3 자격 증명 |
+| `AWS_S3_BUCKET` | 비식별 감지 이미지 저장 버킷 |
+| `REDIS_PASSWORD` | Redis 비밀번호 |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | 응시자 안내 메일 발송 SMTP |
+| `FIREBASE_CREDENTIALS` | Firebase Crashlytics 자격 증명 |
 
 ---
 
@@ -278,13 +525,37 @@ cd [프로젝트 폴더명]
 <a name="directories"></a>
 
 <details align="left">
-  <summary>
-    <strong>📦 [디렉터리 파트명]</strong>
-  </summary>
+  <summary><strong>📦 전체 구조</strong></summary>
 
 ```
-[디렉터리 구조 내용 입력]
+S14P31S301/
+├── ANDROID/              # 응시자 Android 앱 (Kotlin + Compose)
+│   └── app/src/main/java/com/ssafy/anvi/
+│       ├── core/ai/      # ModelDownloader, VlmInferenceEngine, ModelPreloader
+│       ├── feature/
+│       │   ├── monitoring/    # ProctoringPipeline, ObjectDetector, HttpEvidenceSink
+│       │   ├── camerasetting/ # 사전 점검 플로우
+│       │   └── surroundings/  # 360° 환경 촬영 (RotationTracker)
+│       └── app/          # MainActivity, 네비게이션
+├── BE/
+│   ├── app/              # App Server :8081 (응시자 앱 전용)
+│   └── web/              # Web Server :8082 (감독관 웹 전용)
+├── FE/                   # React + TypeScript + Vite (감독관 대시보드)
+├── AI/
+│   ├── train.py          # YOLO 파인튜닝 스크립트
+│   ├── weights/          # 학습된 가중치 (.pt)
+│   ├── scripts/          # TFLite 변환·양자화 스크립트
+│   └── gemma-4-E2B-it-litert-lm/  # Gemma VLM 모델 (LFS)
+├── INFRA/
+│   ├── docker-compose.yml      # 운영 스택
+│   ├── nginx/                  # Reverse Proxy 설정
+│   ├── redis/                  # Sentinel HA 설정
+│   ├── grafana/                # 대시보드 정의
+│   └── prometheus.yml
+├── docs/                 # 기획·설계 문서 (proposal, API 명세, DB 스키마 등)
+└── exec/                 # 포팅 매뉴얼 (도구, 인프라, 환경, 기타)
 ```
+
 </details>
 <br>
 
@@ -295,11 +566,53 @@ cd [프로젝트 폴더명]
 <a name="troubleshooting"></a>
 
 <details>
-  <summary><strong>[트러블 슈팅 제목 1]</strong></summary>
+  <summary><strong>1. Google Drive 호스팅 모델 다운로드 실패 (HTML 응답)</strong></summary>
 
-  - **문제**: [내용]
-  - **원인**: [내용]
-  - **해결**: [내용]
+  - **문제** : Drive `confirm token` 쿼터 초과로 2KB짜리 HTML 페이지가 모델로 다운로드됨
+  - **원인** : Drive Public 링크는 대용량 파일 + 다수 다운로드 시 일시적으로 HTML 경고 페이지로 응답
+  - **해결** :
+    - 모델 호스팅을 **Hugging Face Hub LFS CDN**으로 이전 (`litert-community/gemma-4-E2B-it-litert-lm`)
+    - 다운로드 직후 Content-Type 검증 + 최소 사이즈(2GB) 검증 추가, 실패 시 즉시 파일 삭제
+</details>
+
+<details>
+  <summary><strong>2. Galaxy S22 Ultra에서 VLM 초기화 실패</strong></summary>
+
+  - **문제** : 일부 기기에서 Gemma VLM 엔진 초기화가 GPU 비전 백엔드에서 실패하며 부정행위 감지 파이프라인이 동작하지 않음
+  - **원인** : Adreno GPU 드라이버 또는 OneUI 메모리 관리 정책과 LiteRT-LM GPU 백엔드의 호환성 이슈로 추정
+  - **해결** : VLM 초기화 시 **GPU 비전 → CPU 비전 자동 폴백** 루프 추가 + Crashlytics에 백엔드 라벨 breadcrumb 기록
+</details>
+
+<details>
+  <summary><strong>3. YOLO 추론 좌표와 UI bbox 좌표 불일치</strong></summary>
+
+  - **문제** : 가로 모드 UI에서 bbox가 회전된 상태로 표시되며 실제 감지는 세로 프레임 기준으로 수행됨
+  - **원인** : CameraX 프레임 회전 처리와 모델 입력 회전 처리가 일관되지 않음
+  - **해결** : `ObjectDetector`와 `CameraPreview` 양쪽에서 프레임을 **항상 랜드스케이프로 정규화**하도록 강제
+</details>
+
+<details>
+  <summary><strong>4. VLM Chat Template 중복 래핑</strong></summary>
+
+  - **문제** : VLM이 프롬프트를 제대로 해석하지 못함
+  - **원인** : LiteRT-LM Conversation API가 `<start_of_turn>` 마커를 자동 적용하는데, 코드에서도 수동 래핑하여 중복 발생
+  - **해결** : `AnviQueryGenerator`에서 수동 마커를 제거하고 SDK 자동 템플릿에 위임, 프롬프트도 마크다운 섹션 구조로 재작성
+</details>
+
+<details>
+  <summary><strong>5. 감지 로그 dedup 불일치 (sentCount=7, 서버 수신=2)</strong></summary>
+
+  - **문제** : 앱 측 전송 카운터와 서버 수신 카운터가 어긋남
+  - **원인** : `HttpEvidenceSink`에서 dedup이 silent return으로 처리되어 파이프라인은 성공으로 카운트
+  - **해결** : dedup 책임을 `ProctoringPipeline` 진입부로 이동 — 이미 보고된 (응시자 × 감지 유형)은 VLM/블러/네트워크 호출 자체를 스킵, 별도 `skippedAlreadyReported` 카운터로 가시성 확보
+</details>
+
+<details>
+  <summary><strong>6. 360° 환경 촬영의 과민한 회전 감지</strong></summary>
+
+  - **문제** : 사전 점검 환경 촬영 단계에서 미세한 손떨림에도 진행이 멈추거나, 방향 잠금이 너무 일찍 결정됨
+  - **원인** : 샘플 단위 임계치(5°)를 사용 → 작은 떨림에도 방향이 결정됨
+  - **해결** : **누적 net yaw 3°** 방식으로 변경, 작은 떨림은 상쇄되고 명확한 회전 의도에서만 방향 잠금
 </details>
 
 ---
@@ -308,9 +621,11 @@ cd [프로젝트 폴더명]
 
 <a name="deliverables"></a>
 
-<h3><a href="[링크]" target="_blank">📹 Video Portfolio</a></h3>
+<h3><a href="https://youtu.be/IGBDjpGgzEo" target="_blank">📹 Video Portfolio</a></h3>
 <div align="center">
-[영상 포트폴리오 내용]
+  <a href="https://youtu.be/IGBDjpGgzEo" target="_blank">
+    <img src="https://img.youtube.com/vi/IGBDjpGgzEo/hqdefault.jpg" alt="영상" width="80%" />
+  </a>
 </div>
 <br>
 
@@ -318,7 +633,7 @@ cd [프로젝트 폴더명]
 <details align="left">
   <summary><strong>자세히</strong></summary>
   <div align="center">
-  [Jira 타임라인 내용]
+  <img src="public/images/JIRA_TIMELINE.png" alt="Jira 타임라인" width="100%" />
   </div>
 </details>
 
@@ -326,7 +641,7 @@ cd [프로젝트 폴더명]
 <details align="left">
   <summary><strong>자세히</strong></summary>
   <div align="center">
-  [ERD 내용]
+  <!-- TODO: ERD 다이어그램 이미지 삽입 (public/images/erd.png) 또는 ERDCloud 링크 -->
   </div>
 </details>
 
@@ -334,7 +649,7 @@ cd [프로젝트 폴더명]
 <details align="left">
   <summary><strong>자세히</strong></summary>
   <div align="center">
-  [디자인 내용]
+  <!-- TODO: Figma 공유 링크 + 대표 화면 캡처 이미지 -->
   </div>
 </details>
 
@@ -342,7 +657,7 @@ cd [프로젝트 폴더명]
 <details align="left">
   <summary><strong>자세히</strong></summary>
   <div align="center">
-  [API 내용]
+  <!-- TODO: Swagger UI 링크 또는 Notion API 명세 링크 + 캡처 -->
   </div>
 </details>
 
@@ -365,10 +680,10 @@ cd [프로젝트 폴더명]
 
 ## 📄 라이선스
 
-이 프로젝트는 SSAFY(삼성 청년 SW 아카데미) 교육 과정의 일환으로 제작되었습니다.
+이 프로젝트는 SSAFY(삼성 청년 SW 아카데미) 교육 과정의 일환으로 Edint 社와의 기업연계로 제작되었습니다.
 
 ---
 
 <p align="center">
-  Made with ❤️ by <b>Team ANVI</b>
+  Made with ❤️ by <b>Team ANVI (S301 BADO)</b>
 </p>
